@@ -418,6 +418,92 @@ body{
 .fitem{display:flex;align-items:center;gap:8px}
 .fitem label{width:88px;flex:0 0 88px;color:var(--ink-3);font-size:12px;text-align:right}
 .fitem .el-select,.fitem .el-input{flex:1}
+
+/* ══ 分析对象模型（demo）：左栏方法行 + 对象实例 ══════════════════
+   一个对象 = 方法 + 参数 + 结果，一个对象一份输出。左栏方法行常驻，
+   空方法行就是新建入口；右栏只读结果。运行只让结果追上参数，重跑覆盖。
+   K1 / H2 两版只换左栏的圆角与内缩，结构不变（demo 切换用）。 */
+.ao-split{display:flex;gap:12px;align-items:flex-start}
+.ao-side{flex:0 0 300px;min-width:300px;display:flex;flex-direction:column;
+  background:#fff;border:1px solid var(--line);border-radius:var(--radius);
+  overflow:hidden;position:sticky;top:0;max-height:calc(100vh - 170px)}
+.ao-side-h{display:flex;align-items:baseline;gap:8px;padding:8px 11px 7px;
+  border-bottom:1px solid var(--line);font-size:12px;font-weight:600;color:var(--ink-2)}
+.ao-cnt{margin-left:auto;font-size:10px;font-weight:400;color:var(--ink-3)}
+.ao-list{flex:1 1 auto;overflow-y:auto;padding:0 0 8px}
+.ao-foot{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:8px 10px;
+  border-top:1px solid var(--line);background:#fff}
+.ao-note{font-size:11px;color:var(--ink-2)}
+.ao-main{flex:1;min-width:0}
+.ao-group{margin:0 0 8px}
+.ao-m{display:flex;align-items:center;gap:6px;min-height:36px;padding:7px 10px;
+  cursor:pointer;font-size:12.5px;font-weight:700;color:#1f2937}
+.ao-mname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ao-caret{width:12px;flex:0 0 auto;text-align:center;font-size:10px;color:var(--ink-3);
+  cursor:pointer;line-height:1}
+.ao-count{flex:0 0 auto;font-size:10px;line-height:16px;color:#46536a;background:#dfe4eb;
+  border-radius:9px;padding:0 6px}
+.ao-badge{flex:0 0 auto;font-size:9px;line-height:14px;color:var(--purple);
+  background:#f5f1fd;border:1px solid #d9cdf5;border-radius:8px;padding:0 5px}
+.ao-add{width:22px;height:22px;flex:0 0 auto;padding:0;border:1px solid #d5dbe4;
+  border-radius:5px;background:#fff;color:var(--ink-2);font:inherit;font-size:12px;
+  line-height:1;cursor:pointer}
+.ao-add:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.ao-items{margin:8px 10px 12px}
+.ao-obj{background:#fff;border:1px solid var(--line);border-radius:6px;
+  margin-bottom:6px;overflow:hidden}
+.ao-row{display:flex;align-items:center;gap:6px;min-height:34px;padding:6px 8px;cursor:pointer}
+.ao-oname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font-size:12px;color:#4a5262}
+.ao-obj.sel .ao-oname{color:var(--accent);font-weight:700}
+.ao-dot{width:7px;height:7px;border-radius:50%;flex:0 0 auto;background:var(--ink-3)}
+.ao-dot.ok{background:var(--ok)}
+.ao-dot.dirty{background:var(--warn)}
+.ao-dot.running{background:var(--accent);animation:objpulse 1s ease-in-out infinite}
+@keyframes objpulse{0%,100%{opacity:.3}50%{opacity:1}}
+.ao-acts{display:flex;align-items:center;gap:2px;flex:0 0 auto}
+.ao-ibtn{width:20px;height:20px;padding:0;border:0;border-radius:3px;background:none;
+  color:var(--ink-3);font:inherit;font-size:12px;line-height:1;cursor:pointer}
+.ao-ibtn:hover{background:#e9edf2;color:var(--ink)}
+.ao-ibtn.del:hover{background:#fdecec;color:var(--danger)}
+.ao-ibtn:disabled{opacity:.28;cursor:default}
+.ao-ibtn:disabled:hover{background:none;color:var(--ink-3)}
+.ao-params{padding:6px 10px 8px 24px;background:#fafbfd;border-top:1px solid #eef1f5}
+.ao-p{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.ao-p:last-child{margin-bottom:0}
+.ao-p > label{flex:0 0 70px;font-size:11px;color:var(--ink-3);text-align:right}
+.ao-p > .el-select,.ao-p > .el-input,.ao-p > .el-input-number{flex:1;min-width:0}
+.ao-rg{display:flex;align-items:center;gap:8px;margin:0 0 7px;font-size:12px;
+  font-weight:700;color:var(--ink-2)}
+.ao-rg-c{font-size:10px;font-weight:400;color:var(--accent);background:var(--accent-soft);
+  border-radius:9px;padding:0 6px}
+.ao-rg-l{flex:1;height:1px;background:var(--line)}
+.ao-div{width:1px;height:12px;flex:0 0 auto;background:var(--line-strong)}
+.ao-sum{flex:1;min-width:0;font-size:11px;color:var(--ink-2);background:var(--bg);
+  border:1px solid var(--line);border-radius:10px;padding:1px 8px;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.ao-st{flex:0 0 auto;font-size:10px;line-height:16px;border-radius:9px;padding:0 7px}
+.ao-st.new{color:var(--ink-3);background:#f1f3f6;border:1px solid var(--line)}
+.ao-st.dirty{color:var(--warn);background:#fff7e8;border:1px solid #f0d9a8}
+.ao-st.running{color:var(--accent);background:var(--accent-soft);border:1px solid #cfe2f7}
+.ao-ph{height:104px;display:flex;align-items:center;justify-content:center;
+  border:1px dashed var(--line-strong);border-radius:4px;background:#fbfcfd;
+  color:var(--ink-3);font-size:12px}
+.ao-pbar{height:3px;background:var(--accent-soft);overflow:hidden}
+.ao-pbar i{display:block;height:100%;width:0;background:var(--accent);
+  animation:objprog .6s linear forwards}
+@keyframes objprog{from{width:0}to{width:100%}}
+/* K1：一级带内缩 10px、圆角 6px，与二级卡同宽同圆角 */
+.an-vis-k1 .ao-m{margin:0 10px;background:#eceff4;border:1px solid #e0e5ec;border-radius:6px}
+.an-vis-k1 .ao-m:hover{background:#e5e9f0}
+.an-vis-k1 .ao-items{margin:8px 10px 12px}
+/* H2：一级通栏灰带（直角），二级卡内缩、圆角 8px */
+.an-vis-h2 .ao-m{margin:0;background:#eceff4;border-top:1px solid #dfe4ec;
+  border-bottom:1px solid #dfe4ec;border-radius:0}
+.an-vis-h2 .ao-m:hover{background:#e5e9f0}
+.an-vis-h2 .ao-items{margin:8px 10px 12px}
+.an-vis-h2 .ao-obj{border-color:#dfe4ec;border-radius:8px;
+  box-shadow:0 1px 2px rgba(16,24,40,.04)}
 </style>
 </head>
 <body>
@@ -855,6 +941,11 @@ body{
             </template>
             <span v-else class="lbl">本页展示派发型分析自己生成的子配置与数据集</span>
             <span class="anchor-hint">{{ anchorHint }}</span>
+            <span class="anv" style="display:flex;align-items:center;gap:6px">
+              <span class="lbl">演示 · 左栏视觉</span>
+              <button class="vsw" :class="{on: anVis==='k1'}" @click="anVis='k1'">K1</button>
+              <button class="vsw" :class="{on: anVis==='h2'}" @click="anVis='h2'">H2</button>
+            </span>
           </div>
           <p v-if="analysisTab !== 'dispatch' && excludedDatasets.length" class="tmeta"
              style="margin:8px 2px 0">
@@ -880,97 +971,106 @@ body{
             </button>
           </div>
 
-          <div class="an-pane" v-show="analysisTab===cat.key" v-for="cat in activeCategories" :key="cat.key">
-            <div class="an-split">
-              <!-- 左：本专题的方法都聚在这里，勾选框决定哪些出结果，●/○ 标出主次。
-                   原来所有方法是一堆等权卡片，看不出谁主谁次、谁和谁相关；
-                   收进一个专题的左栏之后，关联由「在一起」表达，主次由 ●/○ 表达。
-                   左栏只管「选哪些」，参数不在这里，因为多选时每个方法各有自己的参数，
-                   放在左栏只能显示一份，所以参数回到右栏各自的结果块里。 -->
-              <aside class="an-side">
-                <div class="an-side-h">
+          <div class="an-pane" :class="'an-vis-' + anVis"
+               v-show="analysisTab===cat.key" v-for="cat in activeCategories" :key="cat.key">
+            <div class="ao-split">
+              <aside class="ao-side">
+                <div class="ao-side-h">
                   <span>{{ cat.name }}</span>
-                  <span class="n">{{ picked(cat).length }}/{{ cat.items.length }} 项</span>
+                  <span class="ao-cnt">{{ anObjs(cat).length }} 个对象 · {{ cat.items.length }} 个方法</span>
                 </div>
-                <div class="an-list">
-                  <button v-for="it in cat.items" :key="it.key" class="an-it"
-                          :class="{on: isPicked(cat, it), main: it.main}"
-                          @click="togglePick(cat, it)">
-                    <span class="an-cb" :class="{on: isPicked(cat, it)}"></span>
-                    <span class="an-nm">{{ it.name }}</span>
-                    <span class="an-bd" :class="it.shape==='dispatch'?'d':'s'">
-                      {{ it.shape==='dispatch' ? '派发' : '即时' }}</span>
-                  </button>
+                <div class="ao-list">
+                  <div v-for="m in cat.items" :key="m.key" class="ao-group" :class="{empty: !anItems(cat,m).length}">
+                    <div class="ao-m" :title="anItems(cat,m).length ? '' : '点此新建一个对象'"
+                         @click="anItems(cat,m).length ? anToggleGroup(cat,m) : anAdd(cat,m)">
+                      <span class="ao-caret" v-if="anItems(cat,m).length">{{ anOpen(cat,m) ? '▾' : '▸' }}</span>
+                      <span class="ao-caret" v-else></span>
+                      <span class="ao-mname">{{ m.name }}</span>
+                      <span class="ao-badge" v-if="m.shape==='dispatch'">派发</span>
+                      <span class="ao-count" v-if="anItems(cat,m).length">{{ anItems(cat,m).length }}</span>
+                      <button class="ao-add" :title="'新建一个「' + m.name + '」对象'"
+                              @click.stop="anAdd(cat,m)">＋</button>
+                    </div>
+                    <div class="ao-items" v-show="anItems(cat,m).length && anOpen(cat,m)">
+                      <div v-for="o in anItems(cat,m)" :key="o.id" class="ao-obj" :class="{sel: anSel(cat)===o.id}">
+                        <div class="ao-row" @click="anSelect(cat,o)">
+                          <span class="ao-caret" :title="o.expanded ? '收起参数' : '展开参数'"
+                                @click.stop="o.expanded = !o.expanded">{{ o.expanded ? '▾' : '▸' }}</span>
+                          <span class="ao-oname">{{ anLabel(cat,o) }}</span>
+                          <span class="ao-dot" :class="o.status" :title="anStatusText(o)"></span>
+                          <span class="ao-acts">
+                            <button class="ao-ibtn" title="只运行此项"
+                                    :disabled="o.status==='ok' || o.status==='running'"
+                                    @click.stop="anRunOne(cat,o)">▷</button>
+                            <button class="ao-ibtn" title="复制此对象" @click.stop="anCopy(cat,o)">⧉</button>
+                            <button class="ao-ibtn del" title="删除此对象" @click.stop="anRemove(cat,o)">✕</button>
+                          </span>
+                        </div>
+                        <div class="ao-params" v-show="o.expanded">
+                          <div class="ao-p" v-for="f in (m.fields || [])" :key="f.k">
+                            <label>{{ f.k }}</label>
+                            <el-select v-if="f.t==='sel'" v-model="o.params[f.k]" size="small"
+                                       style="width:100%">
+                              <el-option v-for="opt in f.opts" :key="opt" :label="opt" :value="opt"></el-option>
+                            </el-select>
+                            <el-select v-else-if="f.t==='multi'" v-model="o.params[f.k]" multiple size="small"
+                                       collapse-tags collapse-tags-tooltip style="width:100%">
+                              <el-option v-for="opt in f.opts" :key="opt" :label="opt" :value="opt"></el-option>
+                            </el-select>
+                            <el-input-number v-else-if="f.t==='num'" v-model="o.params[f.k]" size="small"
+                                             :min="f.min!==undefined?f.min:0" :max="f.max!==undefined?f.max:100000"
+                                             :step="f.step!==undefined?f.step:1" :controls="false"
+                                             style="width:100%"></el-input-number>
+                            <el-input v-else-if="f.t==='txt'" v-model="o.params[f.k]" size="small"></el-input>
+                          </div>
+                          <p v-if="!(m.fields || []).length" class="tmeta" style="margin:0">该项没有可调参数</p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 </div>
-                <p class="an-tip">可多选，选中的在右侧依序列出</p>
+                <div class="ao-foot">
+                  <el-button type="primary" size="small" :disabled="!anCanRun(cat)" @click="anRun(cat)">
+                    运行全部待更新</el-button>
+                  <span class="ao-note">{{ anNote(cat) }}</span>
+                </div>
               </aside>
 
-              <!-- 右：选中的方法各自成块依次列出。参数在各自块内。
-                   v-for + v-show 是为了留住 it 这个局部名，让下面的分支原样可用。 -->
-              <main class="an-main">
-                <div v-if="!picked(cat).length" class="an-empty">
-                  这一专题没有勾选任何分析项。在左栏点一下方法名即可勾上。
+              <main class="ao-main">
+                <div v-if="!anObjs(cat).length" class="an-empty">
+                  这一专题还没有分析对象。在左栏方法行上点 ＋ 新建。
                 </div>
-                <div v-for="it in cat.items" :key="it.key" class="an-res"
-                     v-show="isPicked(cat, it)"
-                     :class="{dim: !itemRunnable(it)}">
-                  <div class="an-res-h">
-                    <b>{{ it.name }}</b>
-                    <span class="shape" :class="it.shape">
-                      {{ it.shape==='sync' ? '即时分析' : '需派发模拟' }}</span>
-                    <button v-if="it.chart==='bars' || it.chart==='line' || it.spec"
-                            class="vsw" style="margin-left:auto"
-                            :class="{on: tblOf(it.key)}" @click="tblFlip(it.key)">
-                      {{ tblOf(it.key) ? '看图形' : '看表格' }}</button>
-                    <span class="tmeta" v-if="it.hint" style="margin-left:auto">{{ it.hint }}</span>
-                  </div>
-                  <div class="an-res-b">
-                    <!-- 参数在各自结果块内：多选时每个方法各有自己的参数，
-                         放左栏只能显示一份。字段与 gui/analysis_panel.py 的
-                         add_config_row（label + 控件成对）对齐，不是只读展示。 -->
-                    <div class="pform" v-if="it.fields">
-                      <div class="pf" v-for="f in it.fields" :key="f.k">
-                        <label>{{ f.k }}</label>
-                        <el-select v-if="f.t==='sel'" :model-value="f.v" size="small">
-                          <el-option v-for="o in f.opts" :key="o" :label="o" :value="o"></el-option>
-                        </el-select>
-                        <el-input-number v-else-if="f.t==='num'" :model-value="f.v" size="small"
-                                         :min="f.min!==undefined?f.min:0"
-                                         :max="f.max!==undefined?f.max:100000"
-                                         :step="f.step!==undefined?f.step:1"
-                                         :controls="false"></el-input-number>
-                        <el-input v-else-if="f.t==='txt'" :model-value="f.v" size="small"></el-input>
-                        <span v-else-if="f.t==='multi'" class="pfmulti">
-                          <el-checkbox v-for="o in f.opts" :key="o" size="small"
-                                       :model-value="f.v.indexOf(o)>=0">{{ o }}</el-checkbox>
-                        </span>
+                <template v-else>
+                  <div v-for="m in cat.items" :key="'r-' + m.key">
+                    <template v-if="anItems(cat,m).length">
+                      <div class="ao-rg">
+                        <span class="ao-rg-n">{{ m.name }}</span>
+                        <span class="ao-rg-c">{{ anItems(cat,m).length }} 个</span>
+                        <i class="ao-rg-l"></i>
                       </div>
-                    </div>
-
-                    <div v-if="!itemRunnable(it)" class="reason">
-                      <span>✕</span>
-                      <span>{{ itemReason(it) }}</span>
-                    </div>
-
-                    <template v-else-if="it.shape==='dispatch'">
-                      <!-- 派发型：参数已在左栏，这里只放发起入口与产出说明。
-                           与即时项并列但操作形态不同（异步提交、可取消）。 -->
-                      <div class="dform">
-                        <div>
-                          <el-button size="small" type="primary" @click="dispatch(it)">
-                            开始{{ it.name }}
-                          </el-button>
+                      <div v-for="o in anItems(cat,m)" :key="o.id" class="an-res"
+                           :class="{dim: o.status==='dirty'}">
+                        <div class="an-res-h" @click="anSelect(cat,o)">
+                          <b>{{ anLabel(cat,o) }}</b>
+                          <span class="ao-div"></span>
+                          <span class="ao-sum" :title="anSummary(cat,o)">{{ anSummary(cat,o) }}</span>
+                          <button v-if="o.result && o.result.kind==='figure'" class="vsw"
+                                  :class="{on: tblOf(o.id)}" @click.stop="tblFlip(o.id)">
+                            {{ tblOf(o.id) ? '看图形' : '看表格' }}</button>
+                          <span class="ao-st" :class="o.status" v-if="o.status!=='ok'">{{ anStatusText(o) }}</span>
                         </div>
-                        <p class="tmeta" style="margin:0">
-                          汇合产出：{{ it.produces || '任务结论（不落子配置）' }}
-                          <template v-if="it.produces">
-                            ，写回本锚点的子节点，可在上方数据集栏切换查看
+                        <div class="an-res-b">
+                          <div v-if="o.status==='running'" class="ao-ph">正在计算…</div>
+                          <div v-else-if="!o.result" class="ao-ph">尚未运行</div>
+                          <template v-else-if="o.result.kind==='dispatch'">
+                            <p class="tmeta" style="margin:0 0 4px">
+                              已提交任务，进度在「任务管理」里看。
+                            </p>
+                            <p class="tmeta" style="margin:0">
+                              汇合产出：{{ m.produces || '任务结论（不落子配置）' }}
+                            </p>
                           </template>
-                        </p>
-                      </div>
-                    </template>
-
-                    <template v-else-if="it.chart==='overview-selector'">
+                          <template v-else-if="o.result.kind==='vuln'">
                       <div class="ovs">
                         <!-- ① 总览：常驻，并且它自己就是池选择器 -->
                         <div class="ovs-sec">
@@ -1048,37 +1148,24 @@ body{
                           </div>
                         </div>
                       </div>
+                          </template>
+                          <template v-else-if="o.result.kind==='figure'">
+                            <gs-figure :spec="o.result.spec" :height="o.result.h || 150"
+                                       :table="tblOf(o.id)" :caption="m.name"></gs-figure>
+                          </template>
+                          <template v-else>
+                            <table class="kv">
+                              <tr v-for="(r,i) in o.result.rows" :key="i"><td>{{ r[0] }}</td><td>{{ r[1] }}</td></tr>
+                            </table>
+                          </template>
+                        </div>
+                        <div class="ao-pbar" v-if="o.status==='running'"><i></i></div>
+                      </div>
                     </template>
-                    <template v-else-if="it.spec">
-                      <!-- 项自带 ChartSpec 时走这条：图与表格孪生都从这一份 spec 派生，
-                           所以同一块里切图形/表格看到的一定是同一份数据。 -->
-                      <gs-figure :spec="it.spec" :height="it.h || 150"
-                                 :table="tblOf(it.key)" :caption="it.name"></gs-figure>
-                      <p class="tmeta" v-if="it.note" style="margin:7px 0 0">{{ it.note }}</p>
-                    </template>
-                    <template v-else-if="it.chart==='bars'">
-                      <gs-figure :spec="miniSpec(it.key,'bars')" :height="104"
-                                 :table="tblOf(it.key)"></gs-figure>
-                    </template>
-                    <template v-else-if="it.chart==='line'">
-                      <gs-figure :spec="miniSpec(it.key,'line')" :height="104"
-                                 :table="tblOf(it.key)"></gs-figure>
-                    </template>
-                    <template v-else>
-                      <table class="kv">
-                        <tr v-for="(r,i) in it.rows" :key="i"><td>{{ r[0] }}</td><td>{{ r[1] }}</td></tr>
-                      </table>
-                    </template>
-
-                    <div v-if="it.shape!=='dispatch'"
-                         style="margin-top:10px;display:flex;gap:8px;align-items:center">
-                      <el-button size="small" text type="primary">重新计算</el-button>
-                      <span class="tmeta">即时返回，秒级</span>
-                    </div>
-                  </div><!-- /an-res-b -->
-                </div><!-- /an-res -->
+                  </div>
+                </template>
               </main>
-            </div><!-- /an-split -->
+            </div>
           </div><!-- /an-pane -->
 
         </div>
@@ -1755,13 +1842,19 @@ const tasks = reactive([
 /* ============ 应用 ============ */
 const app = createApp({
   setup() {
-    const mode = ref('detail');              // detail | analysis | tasks
+    /* demo 用：URL 参数可直接落到某个专题与视觉方案，方便截图与并排对比
+       （load_demo.py 支持带 ?query 的页面名，如 index.html?mode=analysis&tab=interval&vis=h2）。
+       正式版不走这条路径。 */
+    const _qs = new URLSearchParams(location.search);
+    const _hash = new URLSearchParams(location.hash.replace(/^#/, ''));
+    const _demoP = function (k) { return _qs.get(k) || _hash.get(k); };
+    const mode = ref(_demoP('mode') === 'analysis' ? 'analysis' : 'detail'); // detail | analysis | tasks
     const subjectId = ref('cfg1');
     const subjectKind = ref('config');
     const analysisDatasetId = ref('ds1');
     const cfgTab = ref('cards');             // 配置详情的 tag，与 GUI 的 11 个标签页同名同序
     const poolSubTab = ref('pool');          // 「卡池管理」下的二级 tag：池 / 生命周期
-    const analysisTab = ref('gdr');
+    const analysisTab = ref(_demoP('tab') || 'gdr');
     /* 每个专题各自记住选中了哪些分析项（多选）。切走再回来还在原处。
        默认选中该专题的主方法（●），没有标 main 就选第一项。
        picked() 只读不写：渲染期给 reactive 赋值是副作用，Vue 会告警。 */
@@ -2281,6 +2374,166 @@ const app = createApp({
       layout_hints: { no_zoom: true },
     }));
 
+
+    /* ══ 分析对象模型（demo）════════════════════════════════════════
+       一个对象 = 方法 + 参数 + 结果；一个对象一份输出。左栏方法行常驻，
+       空方法行就是新建入口；右栏按方法分组展示只读结果。
+       运行只让结果追上参数（重跑覆盖），不自动积累历史。 */
+    const anVis = ref(_demoP('vis') === 'h2' ? 'h2' : 'k1');
+    const anStore = reactive({});
+    const anSelMap = reactive({});
+    const anOpenMap = reactive({});
+    let anNextId = 1;
+
+    [categories, compareCategories].forEach(function (list) {
+      list.forEach(function (cat) {
+        anStore[cat.key] = [];
+        const mainIt = (cat.items || []).find(function (i) { return i.main; })
+          || (cat.items || [])[0];
+        if (mainIt) anStore[cat.key].push(anMake(mainIt, mainIt.shape !== 'dispatch'));
+      });
+    });
+
+    function anMake(it, withResult) {
+      const params = {};
+      (it.fields || []).forEach(function (f) {
+        params[f.k] = Array.isArray(f.v) ? f.v.slice() : f.v;
+      });
+      const o = {
+        id: 'ao' + (anNextId++), itemKey: it.key, params: params,
+        applied: JSON.parse(JSON.stringify(params)),
+        result: null, status: 'new', expanded: false,
+      };
+      if (withResult) { o.result = anResultOf(it); o.status = 'ok'; }
+      return o;
+    }
+    function anResultOf(it) {
+      if (!it) return null;
+      if (it.shape === 'dispatch') return { kind: 'dispatch' };
+      if (it.chart === 'overview-selector') return { kind: 'vuln' };
+      if (it.spec) return { kind: 'figure', spec: it.spec, h: it.h };
+      if (it.chart === 'bars') return { kind: 'figure', spec: miniSpec(it.key, 'bars'), h: 104 };
+      if (it.chart === 'line') return { kind: 'figure', spec: miniSpec(it.key, 'line'), h: 104 };
+      return { kind: 'kv', rows: it.rows || [] };
+    }
+    function anItem(cat, o) {
+      return (cat.items || []).find(function (i) { return i.key === o.itemKey; });
+    }
+    function anObjs(cat) { return anStore[cat.key] || []; }
+    function anItems(cat, m) {
+      return anObjs(cat).filter(function (o) { return o.itemKey === m.key; });
+    }
+    function anOpen(cat, m) { return anOpenMap[cat.key + ':' + m.key] !== false; }
+    function anToggleGroup(cat, m) {
+      const k = cat.key + ':' + m.key;
+      anOpenMap[k] = anOpenMap[k] === false;
+    }
+    function anSel(cat) { return anSelMap[cat.key]; }
+    function anSelect(cat, o) { anSelMap[cat.key] = o.id; o.expanded = true; }
+    function anAdd(cat, m) {
+      const o = anMake(m, false);
+      anObjs(cat).push(o);
+      anOpenMap[cat.key + ':' + m.key] = true;
+      anSelect(cat, o);
+    }
+    function anCopy(cat, o) {
+      const it = anItem(cat, o);
+      if (!it) return;
+      const c = anMake(it, false);
+      c.params = JSON.parse(JSON.stringify(o.params));
+      c.applied = JSON.parse(JSON.stringify(o.params));
+      anObjs(cat).push(c);
+      anOpenMap[cat.key + ':' + o.itemKey] = true;
+    }
+    function anRemove(cat, o) {
+      const arr = anObjs(cat);
+      const i = arr.findIndex(function (x) { return x.id === o.id; });
+      if (i >= 0) arr.splice(i, 1);
+      if (anSelMap[cat.key] === o.id) anSelMap[cat.key] = null;
+    }
+    function anLabel(cat, o) {
+      const it = anItem(cat, o);
+      if (!it) return '';
+      const same = anObjs(cat).filter(function (x) { return x.itemKey === o.itemKey; });
+      const idx = same.findIndex(function (x) { return x.id === o.id; }) + 1;
+      return it.name + ' · ' + idx;
+    }
+    function anSummary(cat, o) {
+      const it = anItem(cat, o);
+      if (!it) return '';
+      return (it.fields || []).map(function (f) {
+        const v = o.params[f.k];
+        return f.k + ' ' + (Array.isArray(v) ? (v.length ? v.join('+') : '未选') : v);
+      }).join(' · ');
+    }
+    function anStatusText(o) {
+      return ({ new: '未运行', dirty: '参数已改', running: '运行中…', ok: '' })[o.status] || '';
+    }
+    function anPending(cat) {
+      return anObjs(cat).filter(function (o) {
+        return o.status === 'new' || o.status === 'dirty';
+      });
+    }
+    function anRunning(cat) {
+      return anObjs(cat).some(function (o) { return o.status === 'running'; });
+    }
+    function anCanRun(cat) { return !anRunning(cat) && anPending(cat).length > 0; }
+    function anNote(cat) {
+      if (anRunning(cat)) return '运行中…';
+      const n = anPending(cat).length;
+      return n ? n + ' 项待更新' : '全部已同步';
+    }
+    function anExecute(cat, list) {
+      if (!list.length || anRunning(cat)) return;
+      const snaps = list.map(function (o) {
+        return { o: o, params: JSON.parse(JSON.stringify(o.params)) };
+      });
+      snaps.forEach(function (s) { s.o.status = 'running'; });
+      setTimeout(function () {
+        snaps.forEach(function (s) {
+          const o = s.o;
+          const it = anItem(cat, o);
+          const same = JSON.stringify(o.params) === JSON.stringify(s.params);
+          o.applied = JSON.parse(JSON.stringify(s.params));
+          if (it && it.shape === 'dispatch') dispatch(it);
+          o.result = anResultOf(it);
+          /* 运行期间若参数又被改过，保留新结果并回到「参数已改」。 */
+          o.status = same ? 'ok' : 'dirty';
+        });
+      }, 600);
+    }
+    function anRun(cat) {
+      if (!anCanRun(cat)) return;
+      anExecute(cat, anPending(cat).slice());
+    }
+    function anRunOne(cat, o) {
+      if (o.status === 'ok' || o.status === 'running') return;
+      anExecute(cat, [o]);
+    }
+    function anDispatch(cat, o) {
+      const it = anItem(cat, o);
+      if (it) dispatch(it);
+    }
+    const anSig = computed(function () {
+      const parts = [];
+      Object.keys(anStore).forEach(function (k) {
+        anStore[k].forEach(function (o) {
+          parts.push(o.id + ':' + JSON.stringify(o.params));
+        });
+      });
+      return parts.join('|');
+    });
+    watch(anSig, function () {
+      Object.keys(anStore).forEach(function (k) {
+        anStore[k].forEach(function (o) {
+          if (o.status === 'running') return;
+          const same = JSON.stringify(o.params) === JSON.stringify(o.applied);
+          if (!same) o.status = o.result ? 'dirty' : 'new';
+          else if (o.status === 'dirty') o.status = 'ok';
+        });
+      });
+    });
+
     return {
       CHARTS, miniSpec, vulnRidgeSpec, vulnRidgeH, onRidgePick,
       tblOf, tblFlip,
@@ -2291,6 +2544,9 @@ const app = createApp({
       datasetOptions, excludedDatasets, anchorHint,
       canAnalyze, canRun, runDisabledReason, cfgTab, poolSubTab, activeCategories,
       catName, catCount, AN_ICONS, selItems, picked, isPicked, togglePick,
+      anVis, anStore, anObjs, anItems, anOpen, anToggleGroup, anSel, anSelect,
+      anAdd, anCopy, anRemove, anLabel, anSummary, anStatusText, anCanRun, anNote,
+      anRun, anRunOne, anDispatch,
       allPools, vulnPool, vulnOnly, vulnShown, vulnCur, vulnCount, vulnOverview,
       RMAX,
       taskDrawer, openTasks, runningCount, workersActive, workersMax, cpu, mem, now,

@@ -356,3 +356,43 @@ def test_stop_on_target_holding_includes_initial_count():
         _S95_BANNER, _s95_ctx(initial_counts={_S95_CARD: 2}, exchange=False)) is False
     assert create_strategy('stop_on_target', {})._pool_needs_target(
         _S95_BANNER, _s95_ctx(exchange=False)) is True
+
+
+def _pq_two_banner_ctx():
+    """两个非兑换 banner：b1 的池无目标、b2 的池有目标（prefer_target 的判别面）。"""
+    from gacha_simulator.core.pool import Pool, Reward
+    from gacha_simulator.core.banner import Banner
+    from gacha_simulator.core.target_card import TargetCard, TargetCardSet
+    from gacha_simulator.core.state import GachaState
+    from gacha_simulator.core.stop_condition import FixedActionCountCondition
+    from gacha_simulator.core.strategy import StrategyContext
+    b1 = Banner(id='b1', name='B1', pools={'main': Pool(
+        id='main', name='B1', cost={'draw_resource': 160},
+        rewards=[(Reward('c1', 'C1'), 0.5), (Reward('x1', 'X1'), 0.5)])})
+    b2 = Banner(id='b2', name='B2', pools={'main': Pool(
+        id='main', name='B2', cost={'draw_resource': 160},
+        rewards=[(Reward('c2', 'C2'), 0.5), (Reward('x2', 'X2'), 0.5)])})
+    return StrategyContext(
+        state=GachaState(resources={'draw_resource': 100000}),
+        current_pools=[b1.active_pool, b2.active_pool],
+        all_pools=[b1.active_pool, b2.active_pool], future_schedules=[],
+        target_cards=TargetCardSet([TargetCard(
+            card_id='c2', pool_ids=['b2'], quantity_needed=1)]),
+        stop_condition=FixedActionCountCondition(100),
+        banners=[b1, b2], all_banners=[b1, b2],
+    )
+
+
+def test_pool_quota_prefer_target_switches_banner():
+    """`prefer_target`（2026-10-26 新增）：True 优先抽有目标的池，False 按开放顺序。"""
+    ctx = _pq_two_banner_ctx()
+    assert create_strategy('pool_quota', {'prefer_target': True}).select_action(ctx).banner_id == 'b2'
+    assert create_strategy('pool_quota', {'prefer_target': False}).select_action(ctx).banner_id == 'b1'
+
+
+def test_pool_quota_stop_when_target_met():
+    """`stop_when_target_met`（2026-10-26 新增）：目标全满足后返回等待。"""
+    ctx = _s95_ctx(initial_counts={_S95_CARD: 2}, exchange=False)
+    assert isinstance(create_strategy('pool_quota', {'stop_when_target_met': True}).select_action(ctx), WaitAction)
+    assert isinstance(create_strategy('pool_quota', {}).select_action(ctx), DrawAction), \
+        '对照：默认 False 时目标满足仍会消耗剩余配额'

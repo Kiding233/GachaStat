@@ -417,8 +417,8 @@ card_value = 1.5</pre>
             <li>若上一步无匹配，找任意「未达配额上限 + 资源够」的池子（即使不含目标卡）→ 抽</li>
             <li>都不满足 → 等待</li>
         </ol>
-        <p><b>参数</b>：<code>pool_quotas</code>——字典，key=池ID，value=该池最多抽多少次。</p>
-        <p><b>适用场景</b>：用户想限制每个池子的投入上限（如「角色池最多 50 抽，武器池最多 30 抽」），在配额内优先追目标卡，配额用完后切到下一个池。</p>
+        <p><b>参数</b>：<code>pool_quotas</code>——字典，key=池ID，value=该池最多抽多少次；<code>prefer_target</code>（默认开）——是否优先抽还有目标的池，关闭后按池开放时间顺序抽到配额；<code>stop_when_target_met</code>（默认关）——全部目标满足后是否停止消耗剩余配额。</p>
+        <p><b>适用场景</b>：用户想限制每个池子的投入上限（如「角色池最多 50 抽，武器池最多 30 抽」）。默认在配额内优先追目标卡；关闭 <code>prefer_target</code> 即为纯配额制（不看目标）；打开 <code>stop_when_target_met</code> 则目标达成后不再抽。</p>
 
         <h4>3. 保底预留 (pity_reserve)</h4>
         <p><b>一句话</b>：保底快到了才抽，否则憋着。</p>

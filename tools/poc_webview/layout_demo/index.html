@@ -474,6 +474,7 @@ body{
 .ao-ibtn:disabled{opacity:.28;cursor:default}
 .ao-ibtn:disabled:hover{background:none;color:var(--ink-3)}
 .ao-params{padding:6px 10px 8px 24px;background:#fafbfd;border-top:1px solid #eef1f5}
+.ao-params.locked{opacity:.5;pointer-events:none}
 .ao-p{display:flex;align-items:center;gap:8px;margin-bottom:6px}
 .ao-p:last-child{margin-bottom:0}
 .ao-p > label{flex:0 0 70px;font-size:11px;color:var(--ink-3);text-align:right}
@@ -1025,25 +1026,30 @@ body{
                                     :disabled="o.status==='ok' || o.status==='running'"
                                     @click.stop="anRunOne(cat,o)">▷</button>
                             <button class="ao-ibtn" title="复制此对象" @click.stop="anCopy(cat,o)">⧉</button>
-                            <button class="ao-ibtn del" title="删除此对象" @click.stop="anRemove(cat,o)">✕</button>
+                            <button class="ao-ibtn del" title="删除此对象（运行中不可删）"
+                                    :disabled="o.status==='running'"
+                                    @click.stop="anRemove(cat,o)">✕</button>
                           </span>
                         </div>
-                        <div class="ao-params" v-show="o.expanded">
+                        <div class="ao-params" :class="{locked: o.status==='running'}" v-show="o.expanded">
                           <div class="ao-p" v-for="f in (m.fields || [])" :key="f.k">
                             <label>{{ f.k }}</label>
                             <el-select v-if="f.t==='sel'" v-model="o.params[f.k]" size="small"
-                                       style="width:100%">
+                                       :disabled="o.status==='running'" style="width:100%">
                               <el-option v-for="opt in f.opts" :key="opt" :label="opt" :value="opt"></el-option>
                             </el-select>
                             <el-select v-else-if="f.t==='multi'" v-model="o.params[f.k]" multiple size="small"
+                                       :disabled="o.status==='running'"
                                        collapse-tags collapse-tags-tooltip style="width:100%">
                               <el-option v-for="opt in f.opts" :key="opt" :label="opt" :value="opt"></el-option>
                             </el-select>
                             <el-input-number v-else-if="f.t==='num'" v-model="o.params[f.k]" size="small"
                                              :min="f.min!==undefined?f.min:0" :max="f.max!==undefined?f.max:100000"
                                              :step="f.step!==undefined?f.step:1" :controls="false"
+                                             :disabled="o.status==='running'"
                                              style="width:100%"></el-input-number>
-                            <el-input v-else-if="f.t==='txt'" v-model="o.params[f.k]" size="small"></el-input>
+                            <el-input v-else-if="f.t==='txt'" v-model="o.params[f.k]" size="small"
+                                      :disabled="o.status==='running'"></el-input>
                           </div>
                           <p v-if="!(m.fields || []).length" class="tmeta" style="margin:0">该项没有可调参数</p>
                         </div>

@@ -2486,9 +2486,14 @@ const app = createApp({
        「历史 = 保留下来的对象」，所以删除是销毁这次分析，不是隐藏。 */
     function anRemove(cat, o) {
       if (o.status === 'running') return;
+      const it = anItem(cat, o);
       const name = anLabel(cat, o);
+      /* 派发项会产出子配置与数据集，普通分析项只产出自己的结果，提示要分开。 */
+      const keep = (it && it.shape === 'dispatch')
+        ? '如果想保留对应的配置与数据集则请不要删除此分析对象。'
+        : '如果想保留这次分析的结果则请不要删除此分析对象。';
       ElementPlus.ElMessageBox.confirm(
-        '删除「' + name + '」？这次分析的结果会一起删除，不能恢复。要保留历史就不要删它。',
+        '删除「' + name + '」？这次分析的结果会一起删除，不能恢复。' + keep,
         '删除分析对象',
         { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消',
           confirmButtonClass: 'el-button--danger' }

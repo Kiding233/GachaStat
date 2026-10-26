@@ -1025,7 +1025,8 @@ body{
                             <button class="ao-ibtn" title="只运行此项"
                                     :disabled="o.status==='ok' || o.status==='running'"
                                     @click.stop="anRunOne(cat,o)">▷</button>
-                            <button class="ao-ibtn" title="复制此对象" @click.stop="anCopy(cat,o)">⧉</button>
+                            <button class="ao-ibtn" title="以这份参数新建一个对象"
+                                    @click.stop="anCopy(cat,o)">⧉</button>
                             <button class="ao-ibtn del" title="删除此对象（运行中不可删）"
                                     :disabled="o.status==='running'"
                                     @click.stop="anRemove(cat,o)">✕</button>
@@ -2481,11 +2482,22 @@ const app = createApp({
       anObjs(cat).push(c);
       anOpenMap[cat.key + ':' + o.itemKey] = true;
     }
+    /* 删除对象会连带销毁它的结果与产出，先确认；运行中的对象在模板里已禁用删除。
+       「历史 = 保留下来的对象」，所以删除是销毁这次分析，不是隐藏。 */
     function anRemove(cat, o) {
-      const arr = anObjs(cat);
-      const i = arr.findIndex(function (x) { return x.id === o.id; });
-      if (i >= 0) arr.splice(i, 1);
-      if (anSelMap[cat.key] === o.id) anSelMap[cat.key] = null;
+      if (o.status === 'running') return;
+      const name = anLabel(cat, o);
+      ElementPlus.ElMessageBox.confirm(
+        '删除「' + name + '」？这次分析的结果会一起删除，不能恢复。要保留历史就不要删它。',
+        '删除分析对象',
+        { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消',
+          confirmButtonClass: 'el-button--danger' }
+      ).then(function () {
+        const arr = anObjs(cat);
+        const i = arr.findIndex(function (x) { return x.id === o.id; });
+        if (i >= 0) arr.splice(i, 1);
+        if (anSelMap[cat.key] === o.id) anSelMap[cat.key] = null;
+      }).catch(function () {});
     }
     function anLabel(cat, o) {
       const it = anItem(cat, o);

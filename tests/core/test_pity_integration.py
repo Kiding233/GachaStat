@@ -1,7 +1,7 @@
-"""P56 集成测试——多 behavior 协同 + depends_on 激活传播 + card_to_slot。
+"""P56 集成测试——多 behavior 协同 + depends_on 激活传播 + 定轨卡定位（卡级）。
 
 覆盖目标：
-  1. 定轨目标集的定位（`card_to_slot` 投影主路径 + 落空回退）
+  1. 定轨目标集的定位（卡级 A 列；selected 不在 featured 时回退全部 featured）
   2. depends_on：被依赖方 did_fire → 依赖方 _active 从 False → True
   3. 多保底协同：rotating + hard 同时作用于一个池子
 
@@ -94,8 +94,8 @@ class TestSelectedTargetResolution:
             state=state,
         sim=_SIM,)
 
-    def test_selected_card_located_via_card_to_slot(self):
-        """selected 在 card_to_slot 中 → A 列落在其投影槽位（scope 总量全给该槽）。
+    def test_selected_card_located_via_card_level_dist(self):
+        """selected 在 featured 卡集中 → A 列只含该卡（scope 总量全给该卡）。
 
         **本用例是「定轨卡定位」的判别面（P64 S7d 审查收口）**：把
         `SelectedModifier.compute_delta` 的 `A = (sel,) if sel in featured else featured`
@@ -168,7 +168,7 @@ class TestDependsOnIntegration:
 
         # S8-7：只取卡集合两项。`compute_scope_mappings` 的五元组形态保留至发布前
         # （ISSUE-901），本文件不再消费它的槽位产出。
-        scope_cards, featured_cards = compute_scope_mappings(pool)[:2]
+        scope_cards, featured_cards = compute_scope_mappings(pool)
 
         source_def = PityDef(name='source', btype='rotating', scope='ssr')
         dep_def = PityDef(name='dependent', btype='hard', scope='ssr',
@@ -238,7 +238,7 @@ class TestMultiPityCoordination:
             ],
         )
 
-        scope_cards, featured_cards = compute_scope_mappings(pool)[:2]
+        scope_cards, featured_cards = compute_scope_mappings(pool)
 
         rot_def = PityDef(name='rot', btype='rotating', scope='ssr')
         hard_def = PityDef(name='hard90', btype='hard', scope='ssr', threshold=90)
@@ -1016,7 +1016,7 @@ def test_channel_b_fills_sim_view():
             (Reward(id='r1', name='R1', extra_info={'rarity': 'R', 'featured': False}), 0.99),
         ],
     )
-    scope_cards, featured_cards = compute_scope_mappings(pool)[:2]
+    scope_cards, featured_cards = compute_scope_mappings(pool)
     spec = PoolPitySpec(
         scope_cards=scope_cards, featured_cards=featured_cards,
         pity_names=('hard90',), ssr_ids={'f1', 's1'}, featured_ids={'f1'},
@@ -1093,7 +1093,7 @@ def _one_pity_pipeline(btype, *, name='g3', threshold=50, counter=0):
             for c in _G3_SCOPE_CARDS
         ],
     )
-    scope_cards, featured_cards = compute_scope_mappings(pool)[:2]
+    scope_cards, featured_cards = compute_scope_mappings(pool)
     spec = PoolPitySpec(
         pity_names=(name,),
         scope_cards=scope_cards, featured_cards=featured_cards,
@@ -1427,7 +1427,7 @@ class TestS9SimAndStateViewScopes:
                 for c in _G3_SCOPE_CARDS
             ],
         )
-        scope_cards, featured_cards = compute_scope_mappings(pool)[:2]
+        scope_cards, featured_cards = compute_scope_mappings(pool)
         spec = PoolPitySpec(
             pity_names=('src', 'dep'),
             scope_cards=scope_cards, featured_cards=featured_cards,

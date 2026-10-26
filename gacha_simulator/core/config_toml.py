@@ -1991,7 +1991,7 @@ def _deltas_to_soft_interval(deltas: tuple) -> tuple:
 # 事件驱动型：S6a 之前 `retire_on_scope_draw` 对其不适用（`_build_pity` 据此硬拒）；
 # H3 删除该拒绝分支后本拷贝**已无消费点**，按 `TestDuplicatedConstants` 的
 # 「不得删、也不得改内容」纪律保留（AUDIT-BREAK-10），作用退化为防漂移守卫。
-# 对应 pity.py 的 `CounterBasedBehavior._SOFT_SUFFIX_TYPES` / `._EVENT_DRIVEN_TYPES`，
+# 对应 `pity.py` 的模块级 `_SOFT_SUFFIX_TYPES` / `pity_primitives._EVENT_DRIVEN_TYPES`，
 # 两者由 tests/core/test_pity_config_toml.py::TestDuplicatedConstants 钉住相等。
 # P64 S1a：pity 侧两个 `_*_TYPES` 已升为 `pity_primitives` 的模块级常量，
 # `_EVENT_DRIVEN_TYPES` 的内容按 ISSUE-105 追加了 `rotating_inverse`（G1 幻塔

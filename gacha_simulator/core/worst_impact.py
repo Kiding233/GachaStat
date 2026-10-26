@@ -570,7 +570,7 @@ class WorstImpactAnalyzer:
                 if pools_ptn == ('*',) or any(fnmatch.fnmatch(qualified_key, ptn) for ptn in pools_ptn):
                     matching.append(pdef.name)
 
-            # 卡集合按池生成——四个映射与 card_to_slot 同源，id 与池内 reward 一致
+            # 卡集合按池生成——与池内 reward id 同源，覆盖性由下方 `_missing` 校验兜住
             wi_pool = pools[pool_idx].pools['main']
             scope_cards, featured_cards = compute_scope_mappings(wi_pool)
 

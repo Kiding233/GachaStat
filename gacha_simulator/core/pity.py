@@ -1004,8 +1004,8 @@ class Pity(PityBehavior):
 def create_behavior(pdef, state: 'PityState', **extra) -> 'PityBehavior':
     """工厂函数——从 PityDef（P55 扁平化字段）构造 behavior 实例。
 
-    **P64 S4-1 双路径**：registry 条目含 `preset` 键则走 **preset 分支**（按名取键
-    构造统一骨架 `Pity`，§3.2）；否则走**旧类兼容分支**（保留到发布前，见 GATE-5）。
+    **P64 S4-1 单路径**：registry 条目含 `preset` 键则走 **preset 分支**（按名取键
+    构造统一骨架 `Pity`，§3.2）；GATE-5 末条（2026-10-26）已删除旧类兼容分支。
 
     参数直接从 dataclass 字段读取；软保底语法糖（soft_start/soft_end/soft_increment）
     经 _expand_soft_to_deltas() 展开为 deltas（仅旧类分支）。
@@ -1132,8 +1132,8 @@ def _resolve_order(behaviors, rarity_rank=None):
          优先级交互」，期望 `hard` 先于 `targeted`，即优先级高者先执行；
       ② 全部 priority 为 0 时 `-0 == 0`，排序结果与接线后的默认序逐位相同，
          故取此方向不引入回归（方向本身不影响「全 0 退化为默认序」这一要求）。
-    `getattr(bh, '_priority', 0)` 兜底：`create_behavior` 保留着旧类兼容分支
-    （见 GATE-5），旧类实例没有该属性，缺属性即按默认 0 参与排序。
+    `getattr(bh, '_priority', 0)` 兜底：GATE-5 末条（2026-10-26）后 `create_behavior`
+    只产出 `Pity` 骨架，全部实例都有该属性；保留兜底以兼容测试注入的合成对象。
     """
     if rarity_rank is None:
         rarity_rank = {}

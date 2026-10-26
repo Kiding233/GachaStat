@@ -214,7 +214,7 @@ class TestApplyToStore:
         orig_name = panel._pity_defs[0]["name"]
         orig_btype = panel._pity_defs[0]["btype"]
         panel.apply_to_store()
-        panel._refresh_from_store_impl()
+        panel.refresh_from_store()  # 走生产入口（置 _refreshing，2026-10-26 审查修正）
         assert panel._pity_defs[0]["name"] == orig_name
         assert panel._pity_defs[0]["btype"] == orig_btype
 
@@ -1181,7 +1181,7 @@ class TestScopeComboAndTargetQuantity:
         panel = _make_panel()
         panel._store.rarity_rank = {'SSR': 0, 'UR': 1}
         panel._store.pity.pities[0].scope = 'ur'
-        panel._refresh_from_store_impl()
+        panel.refresh_from_store()  # 生产入口（置 _refreshing，2026-10-26 审查修正）
         assert panel.pity_scope_combo.currentData() == 'ur', \
             '加载 scope=ur 的配置后下拉应选中 ur'
         panel._flush_pity_current_detail()

@@ -74,9 +74,8 @@ _SIM = _SimView(_GachaState())
 # `_format` 段）。断言一律用**严格 `==`**、不用 `approx`：golden 存的是 JSON
 # 原生数，CPython 的 json 写侧用 `float.__repr__`、读侧用正确舍入的 `float()`。
 #
-# 本文件其余的 `HardPityBehavior` 引用（`_LegacyKwargsProbe` 子类、legacy 分支的
-# 注入条目）是**旧类兼容分支的守卫**（`create_behavior` 的 legacy 分支），随该分支
-# 一并删除，**不属等价性装置**，故不做 golden。
+# 本文件其余旧类引用（`_LegacyKwargsProbe` 子类、legacy 分支注入条目）曾是旧类兼容
+# 分支的守卫，已随 GATE-5 末条（2026-10-26）连同该分支一并删除，不属等价性装置。
 _GOLDEN_PATH = Path(__file__).resolve().parents[1] / 'fixtures' / 'p64_s7e_golden.json'
 _GOLDEN = json.loads(_GOLDEN_PATH.read_text(encoding='utf-8'))['cases']
 

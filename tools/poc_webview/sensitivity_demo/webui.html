@@ -11,7 +11,10 @@
      an-side / an-main / an-res / pform / dform / tmeta / vsw）。
      三行子图走共享的 chart3.js，与方案甲同源。
 
-     本轮改动（用户 2026-10-12 指出，依 工作区交互形态.md §5.5 既有裁决）：
+     【已过时 | 2026-10-26】工作区交互形态.md 的 §5.5 / §5.8 已重定：
+      参数与运行入口收回左栏，右栏只读。本页保留的是重定前的方案，仅作对照，
+      不再代表设计；新模型见 layout_demo/index.html 的分析页。
+      本轮改动（用户 2026-10-12 指出，依当时 §5.5 的裁决）：
        · 左栏收窄到 238px，与 layout_demo 的 .an-side 同宽，只放维度清单
        · 规格区与发起按钮从左栏移到右栏的发起块里（§5.5：派发型分析的发起入口
          在结果块里，不在左栏、不在工具栏），沿用 .pform + .dform 的做法
@@ -103,7 +106,7 @@ body{font-family:"Microsoft YaHei","PingFang SC","Segoe UI",system-ui,sans-serif
 
 /* 分析页主体：左（维度清单） / 右（发起块 ＋ 组条 ＋ 结果）。
    左栏与 layout_demo 的 .an-side 同构：只放清单，纯选择。
-   依据 工作区交互形态.md §5.5：派发型分析的发起入口在结果块里，
+   依据当时 §5.5（2026-10-26 已重定）：派发型分析的发起入口在结果块里，
    不在工具栏；layout_demo 亦把参数与发起放在 .an-res-b 内。
    敏感性分析只有一个方法，但左栏装的是「可扫维度」而不是方法，
    规格随选中的维度长出，故与 layout_demo 一样留在右侧。 */
@@ -319,7 +322,7 @@ table.expr td.rm:hover{color:var(--danger)}
       <div class="an-split">
 
         <!-- 左：维度清单。与 layout_demo 的 .an-side 同构：纯选择，238px，
-             参数与发起都在右侧（依 工作区交互形态.md §5.5） -->
+             参数与发起都在右侧（依当时 §5.5；2026-10-26 已重定） -->
         <aside class="an-side">
           <div class="an-side-h">
             <span>敏感性分析 · 维度</span>
@@ -343,7 +346,7 @@ table.expr td.rm:hover{color:var(--danger)}
         <main class="an-main">
 
           <!-- 发起块：参数表单 ＋ 发起按钮，常驻。
-               §5.5：派发型分析的发起入口在结果块里，不在左栏、不在工具栏；
+               当时 §5.5：派发型分析的发起入口在结果块里，不在左栏、不在工具栏；
                layout_demo 亦把参数与发起同放在 .an-res-b 内。 -->
           <div class="an-res">
             <div class="an-res-h">

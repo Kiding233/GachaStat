@@ -1086,16 +1086,22 @@ class TestLifecycleRetirement:
         lc = build_lifecycle(_pdef())
         st = PityState()
         ctx = _ctx(state=st)
-        assert lc.should_deactivate(ctx, st, LC_NAME, False) is False
-        assert lc.should_deactivate(ctx, st, LC_NAME, True) is False
+        assert lc.should_deactivate(ctx, st, LC_NAME, False, False) is False
+        assert lc.should_deactivate(ctx, st, LC_NAME, True, False) is False
 
-    def test_deactivate_on_early_hit_retires_on_fired(self):
-        """配 `deactivate_on_early_hit` 时：`fired=True` → 退役；`False` → 不退役。"""
+    def test_deactivate_on_early_hit_retires_on_dropped(self):
+        """配 `deactivate_on_early_hit` 时退役看 `dropped`（出 scope 卡），不看 `fired`。
+
+        2026-10-26（2.15）：`fired` 是重置判据（随 `reset` 漂移），退役必须用独立
+        的「出 scope 卡」判据 `dropped`，否则 `on_effective` 下会被误读。
+        """
         lc = build_lifecycle(_pdef(deactivate_on_early_hit=True))
         st = PityState()
         ctx = _ctx(state=st)
-        assert lc.should_deactivate(ctx, st, LC_NAME, False) is False
-        assert lc.should_deactivate(ctx, st, LC_NAME, True) is True
+        assert lc.should_deactivate(ctx, st, LC_NAME, False, False) is False
+        assert lc.should_deactivate(ctx, st, LC_NAME, True, False) is False, \
+            'fired=True 但未出 scope 卡，不得退役（与 reset 解耦）'
+        assert lc.should_deactivate(ctx, st, LC_NAME, False, True) is True
 
     def test_finite_active_counts_only_on_fired(self):
         """`triggers` **只在 `fired` 时累加**——无条件累加会退化为「抽数」。
@@ -1106,12 +1112,12 @@ class TestLifecycleRetirement:
         st = PityState()
         ctx = _ctx(state=st)
         for _ in range(5):
-            assert lc.should_deactivate(ctx, st, LC_NAME, False) is False
+            assert lc.should_deactivate(ctx, st, LC_NAME, False, False) is False
         assert st.get(LC_NAME, 'triggers', 0) == 0, '未触发不得累加'
 
-        assert lc.should_deactivate(ctx, st, LC_NAME, True) is False
+        assert lc.should_deactivate(ctx, st, LC_NAME, True, False) is False
         assert st.get(LC_NAME, 'triggers', 0) == 1
-        assert lc.should_deactivate(ctx, st, LC_NAME, True) is True
+        assert lc.should_deactivate(ctx, st, LC_NAME, True, False) is True
         assert st.get(LC_NAME, 'triggers', 0) == 2
 
     def test_dependent_finite_counts_after_activation(self):
@@ -1120,7 +1126,7 @@ class TestLifecycleRetirement:
         lc = build_lifecycle(_pdef(depends_on='src', max_triggers=1))
         st = PityState()
         ctx = _ctx(state=st)
-        assert lc.should_deactivate(ctx, st, LC_NAME, True) is True
+        assert lc.should_deactivate(ctx, st, LC_NAME, True, False) is True
         assert st.get(LC_NAME, 'triggers', 0) == 1
 
     def test_triggers_not_stored_on_lifecycle_object(self):
@@ -1129,8 +1135,8 @@ class TestLifecycleRetirement:
         lc = build_lifecycle(_pdef(max_triggers=2))
         a, b = PityState(), PityState()
         ctx_a, ctx_b = _ctx(state=a), _ctx(state=b)
-        lc.should_deactivate(ctx_a, a, LC_NAME, True)
-        assert lc.should_deactivate(ctx_b, b, LC_NAME, True) is False, \
+        lc.should_deactivate(ctx_a, a, LC_NAME, True, False)
+        assert lc.should_deactivate(ctx_b, b, LC_NAME, True, False) is False, \
             '第二个 state 的计数须从 0 起算'
         assert a.get(LC_NAME, 'triggers', 0) == 1
         assert b.get(LC_NAME, 'triggers', 0) == 1
@@ -1191,7 +1197,7 @@ class TestLifecycleProtocol:
         ctx = _ctx(state=st)
         lc.initialize(st, LC_NAME, ())
         assert lc.is_active(st, LC_NAME) is True
-        assert lc.should_deactivate(ctx, st, LC_NAME, True) is False
+        assert lc.should_deactivate(ctx, st, LC_NAME, True, False) is False
         lc.rebind(st, LC_NAME, ())
         lc.deactivate(st, LC_NAME)
         assert lc.state_keys() == ()

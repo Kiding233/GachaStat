@@ -637,11 +637,18 @@ class Lifecycle:
         return bool(state.get(name, '_active', False))
 
     def should_deactivate(self, ctx: PityContext, state: PityState, name: str,
-                          fired: bool) -> bool:
-        """退役判定——触发次数用尽（`_count_triggers`）或 `deactivate_on_early_hit`。"""
+                          fired: bool, dropped: bool = False) -> bool:
+        """退役判定——触发次数用尽（`_count_triggers`）或 `deactivate_on_early_hit`。
+
+        2026-10-26（2.15）：`dropped` 是独立的「本抽是否出了 scope 稀有度卡」判据，
+        与 `fired`（重置判据，随 `reset` 取值漂移）分开。`max_triggers` 仍用
+        `fired`；`deactivate_on_early_hit` 改用 `dropped`，不再被 `on_effective`
+        或 `never` 等取值改变语义。默认 `dropped=False` 仅为直调兼容，骨架
+        一律显式传入。
+        """
         if self._count_triggers(state, name, fired):
             return True
-        return bool(fired and self.deactivate_on_early_hit)
+        return bool(dropped and self.deactivate_on_early_hit)
 
     def deactivate(self, state: PityState, name: str) -> None:
         """清 `_active`——**只清 `name` 的**（命名空间的 `_active` 与旧实现内层

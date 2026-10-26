@@ -177,24 +177,17 @@ class TestTypeWhitelist:
 
 
 class TestDeactivateCombination:
-    """`on_effective` 与 `deactivate_on_early_hit` 的组合被硬拒（批 A+B 审查 3.1 / §二 2.15）。"""
+    """`on_effective` 与 `deactivate_on_early_hit` 不再耦合（2.15，2026-10-26）。
 
-    def test_combination_is_rejected(self):
+    组合硬拒已撤销：退役改看独立的 `dropped`（出 scope 卡）判据，`on_effective`
+    不再被误读为「提前出货」。
+    """
+
+    def test_combination_is_allowed(self):
         defs = [PityDef(name='x', btype='hard', scope='ssr', threshold=2,
                         reset='on_effective', deactivate_on_early_hit=True)]
-        with pytest.raises(ConfigError, match='deactivate_on_early_hit'):
-            _engine(defs, FULL_SCOPE, FULL_BASE)
-
-    def test_combination_without_flag_is_accepted(self):
-        defs = [PityDef(name='x', btype='hard', scope='ssr', threshold=2,
-                        reset='on_effective', deactivate_on_early_hit=False)]
         eng, st, pool_id, base = _engine(defs, FULL_SCOPE, FULL_BASE)
-        assert eng.get_pity_def('x').deactivate_on_early_hit is False
-
-
-# ══════════════════════════════════════════════════════════════════
-# 配置面：白名单 + round-trip
-# ══════════════════════════════════════════════════════════════════
+        assert eng.get_pity_def('x').deactivate_on_early_hit is True
 
 _BASE_TOML = """[meta]
 version = "2.3.0"

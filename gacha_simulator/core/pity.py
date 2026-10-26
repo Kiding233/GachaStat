@@ -1637,8 +1637,9 @@ class Pity(PityBehavior):
         if not self._lifecycle.is_active(self._state, self._name):
             return
         fired = self.did_fire(ctx)
+        dropped = self.did_drop(ctx)
         retire = self._lifecycle.should_deactivate(
-            ctx, self._state, self._name, fired)
+            ctx, self._state, self._name, fired, dropped)
         if retire:
             self._lifecycle.deactivate(self._state, self._name)
         # 仅 `deactivate_on_early_hit` 触发的退役跳过重置；其余退役动作（如触发次数
@@ -1651,6 +1652,16 @@ class Pity(PityBehavior):
         """M4：统一为「本次抽卡是否让本保底回到初始状态」（§3.1.1 M4 表）。"""
         return any(tr.did_reset(ctx, self._state, self._name)
                    for tr in self._trackers)
+
+    def did_drop(self, ctx: 'PityContext') -> bool:
+        """本抽是否出了 `scope` 稀有度的卡（退役判据，2026-10-26 / 2.15）。
+
+        与 `did_fire` 分开：`did_fire` 是「重置判据」（随 `reset` 取值漂移，
+        `on_effective` 下是「保底是否生效」；`never` 下恒 False），而
+        `deactivate_on_early_hit` 要的是「提前出货」。两者共用会把「保底生效」
+        误读为「提前出货」。本判据不看 `reset`。
+        """
+        return ctx.draw.reward_rarity == self._scope
 
 
 def create_behavior(pdef, state: 'PityState', **extra) -> 'PityBehavior':
@@ -1713,24 +1724,6 @@ def create_behavior(pdef, state: 'PityState', **extra) -> 'PityBehavior':
             f"soft 族的增量每抽非零（「生效」恒真，与 reset='never' 无异），"
             f"事件驱动族的触发由标记翻转承载（不产生该判据）。"
             f"需要「出该稀有度即重置」用 reset='' 或 reset='{scope}'。"
-        )
-
-    # ══ 2026-10-25（批 A+B 审查 §二 2.15）：`on_effective` 与
-    # `deactivate_on_early_hit` 的组合硬拒 ══
-    # 两者共用 `did_reset`：`FiniteActive.should_deactivate` 取 fired = did_fire(ctx)，
-    # 而 `CounterTracker.did_reset` 对 `on_effective` 返回的正是 `_effective`。
-    # 于是「保底生效」被当成「提前出货」，首次生效即退役且 skip_reset=True 让
-    # 计数器不归零（实测序列 [(1,T),(2,F),(2,F),(2,F)]），与界面文案
-    # 「提前出货后停用」不同源。故类型级硬拒，不静默忽略。
-    if (getattr(pdef, 'reset', None) == 'on_effective'
-            and getattr(pdef, 'deactivate_on_early_hit', False)):
-        from .config_store import ConfigError
-        raise ConfigError(
-            f"保底 '{pdef.name}' 不支持 reset='on_effective' 与 "
-            f"deactivate_on_early_hit=true 同时启用："
-            f"该取值的 did_reset 判据是「保底自身生效」，与「提前出货」不同源；"
-            f"组合会让保底首次生效即退役且计数器不归零。"
-            f"若要「每 N 抽白送一个」，请关闭 deactivate_on_early_hit。"
         )
 
     # ══ P64 preset 分支（§3.2 AUDIT-BREAK-3；preset 本体随 S4-2 / S4-3 逐条落地）══

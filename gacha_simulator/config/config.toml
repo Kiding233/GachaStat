@@ -1168,6 +1168,8 @@ exchange_currency = 300
 [strategy]
 key = "smart"
 
+# quantity 是**最终持有总数**（含 card_defs[].initial_count 初始持有）。
+# GUI 目标卡表格显示的是「还需额外数量」= quantity − initial_count，保存时自动换算。
 [[targets]]
 card_id = "limited_ssr_1"
 quantity = 1

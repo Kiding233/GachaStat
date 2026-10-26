@@ -1161,3 +1161,26 @@ class TestS7aNestedLifecycleFieldPaths:
         assert panel._pity_defs[0]['depends_on'] == 'x', (
             'set_config 未从 lifecycle.depends_on 读入 PityDef')
         assert panel._store.pity.pities[0].depends_on == 'x'
+
+
+class TestScopeComboAndTargetQuantity:
+    """2.14 scope 下拉同源 + 2.11 目标卡「总数 ↔ 还需」换算（2026-10-26）。"""
+
+    def test_scope_combo_follows_rarity_rank(self, qapp):
+        panel = _make_panel()
+        panel._store.rarity_rank = {'SSR': 0, 'UR': 1}
+        panel._populate_pity_scope_combo('ur')
+        assert panel.pity_scope_combo.findData('ur') >= 0, 'scope=ur 应可表示'
+        assert panel.pity_scope_combo.currentData() == 'ur'
+        assert panel.pity_scope_combo.currentText() == 'UR'
+
+    def test_target_quantity_converts_total_to_remaining(self, qapp):
+        panel = _make_panel()
+        panel.set_card_defs([{'card_id': 'c1', 'name': 'C1', 'rarity': 'ssr',
+                              'pools': [], 'initial_count': 1,
+                              'tags': {}, 'list_tags': {}}])
+        panel._set_target_cards([{'card_id': 'c1', 'quantity': 3, 'pools': []}])
+        assert panel.target_table.item(0, 1).text() == '2', \
+            '初始持有 1、总数 3 → 表格应显示还需 2'
+        assert panel._get_target_cards()[0]['quantity'] == 3, \
+            '写回应为总数 3（2 + 初始持有 1）'

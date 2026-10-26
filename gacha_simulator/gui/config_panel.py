@@ -138,7 +138,7 @@ _PITY_FLUSH_FIELD_READERS = {
     'name': lambda panel, pd, row: (
         panel.pity_name_edit.text().strip() or f"pity_{row + 1}"),
     'btype': lambda panel, pd, row: _pity_combo_btype(panel),
-    'scope': lambda panel, pd, row: panel.pity_scope_combo.currentText(),
+    'scope': lambda panel, pd, row: panel.pity_scope_combo.currentData(),
     'reset': lambda panel, pd, row: panel._pity_reset_value(),
     'target_featured': lambda panel, pd, row: panel.pity_target_featured_cb.isChecked(),
     'pools': lambda panel, pd, row: panel._read_pity_bind_patterns(),
@@ -3356,11 +3356,8 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
         type_idx = next((i for i, (t, _) in enumerate(self._PITY_TYPES) if t == btype), 0)
         self.pity_type_combo.setCurrentIndex(type_idx)
 
-        # scope
-        scope = pd.get('scope', 'ssr')
-        scope_idx = self.pity_scope_combo.findText(scope)
-        if scope_idx >= 0:
-            self.pity_scope_combo.setCurrentIndex(scope_idx)
+        # scope（2.14：按 store.rarity_rank 重建 + findData，未列出的取值原样保留）
+        self._populate_pity_scope_combo(pd.get('scope', 'ssr'))
 
         # reset（G16-1）：按本条目的取值重建下拉——未列出的取值原样保留（不退回下标 0）
         self._populate_reset_combo(pd.get('reset', '') or '')
@@ -3592,6 +3589,40 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
                 known.add(name)
         return choices
 
+    def _pity_scope_choices(self) -> list:
+        """scope 下拉的 (取值, 显示名) 表——取自 `store.rarity_rank`，不硬编码。
+
+        2026-10-26（2.14）：原实现写死 `["ssr","sr","r"]`，TOML 合法的 `scope='ur'`
+        在 GUI 无法表示；`_backfill_pity_detail` 的 `findText` 落空后该行任一编辑会把
+        scope 静默改写成控件上一次的值。取值面与 `[rarities].ranks` 同源。
+        """
+        store = getattr(self, '_store', None)
+        rank_map = {
+            str(name).lower(): rank
+            for name, rank in (getattr(store, 'rarity_rank', None) or {}).items()
+        }
+        if not rank_map:
+            rank_map = {'ssr': 0, 'sr': 1, 'r': 2}
+        return [(name, name.upper()) for name in sorted(rank_map)]
+
+    def _populate_pity_scope_combo(self, value: str) -> None:
+        """按当前条目的 scope 取值重建下拉并选中；未列出的取值原样保留。
+
+        与 `_populate_reset_combo` 同型（G16-1 的处置）：不退回下标 0，避免
+        重建后的 flush 把合法但未列出的取值静默改写。
+        """
+        combo = self.pity_scope_combo
+        old_block = combo.blockSignals(True)
+        combo.clear()
+        for v, label in self._pity_scope_choices():
+            combo.addItem(label, v)
+        idx = combo.findData(value)
+        if idx < 0:
+            combo.addItem(f'{value}（未列出的取值，原样保留）', value)
+            idx = combo.count() - 1
+        combo.setCurrentIndex(idx)
+        combo.blockSignals(old_block)
+
     def _populate_reset_combo(self, value: str) -> None:
         """按当前条目的 reset 取值重建下拉并选中（G16-1）。
 
@@ -3764,7 +3795,7 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
         # 切到 soft，都能触达。此处收为「仅 hard 且 ssr scope 启用」，非启用态一律清勾
         # （`stateChanged` 已连 `_flush_pity_current_detail`，清勾即落盘，不留残留值）。
         is_hard = (btype == 'hard')
-        is_ssr_scope = self.pity_scope_combo.currentText() == 'ssr'
+        is_ssr_scope = self.pity_scope_combo.currentData() == 'ssr'
         tf_enabled = is_hard and is_ssr_scope
         self.pity_target_featured_cb.setEnabled(tf_enabled)
         if not tf_enabled:
@@ -6189,6 +6220,20 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
                 display = card_id
             self.card_id_list.addItem(display)
 
+    def _target_initial_count(self, card_id: str) -> int:
+        """目标卡的初始持有数（card_defs[].initial_count，查不到按 0）。
+
+        2.11（2026-10-26 裁决）：内部 `quantity` 统一为**最终持有总数**，GUI 表格
+        显示的是「还需额外数量」= 总数 − 初始持有。换算只在这两个边界做。
+        """
+        for cd in getattr(self, '_card_defs', []) or []:
+            if cd.get('card_id') == card_id:
+                try:
+                    return int(cd.get('initial_count', 0) or 0)
+                except (TypeError, ValueError):
+                    return 0
+        return 0
+
     def _get_target_cards(self):
         targets = []
         for i in range(self.target_table.rowCount()):
@@ -6198,9 +6243,11 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
             if id_item and id_item.text().strip():
                 card_id = id_item.text().strip()
                 try:
-                    qty = int(qty_item.text()) if qty_item else 1
+                    shown = int(qty_item.text()) if qty_item else 1
                 except (ValueError, AttributeError):
-                    qty = 1
+                    shown = 1
+                # 表格显示「还需额外数量」→ 内部存「最终持有总数」
+                qty = shown + self._target_initial_count(card_id)
                 pools_text = pools_item.text().strip() if pools_item else ''
                 pools = [p.strip() for p in pools_text.split(',') if p.strip()] if pools_text else []
                 targets.append({'card_id': card_id, 'quantity': qty, 'pools': pools})
@@ -6211,7 +6258,9 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
         for i, t in enumerate(targets):
             self.target_table.setItem(i, 0, QTableWidgetItem(t.get('card_id', '')))
             qty_item = QTableWidgetItem()
-            qty_item.setData(Qt.ItemDataRole.EditRole, t.get('quantity', 1))
+            # 内部存「最终持有总数」→ 表格显示「还需额外数量」
+            shown = max(0, int(t.get('quantity', 1)) - self._target_initial_count(t.get('card_id', '')))
+            qty_item.setData(Qt.ItemDataRole.EditRole, shown)
             self.target_table.setItem(i, 1, qty_item)
             pools_text = ','.join(t.get('pools', []))
             pools_item = QTableWidgetItem(pools_text)
@@ -7765,18 +7814,22 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
         self._load_stop_condition_from_store(store)
         self.auto_wait.setChecked(store.auto_wait)
 
-        target_data = [{'card_id': tc.card_id, 'quantity': tc.quantity, 'pools': tc.pool_ids}
-                       for tc in store.target_cards]
-        self._set_target_cards(target_data)
-
         card_data = [{'card_id': cd.card_id, 'name': cd.name, 'rarity': cd.rarity, 'pools': cd.pools,
                       'initial_count': getattr(cd, 'initial_count', 0),
                       'tags': getattr(cd, 'tags', {}),
                       'list_tags': getattr(cd, 'list_tags', {})}
                      for cd in store.card_defs]
         self.set_card_defs(card_data)
+
+        # 2.11：目标卡表格显示「还需额外数量」= 总数 − 初始持有，换算依赖
+        # card_defs 已就绪，故必须先 set_card_defs 再 _set_target_cards。
+        target_data = [{'card_id': tc.card_id, 'quantity': tc.quantity, 'pools': tc.pool_ids}
+                       for tc in store.target_cards]
+        self._set_target_cards(target_data)
         # P65：store 就绪后从 rarity_rank 动态填充稀有度下拉
         self._populate_card_rarity_filter()
+        # 2.14：保底 scope 下拉同样取自 rarity_rank（不再硬编码 ssr/sr/r）
+        self._populate_pity_scope_combo('ssr')
 
         res_defs = [{'resource_id': rid, 'display_name': name,
                      'initial_amount': store.initial_resources.get(rid, 0)}

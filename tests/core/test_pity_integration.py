@@ -166,8 +166,7 @@ class TestDependsOnIntegration:
             ],
         )
 
-        # S8-7：只取卡集合两项。`compute_scope_mappings` 的五元组形态保留至发布前
-        # （ISSUE-901），本文件不再消费它的槽位产出。
+        # P64 GATE-5（2026-10-26）：`compute_scope_mappings` 返回卡集合二元组。
         scope_cards, featured_cards = compute_scope_mappings(pool)
 
         source_def = PityDef(name='source', btype='rotating', scope='ssr')

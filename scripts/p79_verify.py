@@ -117,8 +117,8 @@ def main():
         if key in EXEMPT_STRATEGIES:
             # 整组豁免，但新值必须是「有意变更」描述的那个
             ok = current['final_time'] == env.end_time
-            note = (f'final_time={current["final_time"]:.0f}（== end_time ✓）'
-                    if ok else f'final_time={current["final_time"]:.0f} != end_time ✗')
+            note = (f'final_time={current["final_time"]:.0f}（== end_time OK）'
+                    if ok else f'final_time={current["final_time"]:.0f} != end_time FAIL')
             print(f'  {"OK  " if ok else "FAIL"} {key:26s} 整组豁免（{len(diff)} 字段变化）；{note}')
             if not ok:
                 failures.append((key, ['final_time 未收敛到 env.end_time']))

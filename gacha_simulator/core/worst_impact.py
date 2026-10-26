@@ -532,7 +532,7 @@ class WorstImpactAnalyzer:
             `'ssr_featured'` → 软保底的目标槽概率为 0 → 每次早退，**保底完全空转**
           · `featured_ids` / `ssr_ids`（新名）与 `scope_cards`（旧名）描述的是同一张卡
             的两个名字，同一份 spec 内部自相矛盾
-        现改为按池调 `compute_scope_mappings()`：四个卡集合与 `card_to_slot` 同源生成，
+        现改为按池调 `compute_scope_mappings()`：两个卡集合与池内 reward id 同源生成，
         `ssr_ids == scope_cards['ssr']` 与 `featured_ids ⊆ scope_cards` 两条不变量
         由构造保证（守卫测试见 `test_pity_integration.TestRarityInferenceConsistency`）。
         """

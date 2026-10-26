@@ -3255,7 +3255,7 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
         new_def.update({
             'name': name,
             'btype': 'soft_interval',
-            'scope': 'ssr',
+            'scope': self._default_scope_value(),
             'soft_start': 80,
             'soft_end': 90,
             'pools': '*',
@@ -3623,6 +3623,19 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
         if not rank_map:
             rank_map = {'ssr': 0, 'sr': 1, 'r': 2}
         return [(name, name.upper()) for name in sorted(rank_map)]
+
+    def _default_scope_value(self) -> str:
+        """新建条目的默认 scope：取 `store.rarity_rank` 中 rank 最小（最高稀有度）者。
+
+        写死 `'ssr'` 在 `[rarities].ranks` 不含 ssr 的合法配置（如只有 UR）下会生成
+        非法 scope：保存能过、重载抛 `ConfigError`（scope 未在 ranks 中注册）。
+        """
+        store = getattr(self, '_store', None)
+        rank_map = getattr(store, 'rarity_rank', None) or {}
+        if rank_map:
+            return min(rank_map, key=lambda n: rank_map[n]).lower()
+        choices = self._pity_scope_choices()
+        return choices[0][0] if choices else 'ssr'
 
     def _populate_pity_scope_combo(self, value: str) -> None:
         """按当前条目的 scope 取值重建下拉并选中；未列出的取值原样保留。

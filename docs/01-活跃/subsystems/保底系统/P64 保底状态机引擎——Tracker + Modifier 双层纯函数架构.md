@@ -1099,7 +1099,7 @@ p_c / p(C_s) = w_c / w(C_s)      （对每个槽 s 及其卡集 C_s）
 
 - **S11 的校验层（`core/invariants.py`）不在上表的实现层内（ISSUE-003）**：它由**编排层单向引用**——`PityEngine(invariants=…)` 形参与两处调用点都在 `pity.py`，而 checker 自身**不 import `pity`**（`engine` / `Pity` 实例一律经实参传入），故不构成循环导入，也不改变**两个**实现层模块（`pity_tracker.py` / `pity_modifier.py`）的单向依赖方向。<!-- REVIEW-R1-FIX: ISSUE-003 --> <!-- REVIEW-R1-FIX: GATE-check-2-文件清单 -->
 - **既有导入路径不变**：`pity.py` 顶部 `from .pity_primitives import Counter, Flag, PityState, DrawInfo, PityContext, LifecycleConfig`（re-export），故 `from gacha_simulator.core.pity import PityState` 等既有写法继续可用，`core/__init__.py` 的导出亦不变。这是本节与「PityState/DrawInfo/PityContext 完全保留」（§四「不受影响」）的关系：**语义与接口完全保留，仅换存放文件**。
-- **`transfer_linear` 归属**：现址 `pity.py:416` 的 `_redistribute_scope` 在 S8 被**新增的** `transfer_linear` 取代为新骨架的落点（**旧函数本体保留至发布前**，ISSUE-502 / ISSUE-901；§3.9.3 / §3.9.4），而 §3.9.4 又把该函数定位为「所有组级 Modifier 的公共落点」。它住在 `pity_primitives.py`（叶子层），Modifier 层单向依赖它——**不得放在 `pity_modifier.py` 内**（否则 Tracker 侧与 `pity.py` 侧复用时会再次形成循环）。 <!-- REVIEW-R1-FIX: ISSUE-951 -->
+- **`transfer_linear` 归属**：现址 `pity.py:416` 的 `_redistribute_scope` 在 S8 被**新增的** `transfer_linear` 取代为新骨架的落点（旧函数本体已于 GATE-5 末条（2026-10-26）删除；§3.9.3 / §3.9.4），而 §3.9.4 又把该函数定位为「所有组级 Modifier 的公共落点」。它住在 `pity_primitives.py`（叶子层），Modifier 层单向依赖它——**不得放在 `pity_modifier.py` 内**（否则 Tracker 侧与 `pity.py` 侧复用时会再次形成循环）。 <!-- REVIEW-R1-FIX: ISSUE-951 -->
 - **过渡期（S1–S5）**：`_redistribute_scope`（槽位级）暂留 `pity.py`；**S8 只新增 `pity_primitives.transfer_linear` 并让新骨架改用它，不删旧函数本体**（ISSUE-502）。函数本体、其 4 处旧类调用点、10 个旧保底类、**以及旧类所依赖的 `PoolPitySpec` / `DrawInfo` 槽位三字段与 `compute_scope_mappings` 的槽位产出**，一律并入 GATE-5 末条「发布前一次性移除旧保底类」的同一个 commit（**ISSUE-901**；原稿「S8 一次性迁为 `factor_redistribute` 并删除旧函数」与 ISSUE-502 互斥，已改；§3.9.3 组件处置表与「跨文件同步清单」D 段为准）。
 - §四的文件清单已按本条补齐 `core/pity_primitives.py`。
 
@@ -1833,6 +1833,8 @@ def _apply_delta(dist, d):
 | `core/worst_impact.py` | **改造** | 第二处 `PoolPitySpec` 构造点（[worst_impact.py:543-552](gacha_simulator/core/worst_impact.py#L543-L552)），**该处已无硬编码槽位表**（槽位由 `compute_scope_mappings(wi_pool)` 产出，[worst_impact.py:530-531](gacha_simulator/core/worst_impact.py#L530-L531)；字面量 `'ssr_featured'` 全文仅见于 :487 的 docstring）。**改造亦推迟（ISSUE-901 / ISSUE-904，2026-10-01 改判）**：S8 期间**不改本处**——槽位三字段推迟到 GATE-5 末条才删，此刻按 8 字段构造仍然成立。删三个槽位实参、只构造卡集合字段（`scope_cards` / `featured_cards` / `featured_ids` / `ssr_ids`）与 `_ref_pool_entry` 的局部变量化，两项一并并入 GATE-5 末条「发布前一次性移除旧保底类」的同一 commit（原写「S8 后只构造卡集合字段」与同节 B 段互斥，已改）。**S8-5 仍须做的是卡集合按池对齐**（**ISSUE-006（强制）：卡集合必须与该 spec 所属池的 reward id 对齐**——见下方专项），该项与槽位字段的存废无关 | <!-- REVIEW-R1-FIX: ISSUE-904 -->
 | `Pool._apply_probabilities` | **保留** | 接收卡级分布，语义不变 |
 | `CompactResult` 输出字段 | **不受影响** | 已核对：无槽位相关字段（`draw_pity_names` 等均为池/保底名，非槽位名） |
+
+> **执行状态（2026-10-26）**：本表标「推迟删除 / 推迟改造」的项（`PoolPitySpec` / `DrawInfo` 槽位三字段、`compute_scope_mappings` 减量、两处构造点改造）均已随 GATE-5 末条执行完毕。
 
 > **⚠ S8 删 `infer_rarity_from_spec` 会留下它的孪生兄弟（2026-10-09 登记，实施本步前必读）**：
 > 「卡 id → 稀有度」这一条规则在库里**有两份实现**——A = `pool.infer_rarity_from_spec`（喂**概率**路径：`scale_factors` 还原段与聚合），

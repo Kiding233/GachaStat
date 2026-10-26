@@ -1008,7 +1008,7 @@ def create_behavior(pdef, state: 'PityState', **extra) -> 'PityBehavior':
     构造统一骨架 `Pity`，§3.2）；GATE-5 末条（2026-10-26）已删除旧类兼容分支。
 
     参数直接从 dataclass 字段读取；软保底语法糖（soft_start/soft_end/soft_increment）
-    经 _expand_soft_to_deltas() 展开为 deltas（仅旧类分支）。
+    经 `_soft_deltas_of(pdef)` 展开为 deltas（preset 分支；旧类分支已删）。
     """
     entry = BEHAVIOR_REGISTRY[pdef.btype]
 

@@ -27,9 +27,8 @@
 「无 `preset` 键的条目必抛」这一格由 `TestValidateRegistryPresetForm` 与
 `TestEventPresetsS43` 承接（消息与收口判据同源）。
 `TestValidateRegistryPresetForm` 与 `TestCreateBehaviorPresetBranch` 不受收口影响：
-后者里的 `test_no_preset_and_class_none_raises_value_error` / `test_legacy_branch_still_works`
-守的是 `create_behavior` 的**旧类兼容分支**（保留到发布前，见 GATE-5），与
-`_validate_registry()` 的过渡判据不是同一条代码路径，故不随收口删除。
+后者里的 `test_no_preset_and_class_none_raises_value_error` 仍守「无 `preset` 且无 `class` 必抛」；
+`test_legacy_branch_still_works` 已随 GATE-5 末条删除旧类兼容分支一并移除（2026-10-26）。
 """
 import hashlib
 import inspect

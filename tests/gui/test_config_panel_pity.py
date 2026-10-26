@@ -1188,6 +1188,19 @@ class TestScopeComboAndTargetQuantity:
         assert panel._pity_defs[0]['scope'] == 'ur', \
             '刷新后任一编辑不得把 scope 静默改写'
 
+    def test_new_pity_scope_follows_rarity_rank(self, qapp):
+        """2.14 回归：新建条目的默认 scope 取自 rarity_rank，不写死 ssr。
+
+        ranks 不含 ssr 的合法配置下，写死 ssr 会生成「保存能过、重载报错」的条目
+        （config_toml 的 scope 白名单在重载时抛 ConfigError）。
+        """
+        panel = _make_panel()
+        panel._store.rarity_rank = {'UR': 0}
+        panel._add_pity()
+        assert panel._pity_defs[-1]['scope'] == 'ur'
+        assert panel.pity_scope_combo.currentData() == 'ur'
+
+
     def test_target_quantity_converts_total_to_remaining(self, qapp):
         panel = _make_panel()
         panel.set_card_defs([{'card_id': 'c1', 'name': 'C1', 'rarity': 'ssr',

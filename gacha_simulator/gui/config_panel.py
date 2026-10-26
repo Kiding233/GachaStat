@@ -7759,6 +7759,22 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
             self._refreshing = False
         self._update_preview()  # 刷新完成后启动去抖预览（_refreshing=True 期间被跳过）
 
+    def _sanitize_pity_defs(self) -> int:
+        """按类型联动规则回退全部行的非法取值（§五 5.19 的多行面）。
+
+        单行联动只在「选中该行」时触发；未选中行若带非法组合（如非 hard 类型 +
+        `reset='on_effective'`），保存后引擎构造期会拒收。加载即对全部行回落，
+        保证结果不依赖用户是否点过该行。返回被改写的行数。
+        """
+        from ..core.pity_primitives import _HARD_TYPES
+        changed = 0
+        for pd in self._pity_defs:
+            if (pd.get('reset') == 'on_effective'
+                    and pd.get('btype') not in _HARD_TYPES):
+                pd['reset'] = ''
+                changed += 1
+        return changed
+
     def _refresh_from_store_impl(self):
         store = self._store
 
@@ -7818,6 +7834,9 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
                 f.name: getattr(p, f.name, _pity_field_default(f))
                 for f in _PITY_FIELD_LIST
             })
+        # 2026-10-27（§五 5.19 多行面）：先回落全部行的非法取值，再填充列表与选中首行
+        # （选中会触发 _backfill_pity_detail，故必须在选中前完成，显示值才是清理后的）。
+        self._sanitize_pity_defs()
         self.pity_list.clear()
         for pd in self._pity_defs:
             self.pity_list.addItem(pd['name'])

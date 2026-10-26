@@ -191,9 +191,14 @@ class WorstImpactAnalyzer:
             pid = f'_worst_impact_pool_{i}'
             featured_id = f'_wi_featured_{i}'
 
+            _renamed = set()
             new_rewards = []
             for r, prob in self._rewards:
+                if r.id in self._featured_ids and r.id in _renamed:
+                    new_rewards.append((r, prob))   # 重复 card_id：只重命名首张，避免同名目标
+                    continue
                 if r.id in self._featured_ids:
+                    _renamed.add(r.id)
                     new_r = Reward(
                         id=featured_id,
                         name=f'限定#{i}',
@@ -415,19 +420,36 @@ class WorstImpactAnalyzer:
         except (TypeError, ValueError):
             return None
 
-    def _narrow_featured_to_single(self, rewards):
-        """把 `_featured_ids` 收敛为**恰好一张**（保序第一张）。
-
-        最差影响模型的每个虚拟池只放一张限定目标（`_wi_featured_{i}`），故合成前必须
-        保证目标恰好一张：参照池有 0 张 featured 时回退取第一张 SSR，有多张时取保序
-        第一张。多 UP 池的「任意一张命中」语义与 99 个虚拟池的默认构建逻辑，见收口
-        汇总 §五 5.26 的待讨论条目（2026-10-26 登记）。
-        """
+    def _log_narrow_warning(self, rewards):
+        """目标收敛的日志（多 featured 或回退取第一张 SSR 时各打一次）。"""
         if len(self._featured_ids) > 1:
             _first = next((r.id for r, _ in rewards if r.id in self._featured_ids), None)
             logger.warning(
                 '参照池有 %d 张 featured 卡，每个虚拟池只取一张目标卡（保序第一张 %r）；'
                 '多 UP 的语义待收口汇总 §五 5.26 设计', len(self._featured_ids), _first)
+        elif self._ssr_ids and not self._featured_ids:
+            logger.warning(
+                '参照池的 SSR 卡均无 featured 标记，回退取保序第一张 SSR 作为目标卡；'
+                '若该池确实没有 UP 卡，最差影响读数应视为近似')
+
+    def _narrow_featured_to_single(self, rewards):
+        """把 `_featured_ids` 收敛为**恰好一张**（保序第一张）。
+
+        最差影响模型的每个虚拟池只放一张限定目标（`_wi_featured_{i}`），故合成前必须
+        保证目标恰好一张：参照池有 0 张 featured 时回退取第一张 SSR，有多张时取保序
+        第一张。源分布含重复 card_id 时（GUI 分布对话框不校验唯一性）先记日志，合成
+        段再按 id 去重。多 UP 池的「任意一张命中」语义与 99 个虚拟池的默认构建逻辑，
+        见收口汇总 §五 5.26 的待讨论条目。
+        """
+        _ids = [r.id for r, _ in rewards]
+        _dups = sorted({c for c in _ids if _ids.count(c) > 1})
+        if _dups:
+            logger.warning('参照池分布含重复 card_id（%s），虚拟池的目标卡按 id 去重', _dups)
+        if not getattr(self, '_narrow_warned', False):
+            self._narrow_warned = True
+            self._log_narrow_warning(rewards)
+        if len(self._featured_ids) > 1:
+            _first = next((r.id for r, _ in rewards if r.id in self._featured_ids), None)
             self._featured_ids = {_first} if _first else set()
         elif not self._featured_ids and self._ssr_ids:
             _first = next((r.id for r, _ in rewards if r.id in self._ssr_ids), None)

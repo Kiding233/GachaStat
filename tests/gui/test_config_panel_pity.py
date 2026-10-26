@@ -1260,3 +1260,22 @@ class TestResetOnEffectiveTypeLinkage:
         self._set_type(panel, 'rotating')
         assert panel.pity_reset_combo.currentData() == '', '切到非消费面后 reset 须回落'
         assert not panel._pity_defs[0].get('reset')
+
+    def test_load_sanitizes_all_rows(self, qapp):
+        """多行配置加载：未选中行的非法 reset 也必须回落。
+
+        单行联动只在选中行触发，故「同一配置是否被保存出引擎拒收形态」会取决于
+        用户是否点过该行。加载即回落消除这种不确定性。
+        """
+        panel = _make_panel()
+        config = panel.get_config()
+        base = dict(config['pity']['pities'][0])
+        base.update({'name': 'p_a', 'btype': 'rotating', 'reset': 'on_effective'})
+        second = dict(base)
+        second['name'] = 'p_b'
+        config['pity']['pities'] = [base, second]
+        panel.set_config(config)
+        assert [p.get('reset') for p in panel._pity_defs] == ['', ''], (
+            '加载即应回落全部行，否则未选中行会把引擎拒收的配置保存出去')
+        assert all(p.get('reset') == ''
+                   for p in panel.get_config()['pity']['pities'])

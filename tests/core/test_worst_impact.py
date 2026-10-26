@@ -1027,3 +1027,33 @@ def test_no_ssr_pool_refuses_to_build_targets():
     })
     with pytest.raises(ValueError, match='无 SSR'):
         analyzer.prepare_simulation_config(50000.0)
+
+
+def test_store_path_narrows_multi_featured_to_single():
+    """store 路径（非 custom）也必须做目标收敛，且合成池无重复 id。
+
+    `_narrow_featured_to_single` 有两条调用路径（`_prepare_pool_info` /
+    `_apply_custom_pool_config`）；三条新用例只走 custom 路径，故此处补 store 路径的验收面
+    （变异实测：删掉 `_prepare_pool_info` 里的收敛调用时本条必须变红）。
+    """
+    import copy
+    from pathlib import Path
+    from gacha_simulator.core.config_toml import load_toml
+    from gacha_simulator.core.worst_impact import WorstImpactAnalyzer
+
+    cfg_path = (Path(__file__).resolve().parents[2]
+                / 'gacha_simulator' / 'config' / 'config.toml')
+    store = copy.deepcopy(load_toml(str(cfg_path)))
+    enabled = [pe for pe in store.pools if pe.enabled]
+    assert enabled, '随包配置应有可用池'
+    ssr_defs = [de for de in enabled[-1].distribution
+                if getattr(de, 'rarity', '').upper() == 'SSR']
+    assert len(ssr_defs) >= 2, f'本用例需要参照池有 >=2 张 SSR，实测 {len(ssr_defs)}'
+    for de in ssr_defs:
+        de.featured = True          # 多 featured：收敛为保序第一张
+
+    cfg = WorstImpactAnalyzer([], {}, store).prepare_simulation_config(50000.0)
+    ids = [r.id for r, _ in cfg['pools'][0].pools['main'].rewards]
+    assert len(ids) == len(set(ids)), f'池内出现重复 reward id：{ids}'
+    assert ids.count('_wi_featured_0') == 1, ids
+    assert len(cfg['target_specs']) == 99, cfg['target_specs']

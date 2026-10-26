@@ -657,6 +657,11 @@ def _build_day_overrides(data: dict, store: ConfigStore) -> None:
         ))
 
 
+# G5 排序键 `priority` 的量程（2026-10-27，§五 5.17）：GUI 与解析侧取同一常量。
+PRIORITY_MIN = -999
+PRIORITY_MAX = 999
+
+
 def legal_reset_values(rarity_rank_map: dict) -> set:
     """`[[pity]].reset` 的合法取值集合（G16-1 / ISSUE-928）。
 
@@ -998,6 +1003,18 @@ def _build_pity(data: dict, store: ConfigStore) -> None:
         # `TestDuplicatedConstants` 的「不得删」纪律保留为防漂移守卫。
 
         # 构造扁平化 PityDef
+        # G5 量程（2026-10-27，§五 5.17）：此前解析侧无类型/范围校验——TOML 写
+        # `priority = 5000` 经 GUI 打开加保存被静默夹成 999，写 `1.5` 会让排序键
+        # 比较抛 TypeError。GUI 量程与这里取同一常量。
+        _priority = p.get('priority', 0)
+        if isinstance(_priority, bool) or not isinstance(_priority, int):
+            raise ConfigError(
+                f"[[pity]] '{name}' 的 priority 必须是整数，实测 {_priority!r}")
+        if not (PRIORITY_MIN <= _priority <= PRIORITY_MAX):
+            raise ConfigError(
+                f"[[pity]] '{name}' 的 priority 超出量程 "
+                f"[{PRIORITY_MIN}, {PRIORITY_MAX}]：{_priority}")
+
         pities.append(PityDef(
             name=name,
             btype=btype,
@@ -1026,7 +1043,7 @@ def _build_pity(data: dict, store: ConfigStore) -> None:
             max_triggers=max_triggers,
             reset=reset,
             # G5（§3.6）：管道排序键的显式覆盖入口。缺省 0 = 不覆盖 type 顺序。
-            priority=p.get('priority', 0),
+            priority=_priority,
         ))
 
     store.pity = PityConfig(enabled=True, pities=pities)

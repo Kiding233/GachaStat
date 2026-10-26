@@ -1217,3 +1217,46 @@ class TestScopeComboAndTargetQuantity:
             '初始持有 1、总数 3 → 表格应显示还需 2'
         assert panel._get_target_cards()[0]['quantity'] == 3, \
             '写回应为总数 3（2 + 初始持有 1）'
+
+
+# ══════════════════════════════════════════════════════════════════
+# §五 5.19 / §一 1.7.2（2026-10-27）：`on_effective` 的类型联动
+# ══════════════════════════════════════════════════════════════════
+# `reset='on_effective'` 的类型面只放阈值触发型（hard 族），其余 type 配它在
+# `create_behavior` 抛 ConfigError。GUI 把不可用取值从下拉移除，并在切换类型时
+# 回落当前值，避免「保存能过、运行报错」。
+
+
+class TestResetOnEffectiveTypeLinkage:
+    """`on_effective` 只对 hard 族可用，且切换类型时回落。"""
+
+    _CONSUMERS = ('hard', 'hard_exclude_owned_skip', 'hard_exclude_owned_any')
+
+    def _set_type(self, panel, key):
+        for i in range(panel.pity_type_combo.count()):
+            if panel._PITY_TYPES[i][0] == key:
+                panel.pity_type_combo.setCurrentIndex(i)
+                return
+        raise AssertionError(f'类型 {key} 不在下拉')
+
+    def test_reset_combo_hides_on_effective_for_non_consumer(self, qapp):
+        panel = _make_panel()
+        for key, _label in panel._PITY_TYPES:
+            self._set_type(panel, key)
+            values = [panel.pity_reset_combo.itemData(i)
+                      for i in range(panel.pity_reset_combo.count())]
+            if key in self._CONSUMERS:
+                assert 'on_effective' in values, f'{key} 应可选 on_effective'
+            else:
+                assert 'on_effective' not in values, f'{key} 不应出现 on_effective'
+
+    def test_switch_from_hard_on_effective_falls_back(self, qapp):
+        panel = _make_panel()
+        self._set_type(panel, 'hard')
+        idx = panel.pity_reset_combo.findData('on_effective')
+        assert idx >= 0
+        panel.pity_reset_combo.setCurrentIndex(idx)
+        assert panel._pity_defs[0]['reset'] == 'on_effective'
+        self._set_type(panel, 'rotating')
+        assert panel.pity_reset_combo.currentData() == '', '切到非消费面后 reset 须回落'
+        assert not panel._pity_defs[0].get('reset')

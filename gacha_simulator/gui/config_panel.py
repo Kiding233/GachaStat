@@ -2409,7 +2409,8 @@ class ConfigPanel(QWidget):
         # 负值即排在默认序之后。量程含负值，否则 TOML 里手写的负 priority 经
         # 「加载 → 保存」会被 setValue 夹到 0（静默改写用户配置）。
         self.pity_priority_spin = QSpinBox()
-        self.pity_priority_spin.setRange(-999, 999)
+        from ..core.config_toml import PRIORITY_MIN, PRIORITY_MAX
+        self.pity_priority_spin.setRange(PRIORITY_MIN, PRIORITY_MAX)
         self.pity_priority_spin.setValue(0)
         self.pity_priority_spin.valueChanged.connect(self._flush_pity_current_detail)
         self.pity_priority_spin.setToolTip(
@@ -3360,7 +3361,7 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
         self._populate_pity_scope_combo(pd.get('scope', 'ssr'))
 
         # reset（G16-1）：按本条目的取值重建下拉——未列出的取值原样保留（不退回下标 0）
-        self._populate_reset_combo(pd.get('reset', '') or '')
+        self._populate_reset_combo(pd.get('reset', '') or '', btype)
 
         # target_featured
         self.pity_target_featured_cb.setChecked(pd.get('target_featured', False))
@@ -3549,7 +3550,7 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
             elif isinstance(w, QLineEdit):
                 w.setText(str(val) if val else '')
 
-    def _pity_reset_choices(self) -> list:
+    def _pity_reset_choices(self, btype: str = None) -> list:
         """reset 下拉的 (取值, 显示名) 表：基础表 ∩ 白名单 + `store.rarity_rank` 的额外稀有度。
 
         基础表给出「出作用稀有度 / 仅出 Featured / 出 SSR / 永不重置」这类有意义的
@@ -3572,6 +3573,7 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
         白名单。
         """
         from ..core.config_toml import legal_reset_values
+        from ..core.pity_primitives import _HARD_TYPES
 
         store = getattr(self, '_store', None)
         rank_map = {
@@ -3582,6 +3584,11 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
             rank_map = {'ssr': 0, 'sr': 1, 'r': 2}
         legal = legal_reset_values(rank_map)
         choices = [(v, n) for v, n in self._PITY_RESET_CHOICES if v in legal]
+        # 2026-10-27（§五 5.19 / §一 1.7.2）：`on_effective` 的类型面只放阈值触发型
+        # （hard 族），其余 type 配它在 create_behavior 抛 ConfigError。GUI 就地把
+        # 不可用取值从下拉移除，避免「保存能过、运行报错」。
+        if btype is not None and btype not in _HARD_TYPES:
+            choices = [(v, n) for v, n in choices if v != 'on_effective']
         known = {v for v, _ in choices}
         for name in sorted(rank_map):
             if name not in known:
@@ -3589,7 +3596,7 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
                 known.add(name)
         return choices
 
-    def _populate_reset_combo(self, value):
+    def _populate_reset_combo(self, value, btype: str = None):
         """按当前条目的 reset 取值重建下拉并选中（G16-1）。
 
         取值表外的取值（TOML 逐项合法、但 GUI 基础表与 `[rarities]` 都未列出）
@@ -3600,7 +3607,7 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
         """
         combo = self.pity_reset_combo
         combo.clear()
-        for v, label in self._pity_reset_choices():
+        for v, label in self._pity_reset_choices(btype):
             combo.addItem(label, v)
         idx = combo.findData(value)
         if idx < 0:
@@ -3827,6 +3834,22 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
         self._set_form_row_visible(self.pity_selected_card_combo, is_targeted)
         if is_targeted:
             self._populate_selected_card_combo()
+
+        # 联动校验（§五 5.19 / §一 1.7.2）：`reset='on_effective'` 只在阈值触发型
+        # （hard 族）可用，其余 type 配它在 create_behavior 抛 ConfigError。切到非
+        # hard 族时把该取值回落为空（按 scope 重置）并写回条目，避免「保存能过、
+        # 运行报错」；其余情况按 btype 重建下拉（移除不可用项、保留当前取值）。
+        from ..core.pity_primitives import _HARD_TYPES
+        _cur_reset = self.pity_reset_combo.currentData() or ''
+        _fallback = ('' if (btype not in _HARD_TYPES and _cur_reset == 'on_effective')
+                     else _cur_reset)
+        self.pity_reset_combo.blockSignals(True)
+        self._populate_reset_combo(_fallback, btype)
+        self.pity_reset_combo.blockSignals(False)
+        if _fallback != _cur_reset:
+            _row = self.pity_list.currentRow()
+            if 0 <= _row < len(self._pity_defs):
+                self._pity_defs[_row]['reset'] = ''
 
     def _setup_strategy_tab(self, parent):
         from gacha_simulator.core.strategy import STRATEGY_REGISTRY

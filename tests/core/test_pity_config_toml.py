@@ -1181,3 +1181,32 @@ class TestMaxTriggersTomlRoundTrip:
         assert isinstance(got['dep_finite'], DependentFiniteActive)
         assert got['dep_finite']._max_triggers == 3
         assert got['plain'].state_keys() == ()
+
+
+# ══════════════════════════════════════════════════════════════════
+# §五 5.17（2026-10-27）：`priority` 的类型与量程校验
+# ══════════════════════════════════════════════════════════════════
+# GUI 量程 -999..999 与解析侧取同一常量；此前解析侧无校验，越界值经 GUI
+# 打开加保存会被静默夹取，float 会让排序键比较抛 TypeError。
+
+
+@pytest.mark.parametrize('bad,label', [
+    ('1.5', 'float'),
+    ('5000', '超上限'),
+    ('-1000', '超下限'),
+    ('true', 'bool'),
+])
+def test_priority_rejects_non_int_or_out_of_range(bad, label):
+    """非整数或越界的 `priority` 在解析期抛 `ConfigError`（与 GUI 量程同源）。"""
+    toml = _BASE_TOML + _pity_section('soft_interval', 'p1', priority=bad)
+    with pytest.raises(ConfigError, match='priority'):
+        _write_and_load(toml)
+
+
+@pytest.mark.parametrize('good', [999, -999, 0, 5])
+def test_priority_accepts_range_bounds(good):
+    """量程端点与常见值照常解析。"""
+    store, path = _write_and_load(
+        _BASE_TOML + _pity_section('soft_interval', 'p1', priority=good))
+    os.unlink(path)
+    assert store.pity.pities[0].priority == good

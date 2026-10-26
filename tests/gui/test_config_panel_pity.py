@@ -1174,6 +1174,20 @@ class TestScopeComboAndTargetQuantity:
         assert panel.pity_scope_combo.currentData() == 'ur'
         assert panel.pity_scope_combo.currentText() == 'UR'
 
+
+
+    def test_scope_survives_refresh_from_store(self, qapp):
+        """2.14 回归：加载后 refresh 不得把合法 scope 强制改回 ssr（2026-10-26 审查修正）。"""
+        panel = _make_panel()
+        panel._store.rarity_rank = {'SSR': 0, 'UR': 1}
+        panel._store.pity.pities[0].scope = 'ur'
+        panel._refresh_from_store_impl()
+        assert panel.pity_scope_combo.currentData() == 'ur', \
+            '加载 scope=ur 的配置后下拉应选中 ur'
+        panel._flush_pity_current_detail()
+        assert panel._pity_defs[0]['scope'] == 'ur', \
+            '刷新后任一编辑不得把 scope 静默改写'
+
     def test_target_quantity_converts_total_to_remaining(self, qapp):
         panel = _make_panel()
         panel.set_card_defs([{'card_id': 'c1', 'name': 'C1', 'rarity': 'ssr',

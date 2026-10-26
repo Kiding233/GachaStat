@@ -396,3 +396,16 @@ def test_pool_quota_stop_when_target_met():
     assert isinstance(create_strategy('pool_quota', {'stop_when_target_met': True}).select_action(ctx), WaitAction)
     assert isinstance(create_strategy('pool_quota', {}).select_action(ctx), DrawAction), \
         '对照：默认 False 时目标满足仍会消耗剩余配额'
+
+def test_pool_quota_prefer_target_false_follows_open_time():
+    """`prefer_target=False` 按池开放时间顺序（2026-10-26 审查修正）。
+
+    目标在晚开的 b1（available_from=100），早开的是 b2（=0）：
+    True 走目标优先抽 b1；False 走开放时间顺序抽 b2。
+    """
+    ctx = _pq_two_banner_ctx()
+    ctx.target_cards.targets[0].pool_ids = ['b1']
+    ctx.banners[0].available_from = 100.0
+    ctx.banners[1].available_from = 0.0
+    assert create_strategy('pool_quota', {'prefer_target': True}).select_action(ctx).banner_id == 'b1'
+    assert create_strategy('pool_quota', {'prefer_target': False}).select_action(ctx).banner_id == 'b2'

@@ -2460,7 +2460,7 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
         detail_form.addRow("初始定轨:", self.pity_selected_card_combo)
 
         # ── 生命周期 ──
-        self.pity_deactivate_cb = QCheckBox("提前出货后停用")
+        self.pity_deactivate_cb = QCheckBox("出 scope 卡即退役")
         detail_form.addRow("", self.pity_deactivate_cb)
 
         self.pity_depends_combo = QComboBox()

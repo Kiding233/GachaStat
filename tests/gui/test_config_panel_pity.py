@@ -78,7 +78,7 @@ class TestPityPanelStartup:
         assert pd["scope"] in ("ssr", "sr", "r")
         for key in ["name", "btype", "scope", "target_featured", "deltas",
                      "threshold", "counter_init", "soft_start", "soft_end",
-                     "reset", "pools", "deactivate_on_early_hit"]:
+                     "reset", "pools", "retire_on_scope_draw"]:
             assert key in pd, f"缺少字段: {key}"
 
     def test_select_first_pity_no_crash(self, qapp):
@@ -893,12 +893,12 @@ class TestPityDetailBackfillIsolation:
     固化并落盘，全程无任何报错。
 
     被污染的字段实测为 counter_init / guaranteed_init / fate_points_init /
-    deactivate_on_early_hit 四个初始状态字段。本类是该修复的唯一显形面：去掉
+    retire_on_scope_draw 四个初始状态字段。本类是该修复的唯一显形面：去掉
     `_pity_detail_backfilling` 标志位（即回填期不阻断信号）两条用例即红。
     """
 
     _FIELDS = ('counter_init', 'guaranteed_init', 'fate_points_init',
-               'deactivate_on_early_hit')
+               'retire_on_scope_draw')
 
     def _two_pities_panel(self, tmp_path):
         """两条保底、四个初始状态字段取互不相同的非默认值，返回面板与输入 TOML。"""
@@ -912,13 +912,13 @@ class TestPityDetailBackfillIsolation:
         first.counter_init = 7
         first.guaranteed_init = True
         first.fate_points_init = 4
-        first.deactivate_on_early_hit = True
+        first.retire_on_scope_draw = True
         second = copy.deepcopy(first)
         second.name = 'second_pity'
         second.counter_init = 2
         second.guaranteed_init = False
         second.fate_points_init = 1
-        second.deactivate_on_early_hit = False
+        second.retire_on_scope_draw = False
         seeded.pity.pities.append(second)
         toml_in = tmp_path / 'two_pities.toml'
         save_toml(seeded, str(toml_in))
@@ -938,7 +938,7 @@ class TestPityDetailBackfillIsolation:
         panel, _ = self._two_pities_panel(tmp_path)
         assert self._snapshot(panel._pity_defs[0]) == {
             'counter_init': 7, 'guaranteed_init': True,
-            'fate_points_init': 4, 'deactivate_on_early_hit': True}
+            'fate_points_init': 4, 'retire_on_scope_draw': True}
 
     def test_row_switch_keeps_current_row_init_fields(self, qapp, tmp_path):
         """切到第 2 条后其四个字段仍是自身取值，并活过保存与重读 TOML。"""
@@ -951,18 +951,18 @@ class TestPityDetailBackfillIsolation:
 
         assert self._snapshot(panel._pity_defs[1]) == {
             'counter_init': 2, 'guaranteed_init': False,
-            'fate_points_init': 1, 'deactivate_on_early_hit': False}
+            'fate_points_init': 1, 'retire_on_scope_draw': False}
 
         panel.apply_to_store()
         saved = panel._store.pity.pities[1]
         assert (saved.counter_init, saved.guaranteed_init,
-                saved.fate_points_init, saved.deactivate_on_early_hit) == (
+                saved.fate_points_init, saved.retire_on_scope_draw) == (
                     2, False, 1, False)
         toml_out = tmp_path / 'two_pities_out.toml'
         save_toml(panel._store, str(toml_out))
         reloaded = load_toml(str(toml_out)).pity.pities[1]
         assert (reloaded.counter_init, reloaded.guaranteed_init,
-                reloaded.fate_points_init, reloaded.deactivate_on_early_hit) == (
+                reloaded.fate_points_init, reloaded.retire_on_scope_draw) == (
                     2, False, 1, False)
 
 
@@ -1144,7 +1144,7 @@ class TestS7aMaxTriggersRange:
 class TestS7aNestedLifecycleFieldPaths:
     """F5：`_PITY_NESTED_FIELD_PATHS`（`lifecycle` 嵌套两字段）的覆盖。
 
-    该表把 config dict 的 `lifecycle.{deactivate_on_early_hit, depends_on}` 映回
+    该表把 config dict 的 `lifecycle.{retire_on_scope_draw, depends_on}` 映回
     `PityDef` 的顶层字段。审查实测：置空该表后 tests/gui 全绿，即此前零覆盖
     （表本身工作正常，只是无断言）。
     """
@@ -1153,11 +1153,11 @@ class TestS7aNestedLifecycleFieldPaths:
         panel = _make_panel()
         config = panel.get_config()
         config['pity']['pities'][0]['lifecycle'] = {
-            'deactivate_on_early_hit': True, 'depends_on': 'x'}
+            'retire_on_scope_draw': True, 'depends_on': 'x'}
         panel.set_config(config)
 
-        assert panel._pity_defs[0]['deactivate_on_early_hit'] is True, (
-            'set_config 未从 lifecycle.deactivate_on_early_hit 读入 PityDef')
+        assert panel._pity_defs[0]['retire_on_scope_draw'] is True, (
+            'set_config 未从 lifecycle.retire_on_scope_draw 读入 PityDef')
         assert panel._pity_defs[0]['depends_on'] == 'x', (
             'set_config 未从 lifecycle.depends_on 读入 PityDef')
         assert panel._store.pity.pities[0].depends_on == 'x'

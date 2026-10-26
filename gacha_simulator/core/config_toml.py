@@ -742,12 +742,12 @@ _PITY_COMMON_KEYS = frozenset({
 })
 
 # 嵌套键（写侧形态为 `[pity.lifecycle]` 子表）。对**全部** btype 放行。
-# **P64 S6a（H3）订正**：原注写「`deactivate_on_early_hit=true` 配事件驱动型应由
+# **P64 S6a（H3）订正**：原注写「`retire_on_scope_draw=true` 配事件驱动型应由
 # `_build_pity` 的专条拒绝」，该专条已随 S6a 删除（Lifecycle 统一后事件驱动型
 # 同样可配），故「对全部 btype 放行」自此不再有例外分支，理由只剩「这两个键
 # 与驱动类型无关」（`build_lifecycle` 对全部类型同形消费）。
 _PITY_LIFECYCLE_KEYS = frozenset({
-    'lifecycle.deactivate_on_early_hit', 'lifecycle.depends_on',
+    'lifecycle.retire_on_scope_draw', 'lifecycle.depends_on',
 })
 
 # 每 btype 的类型专用键集（含嵌套键）——与写侧 `_pitydef_to_toml` 的各类型分支
@@ -984,10 +984,10 @@ def _build_pity(data: dict, store: ConfigStore) -> None:
 
         # 生命周期参数
         lifecycle_raw = p.get('lifecycle', {})
-        deactivate_on_early_hit = lifecycle_raw.get('deactivate_on_early_hit', False)
+        retire_on_scope_draw = lifecycle_raw.get('retire_on_scope_draw', False)
         depends_on = lifecycle_raw.get('depends_on')
 
-        # ── P64 S6a（H3）：事件驱动型的 deactivate_on_early_hit 拒绝分支已删除 ──
+        # ── P64 S6a（H3）：事件驱动型的 retire_on_scope_draw 拒绝分支已删除 ──
         # P56 时该开关只对 counter 驱动型开放，理由是「事件驱动型没有阈值前提前
         # 命中的概念」。P64 的 Lifecycle（§3.1.3）把退役判定统一为
         # `should_deactivate(ctx, state, name, fired)`，`fired` 取
@@ -1020,7 +1020,7 @@ def _build_pity(data: dict, store: ConfigStore) -> None:
             switch_allowed=p.get('switch_allowed', True),
             switch_resets_progress=p.get('switch_resets_progress', True),
             pools=tuple(p.get('pools', ('*',))) if isinstance(p.get('pools', '*'), list) else (p.get('pools', '*'),),
-            deactivate_on_early_hit=deactivate_on_early_hit,
+            retire_on_scope_draw=retire_on_scope_draw,
             depends_on=depends_on,
             # ISSUE-032（§3.1.3 退役维）：与 `depends_on` 正交，0 = 不限。
             max_triggers=max_triggers,
@@ -1988,7 +1988,7 @@ def _deltas_to_soft_interval(deltas: tuple) -> tuple:
 
 # ── 与 pity.py 重复的两组 btype 集合（各存一份，靠测试防漂移）──
 # 软保底后缀型：deltas 由 SoftPityMixin 独立展开，不经 PityDef.deltas。
-# 事件驱动型：S6a 之前 `deactivate_on_early_hit` 对其不适用（`_build_pity` 据此硬拒）；
+# 事件驱动型：S6a 之前 `retire_on_scope_draw` 对其不适用（`_build_pity` 据此硬拒）；
 # H3 删除该拒绝分支后本拷贝**已无消费点**，按 `TestDuplicatedConstants` 的
 # 「不得删、也不得改内容」纪律保留（AUDIT-BREAK-10），作用退化为防漂移守卫。
 # 对应 pity.py 的 `CounterBasedBehavior._SOFT_SUFFIX_TYPES` / `._EVENT_DRIVEN_TYPES`，
@@ -1996,7 +1996,7 @@ def _deltas_to_soft_interval(deltas: tuple) -> tuple:
 # P64 S1a：pity 侧两个 `_*_TYPES` 已升为 `pity_primitives` 的模块级常量，
 # `_EVENT_DRIVEN_TYPES` 的内容按 ISSUE-105 追加了 `rotating_inverse`（G1 幻塔
 # 连中后必歪，事件驱动型），本拷贝**同批补齐**以维持等值断言——副作用只有一条：
-# S6a 之前「`rotating_inverse` + `deactivate_on_early_hit`」也走本文件的 H3 硬拒；
+# S6a 之前「`rotating_inverse` + `retire_on_scope_draw`」也走本文件的 H3 硬拒；
 # S6a 起两者都放行（语义一致，该类型本就是事件驱动型），本拷贝的消费分支已在 S6a 删除。
 _SOFT_SUFFIX_TYPES = frozenset({'rotating_soft', 'rotating_cr_soft', 'targeted_soft'})
 _EVENT_DRIVEN_TYPES = frozenset({'rotating', 'rotating_soft', 'rotating_cr',
@@ -2138,8 +2138,8 @@ def _pitydef_to_toml(p) -> dict:
 
     # 生命周期
     lifecycle = {}
-    if p.deactivate_on_early_hit:
-        lifecycle['deactivate_on_early_hit'] = True
+    if p.retire_on_scope_draw:
+        lifecycle['retire_on_scope_draw'] = True
     if p.depends_on:
         lifecycle['depends_on'] = p.depends_on
     if lifecycle:

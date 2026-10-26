@@ -270,7 +270,7 @@ class TestCreateBehaviorPresetBranch:
     def test_missing_lifecycle_raises_config_error(self, registry_entries):
         """查漏：preset 返回 dict 缺必需键 `lifecycle` 则抛 `ConfigError`（ISSUE-301）。
 
-        不得静默取骨架默认值（`AlwaysActive()`）：那会让 `deactivate_on_early_hit`
+        不得静默取骨架默认值（`AlwaysActive()`）：那会让 `retire_on_scope_draw`
         / `depends_on` 两类配置静默失效。
         """
         registry_entries(_FAKE_NO_LIFECYCLE, _entry(preset=_preset_no_lifecycle))
@@ -300,7 +300,7 @@ class TestCreateBehaviorPresetBranch:
     def test_legacy_branch_no_longer_injects_lifecycle(self, registry_entries):
         """S4-4：旧 `lifecycle_kwargs` 段已删除，旧类分支不再注入 `LifecycleConfig`。
 
-        `deactivate_on_early_hit` / `depends_on`（连同退役维的 `max_triggers`）到
+        `retire_on_scope_draw` / `depends_on`（连同退役维的 `max_triggers`）到
         Lifecycle 对象的转换**只有一处**：模块级 `build_lifecycle(pdef)`，经 preset
         分支的 `lifecycle=` 键消费（§3.1.3 / ISSUE-301）。旧类分支若仍注入，即构成
         第二个转换点，而两处各留一半时的失效模式（两类配置静默失效）没有对照实现
@@ -322,7 +322,7 @@ class TestCreateBehaviorPresetBranch:
         # ② 配任一生命周期字段：显式拒绝。此前是**静默丢弃**（删掉 lifecycle_kwargs
         # 段后这三个字段不再被转换、也不报错）。分支在生产上结构性不可达，但「不可达」
         # 是易失前提，此处把它变成硬约束（S4-4 审查 minor）。
-        for kw in ({'deactivate_on_early_hit': True}, {'depends_on': 'other'},
+        for kw in ({'retire_on_scope_draw': True}, {'depends_on': 'other'},
                    {'max_triggers': 2}):
             with pytest.raises(ConfigError, match='生命周期字段'):
                 create_behavior(
@@ -1185,8 +1185,8 @@ def test_preset_lifecycle_matches_four_combination_table(
 
 
 @pytest.mark.parametrize('btype', sorted(BEHAVIOR_REGISTRY))
-def test_preset_lifecycle_carries_deactivate_on_early_hit(btype):
-    """§六 ISSUE-301 ②：`deactivate_on_early_hit` 一路带入，**不得恒 False**。
+def test_preset_lifecycle_carries_retire_on_scope_draw(btype):
+    """§六 ISSUE-301 ②：`retire_on_scope_draw` 一路带入，**不得恒 False**。
 
     `create_behavior` 是配置面唯一的装配入口，故逐 btype 走真实构造；只在
     `build_lifecycle` 层断言时，「preset 返回的 dict 里该对象被换成别的实例」
@@ -1194,7 +1194,7 @@ def test_preset_lifecycle_carries_deactivate_on_early_hit(btype):
     """
     off = create_behavior(PityDef(name='s44_off', btype=btype), PityState())
     on = create_behavior(
-        PityDef(name='s44_on', btype=btype, deactivate_on_early_hit=True),
+        PityDef(name='s44_on', btype=btype, retire_on_scope_draw=True),
         PityState())
-    assert off._lifecycle.deactivate_on_early_hit is False
-    assert on._lifecycle.deactivate_on_early_hit is True
+    assert off._lifecycle.retire_on_scope_draw is False
+    assert on._lifecycle.retire_on_scope_draw is True

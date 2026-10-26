@@ -275,7 +275,7 @@ def _all_fields_non_default() -> dict:
         'switch_allowed': False,
         'switch_resets_progress': False,
         'pools': ('b1.main',),
-        'deactivate_on_early_hit': True,
+        'retire_on_scope_draw': True,
         'depends_on': 'other',
         'max_triggers': 2,
         'reset': 'featured',
@@ -441,9 +441,9 @@ _FAMILY_PITY_DEFS = (
     # counter 驱动型 + FiniteActive（`max_triggers` > 0）+ target_featured
     dict(name='p_hard', btype='hard', scope='sr', threshold=10, counter_init=3,
          max_triggers=2, target_featured=True),
-    # 事件驱动型（FlagTracker）+ deactivate_on_early_hit
+    # 事件驱动型（FlagTracker）+ retire_on_scope_draw
     dict(name='p_rot', btype='rotating', scope='ssr', guaranteed_init=True,
-         deactivate_on_early_hit=True),
+         retire_on_scope_draw=True),
     # 事件驱动型（FateTracker）+ 初始定轨目标
     dict(name='p_tgt', btype='targeted', scope='sr', fate_threshold=2,
          selected_card_init='up_a', fate_points_init=1),

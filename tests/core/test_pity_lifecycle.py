@@ -2,7 +2,7 @@
 
 覆盖目标：
   1. （P56）depends_on 激活传播——依赖方初始 inactive，被依赖方 did_fire() 后激活
-  2. （P56）deactivate_on_early_hit=true 在提前命中后永久关闭
+  2. （P56）retire_on_scope_draw=true 在提前命中后永久关闭
   3. （P64 S3-1）统一 `Pity` 骨架：构造期写入、相位顺序、rebind 委托、`_pools`
      注入与 S1d 结转的 `should_deactivate` 端到端断言（见文件下半段的 S3-1 段）
 
@@ -31,20 +31,20 @@ _SIM = _SimView(_GachaState())
 
 
 class TestDeactivateOnEarlyHit:
-    """deactivate_on_early_hit——提前命中永久关闭。"""
+    """retire_on_scope_draw——提前命中永久关闭。"""
 
     def test_hard_pity_early_hit_deactivates(self):
-        """hard 保底 + deactivate_on_early_hit：提前命中 featured 后 `_active` 被清除。
+        """hard 保底 + retire_on_scope_draw：提前命中 featured 后 `_active` 被清除。
 
         **P64 S7d 改造**：原以旧 hard 行为类直构并传 `LifecycleConfig`；改造后经
         `create_behavior(PityDef(...))` 取统一骨架 `Pity`，生命周期由
-        `build_lifecycle(pdef)` 从 `deactivate_on_early_hit` 字段转换（唯一转换点），
+        `build_lifecycle(pdef)` 从 `retire_on_scope_draw` 字段转换（唯一转换点），
         退役判定走 `Pity._lifecycle.should_deactivate` 的四实参形态。
         """
         state = PityState()
         pity = create_behavior(
             PityDef(name='early_hard', btype='hard', scope='ssr', threshold=120,
-                    target_featured=True, deactivate_on_early_hit=True), state)
+                    target_featured=True, retire_on_scope_draw=True), state)
         # 骨架不在构造期绑定零件，直驱前须自行补一次重绑
         pity._rebind_state(state)
 
@@ -63,7 +63,7 @@ class TestDeactivateOnEarlyHit:
         state.set('early_hard', 'counter', 50)
 
         pity.after_draw(ctx)
-        # deactivate_on_early_hit → _active 被清除
+        # retire_on_scope_draw → _active 被清除
         assert state.get('early_hard', '_active', True) is False
         # 退役先于 commit，且该退役形态跳过重置（counter 保持）
         assert state.get('early_hard', 'counter', 0) == 50
@@ -318,14 +318,14 @@ class TestPityAfterDrawPhase:
     """`after_draw` 的退役判定顺序与 `skip_reset`（ISSUE-018 / ISSUE-402）。"""
 
     def test_retire_before_commit_and_skip_reset_on_early_hit(self):
-        """`deactivate_on_early_hit` 退役：清 `_active`，且 `commit` 收到 `skip_reset=True`。"""
+        """`retire_on_scope_draw` 退役：清 `_active`，且 `commit` 收到 `skip_reset=True`。"""
         st = PityState()
         log = []
         probe = _ProbeTracker(log)
         probe.fired = True
         pity = _make_pity(
             st, rebind=True, trackers=[probe],
-            lifecycle=AlwaysActive(LifecycleConfig(deactivate_on_early_hit=True)))
+            lifecycle=AlwaysActive(LifecycleConfig(retire_on_scope_draw=True)))
         pity.after_draw(_pity_ctx(state=st))
         assert log == [('commit', True)], '退役先于 commit，且跳过重置'
         assert st.get(PITY_NAME, '_active') is False

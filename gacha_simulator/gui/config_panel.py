@@ -49,7 +49,7 @@ from ..core.config_toml import _SOFT_SUFFIX_TYPES as _CFG_SOFT_SUFFIX_TYPES
 #     {start, end, func}，`soft_additive` 与 `_soft` 后缀族为 {start, increment}，
 #     `targeted` / `rotating` / `rotating_cr` / `hard` 无额外键。首次选中某条目
 #     之前（尚未跑过 flush）条目恰为 26 个字段。
-#   · `get_config` 输出的 config dict 键 = 字段名 − `deactivate_on_early_hit` /
+#   · `get_config` 输出的 config dict 键 = 字段名 − `retire_on_scope_draw` /
 #     `depends_on`（**嵌套**在 `lifecycle` 子字典下，与 TOML 的
 #     `[pity.lifecycle]` 同形）+ `lifecycle`，共 25 键。
 # 故例外在下方显式成表，不能机械套 `{f.name: getattr(o, f.name)}`。
@@ -58,7 +58,7 @@ _PITY_FIELD_NAMES = frozenset(f.name for f in _PITY_FIELD_LIST)
 
 # 例外 1：这两个字段在 config dict 里嵌套在 `lifecycle` 子字典下。
 _PITY_NESTED_FIELD_PATHS = {
-    'deactivate_on_early_hit': ('lifecycle', 'deactivate_on_early_hit'),
+    'retire_on_scope_draw': ('lifecycle', 'retire_on_scope_draw'),
     'depends_on': ('lifecycle', 'depends_on'),
 }
 
@@ -145,7 +145,7 @@ _PITY_FLUSH_FIELD_READERS = {
     'priority': lambda panel, pd, row: panel.pity_priority_spin.value(),
     'counter_init': lambda panel, pd, row: panel.pity_init_spin.value(),
     'max_triggers': lambda panel, pd, row: panel.pity_max_triggers_spin.value(),
-    'deactivate_on_early_hit': lambda panel, pd, row: panel.pity_deactivate_cb.isChecked(),
+    'retire_on_scope_draw': lambda panel, pd, row: panel.pity_deactivate_cb.isChecked(),
     'depends_on': lambda panel, pd, row: panel.pity_depends_combo.currentData() or None,
     'guaranteed_init': lambda panel, pd, row: panel.pity_guaranteed_init_cb.isChecked(),
     'fate_points_init': lambda panel, pd, row: panel.pity_fate_points_spin.value(),
@@ -3304,7 +3304,7 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
         # 残留值**写进当前条，当前条后续的回填再从**已被污染**的 dict 取值（取到的
         # 值与控件现值相同，故不再发信号），污染就此固化并落盘，全程无任何报错。
         # 实测（2026-10-13）被污染的字段是 counter_init / guaranteed_init /
-        # fate_points_init / deactivate_on_early_hit 四个初始状态字段。
+        # fate_points_init / retire_on_scope_draw 四个初始状态字段。
         # 修法：回填期置 `_pity_detail_backfilling`（`_flush_pity_current_detail`
         # 首行据此早退），全部控件回填完毕后统一 flush 一次。
         # **为何用标志位而不是逐个 blockSignals**：动态参数控件由
@@ -3380,7 +3380,7 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
         self.pity_max_triggers_spin.setValue(pd.get('max_triggers', 0))
 
         # 生命周期
-        self.pity_deactivate_cb.setChecked(pd.get('deactivate_on_early_hit', False))
+        self.pity_deactivate_cb.setChecked(pd.get('retire_on_scope_draw', False))
         self._refresh_depends_combo()
         depends_val = pd.get('depends_on') or ''
         idx = self.pity_depends_combo.findData(depends_val)
@@ -3801,7 +3801,7 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
         if not tf_enabled:
             self.pity_target_featured_cb.setChecked(False)
 
-        # `deactivate_on_early_hit` **对全部类型可用**（P64 S6a / H3）。
+        # `retire_on_scope_draw` **对全部类型可用**（P64 S6a / H3）。
         # P56 时此处为 `setEnabled(is_counter)`，因为 `_build_pity` 对事件驱动型
         # 硬拒该开关；H3 删除拒绝分支后无类型限制，故不再有 enable 门控
         # （复选框默认可用，缺省即全类型可勾选）。
@@ -6632,7 +6632,7 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
 
         P64 S7a（ISSUE-911）：字段表由 `dataclasses.fields(PityDef)` 驱动。两处
         形态差异（见文件头键表注释）：
-        · `deactivate_on_early_hit` / `depends_on` 嵌套进 `lifecycle` 子字典
+        · `retire_on_scope_draw` / `depends_on` 嵌套进 `lifecycle` 子字典
           （与 TOML 的 `[pity.lifecycle]` 同形；两者皆假时输出空表）；
         · 四个别名键 `type` / `start` / `end` / `increment` 已废弃，输出**字段名**
           `btype` / `soft_start` / `soft_end` / `soft_increment`。改名与
@@ -6641,9 +6641,9 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
         """
         entry = {f.name: pd.get(f.name, _pity_field_default(f))
                  for f in _PITY_FIELD_LIST}
-        deactivate = entry.pop('deactivate_on_early_hit')
+        deactivate = entry.pop('retire_on_scope_draw')
         depends_on = entry.pop('depends_on')
-        entry['lifecycle'] = ({'deactivate_on_early_hit': deactivate,
+        entry['lifecycle'] = ({'retire_on_scope_draw': deactivate,
                                'depends_on': depends_on}
                               if (deactivate or depends_on) else {})
         return entry

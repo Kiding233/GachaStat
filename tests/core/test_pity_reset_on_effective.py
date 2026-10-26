@@ -177,7 +177,7 @@ class TestTypeWhitelist:
 
 
 class TestDeactivateCombination:
-    """`on_effective` 与 `deactivate_on_early_hit` 不再耦合（2.15，2026-10-26）。
+    """`on_effective` 与 `retire_on_scope_draw` 不再耦合（2.15，2026-10-26）。
 
     组合硬拒已撤销：退役改看独立的 `dropped`（出 scope 卡）判据，`on_effective`
     不再被误读为「提前出货」。
@@ -185,9 +185,9 @@ class TestDeactivateCombination:
 
     def test_combination_is_allowed(self):
         defs = [PityDef(name='x', btype='hard', scope='ssr', threshold=2,
-                        reset='on_effective', deactivate_on_early_hit=True)]
+                        reset='on_effective', retire_on_scope_draw=True)]
         eng, st, pool_id, base = _engine(defs, FULL_SCOPE, FULL_BASE)
-        assert eng.get_pity_def('x').deactivate_on_early_hit is True
+        assert eng.get_pity_def('x').retire_on_scope_draw is True
 
 _BASE_TOML = """[meta]
 version = "2.3.0"

@@ -387,7 +387,7 @@ def _all_fields_non_default() -> dict:
         'switch_allowed': False,
         'switch_resets_progress': False,
         'pools': ('pool_3.main',),
-        'deactivate_on_early_hit': True,
+        'retire_on_scope_draw': True,
         'depends_on': 'other',
         'max_triggers': 2,
         'reset': 'featured',

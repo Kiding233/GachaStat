@@ -330,15 +330,15 @@ class TestPityEngineReset:
         engine.after_draw('test_pool', state, 'featured_card', sim=_SIM)
         assert state.get('test_pity', 'counter', 0) == 0
 
-    def test_deactivate_on_early_hit(self):
-        """deactivate_on_early_hit=True → 触发后停用，计数器保持（退役跳过重置）"""
+    def test_retire_on_scope_draw(self):
+        """retire_on_scope_draw=True → 触发后停用，计数器保持（退役跳过重置）"""
         from gacha_simulator.core.config_store import PityDef as _PityDef
         from gacha_simulator.core.config_toml import _expand_soft_to_deltas
         deltas = _expand_soft_to_deltas('soft_interval', 73, 90, None)
         pdef = _PityDef(
             name='test_once', btype='soft_interval', scope='ssr',
             deltas=deltas, reset='ssr',
-            deactivate_on_early_hit=True,
+            retire_on_scope_draw=True,
             pools=('*',),
         )
         state2 = PityState()
@@ -358,7 +358,7 @@ class TestPityEngineReset:
         state2.incr('test_once', 'counter')
         assert state2.get('test_once', 'counter', 0) == 1
         eng2.after_draw('test_pool', state2, 'ssr_card', sim=_SIM)
-        # deactivate_on_early_hit=True → 退役先于 commit，且跳过默认 counter reset
+        # retire_on_scope_draw=True → 退役先于 commit，且跳过默认 counter reset
         assert state2.get('test_once', 'counter', 0) == 1  # counter 保持
         assert state2.get('test_once', '_active', True) is False  # 已停用
 

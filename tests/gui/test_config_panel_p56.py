@@ -137,8 +137,8 @@ class TestP56WidgetVisibility:
         panel.pity_type_combo.setCurrentIndex(idx)
         assert panel._pity_cr_probs_group.isHidden()
 
-    def test_deactivate_on_early_hit_enabled_for_all_types(self, qapp):
-        """`deactivate_on_early_hit` **对全部类型可勾选**（P64 S6a / H3）。
+    def test_retire_on_scope_draw_enabled_for_all_types(self, qapp):
+        """`retire_on_scope_draw` **对全部类型可勾选**（P64 S6a / H3）。
 
         改造前本用例名为 `..._only_enabled_for_hard`，断言 `rotating` 下禁用，
         与 P56 的 `_build_pity` 拒绝分支同源。H3 删除该分支后，退役判定由

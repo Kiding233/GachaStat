@@ -48,7 +48,7 @@ def build_lifecycle(pdef) -> Lifecycle:
     激活维 = `depends_on` 非空 ? `Dependent` : `Always`；退役维 =
     `max_triggers > 0` ? `AfterN(n)` : `Never`。四组合全部合法（§3.1.3 的四行表）。
 
-    **注意退役维取 `max_triggers`，不是 `deactivate_on_early_hit`**——后者是与两维
+    **注意退役维取 `max_triggers`，不是 `retire_on_scope_draw`**——后者是与两维
     正交的**第三个开关**（布尔，命中即退役），四组合下均由 `should_deactivate`
     一并判定；`cfg` 里两个字段都带入。
 
@@ -56,7 +56,7 @@ def build_lifecycle(pdef) -> Lifecycle:
     是这两个字段此前的转换点，已随 S4-4 删除：同一转换不得留两处。
     """
     cfg = LifecycleConfig(
-        deactivate_on_early_hit=bool(getattr(pdef, 'deactivate_on_early_hit', False)),
+        retire_on_scope_draw=bool(getattr(pdef, 'retire_on_scope_draw', False)),
         depends_on=getattr(pdef, 'depends_on', None),
     )
     _dep = cfg.depends_on
@@ -396,11 +396,11 @@ class SoftStepBehavior(CounterBasedBehavior):
     # ── P55：硬保底接力 _on_reset() ──
 
     def _on_reset(self, ctx: 'PityContext') -> bool:
-        """soft 保底触发后——若配置了 deactivate_on_early_hit，停用自身。
+        """soft 保底触发后——若配置了 retire_on_scope_draw，停用自身。
 
         任意一次 SSR 命中 → 退役。与 HardPityBehavior 语义一致。
         """
-        if self._lifecycle.deactivate_on_early_hit:
+        if self._lifecycle.retire_on_scope_draw:
             self._active.clear()
             return True
         return False
@@ -469,14 +469,14 @@ class HardPityBehavior(CounterBasedBehavior):
 
         return result
 
-    # ── P55：_on_reset() 钩子 —— deactivate_on_early_hit ──
+    # ── P55：_on_reset() 钩子 —— retire_on_scope_draw ──
 
     def _on_reset(self, ctx: 'PityContext') -> bool:
-        """硬保底触发后——若配置了 deactivate_on_early_hit，停用自身。
+        """硬保底触发后——若配置了 retire_on_scope_draw，停用自身。
 
         任意一次 SSR 命中（无论 counter 是否达到 threshold）→ 退役。
         """
-        if self._lifecycle.deactivate_on_early_hit:
+        if self._lifecycle.retire_on_scope_draw:
             self._active.clear()
             return True
         return False
@@ -898,7 +898,7 @@ def _preset_hard_exclude_owned(pdef, on_all_owned: str):
     | `on_all_owned` | 本形参（两条 type 的**唯一差异**；形态写进 type key 自解释） |
 
     **四键齐全**（trackers / modifiers / lifecycle / counters），对照 `_preset_hard`：
-    `lifecycle` 缺则该类保底的 `deactivate_on_early_hit` / `depends_on` /
+    `lifecycle` 缺则该类保底的 `retire_on_scope_draw` / `depends_on` /
     `max_triggers` 全部静默失效（`create_behavior` 有 `ConfigError` 防线）；
     `counters` 缺则「已垫抽数」静默归零。
 
@@ -1624,7 +1624,7 @@ class Pity(PityBehavior):
         `fired = self.did_fire(ctx)` 必须在退役判定**之前**取值（ISSUE-402）：
         `should_deactivate` 的第四实参是「本次抽卡是否让本保底回到初始状态」，由
         `any(tr.did_reset(...))` 给出——Lifecycle 自身拿不到该判据（`LifecycleConfig`
-        只有 `deactivate_on_early_hit` / `depends_on`，无 `scope` / `reset`，而「命中」
+        只有 `retire_on_scope_draw` / `depends_on`，无 `scope` / `reset`，而「命中」
         的定义依赖后者）。三实参调用有两种失败形态：① 按四参协议实现 → 每次抽卡
         `TypeError`；② 迁就三参 → `triggers` 退化为「激活后的**抽数**」，
         `max_triggers=2` 在第 2 抽即退役，与「触发 N 次后退役」相反。
@@ -1642,9 +1642,9 @@ class Pity(PityBehavior):
             ctx, self._state, self._name, fired, dropped)
         if retire:
             self._lifecycle.deactivate(self._state, self._name)
-        # 仅 `deactivate_on_early_hit` 触发的退役跳过重置；其余退役动作（如触发次数
+        # 仅 `retire_on_scope_draw` 触发的退役跳过重置；其余退役动作（如触发次数
         # 用尽）不改变 commit 语义，counter 照常归零。
-        skip_reset = retire and self._lifecycle.deactivate_on_early_hit
+        skip_reset = retire and self._lifecycle.retire_on_scope_draw
         for tr in self._trackers:            # N1 末段：此处只落重置/翻转/累积
             tr.commit(ctx, self._state, self._name, skip_reset=skip_reset)
 
@@ -1658,7 +1658,7 @@ class Pity(PityBehavior):
 
         与 `did_fire` 分开：`did_fire` 是「重置判据」（随 `reset` 取值漂移，
         `on_effective` 下是「保底是否生效」；`never` 下恒 False），而
-        `deactivate_on_early_hit` 要的是「提前出货」。两者共用会把「保底生效」
+        `retire_on_scope_draw` 要的是「提前出货」。两者共用会把「保底生效」
         误读为「提前出货」。本判据不看 `reset`。
         """
         return ctx.draw.reward_rarity == self._scope
@@ -1808,7 +1808,7 @@ def create_behavior(pdef, state: 'PityState', **extra) -> 'PityBehavior':
         if getattr(pdef, 'fate_points_init', 0):
                 params['fate_points_init'] = pdef.fate_points_init
     # ── P64 S4-4：旧 `lifecycle_kwargs` 段已删除（§3.1.3 / ISSUE-301）──
-    # `pdef.deactivate_on_early_hit` / `pdef.depends_on`（连同退役维的
+    # `pdef.retire_on_scope_draw` / `pdef.depends_on`（连同退役维的
     # `pdef.max_triggers`）到 Lifecycle 对象的转换**只有一处**：模块级
     # `build_lifecycle(pdef)`，由各 preset 工厂的 `lifecycle=` 键消费。
     # 删除时机：S4-2 / S4-3 之后 10 条 registry 条目已全部 preset 化，旧类兼容
@@ -1821,7 +1821,7 @@ def create_behavior(pdef, state: 'PityState', **extra) -> 'PityBehavior':
     # 无第二处 registry 注入点），但「不可达」是易失前提，故对任一字段非默认即显式
     # 拒绝，把静默丢弃变成响亮的失败（与 ISSUE-301 消除「配置静默失效」同取向）。
     # `False` / `None` / `0` 即默认，不触发。
-    _lc_fields = [f for f in ('deactivate_on_early_hit', 'depends_on', 'max_triggers')
+    _lc_fields = [f for f in ('retire_on_scope_draw', 'depends_on', 'max_triggers')
                   if getattr(pdef, f, None)]
     if _lc_fields:
         from .config_store import ConfigError as _ConfigError

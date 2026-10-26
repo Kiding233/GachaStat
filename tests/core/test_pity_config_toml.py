@@ -2,7 +2,7 @@
 
 覆盖目标：
   1. 6 个新 type 的 TOML 解析 + round-trip
-  2. deactivate_on_early_hit=true 与 type≠hard 的 ConfigError
+  2. retire_on_scope_draw=true 与 type≠hard 的 ConfigError
   3. depends_on 引用不存在的名称 → ConfigError
 """
 
@@ -89,7 +89,7 @@ def _pity_section(btype, name, **extra):
 
 #: 生命周期子表段（S6a / H3 的接受面用例共用）。单独成常量而非三处内联，
 #: 避免改一处漏两处。
-_LIFECYCLE_DOA = '\n[pity.lifecycle]\ndeactivate_on_early_hit = true\n'
+_LIFECYCLE_DOA = '\n[pity.lifecycle]\nretire_on_scope_draw = true\n'
 
 
 
@@ -241,8 +241,8 @@ class TestP56FieldParsing:
 class TestP56ConfigRejection:
     """无效 P56 配置 → ConfigError。
 
-    **P64 S6a（H3）收窄本类**：原 `test_deactivate_on_early_hit_rejected_for_rotating`
-    与 `..._for_targeted` 两条正断言（事件驱动型 + `deactivate_on_early_hit` 必抛）
+    **P64 S6a（H3）收窄本类**：原 `test_retire_on_scope_draw_rejected_for_rotating`
+    与 `..._for_targeted` 两条正断言（事件驱动型 + `retire_on_scope_draw` 必抛）
     已随拒绝分支一并删除，改写为接受面用例并移入 `TestS6aLifecycleAcceptance`。
     保留的用例与本类名一致（确为「无效配置」）。
     """
@@ -279,16 +279,16 @@ featured = true
 
 
 # ══════════════════════════════════════════════════════════════════
-# P64 S6a（H3）：`deactivate_on_early_hit` 对全部类型开放
+# P64 S6a（H3）：`retire_on_scope_draw` 对全部类型开放
 # ══════════════════════════════════════════════════════════════════
-# P56 起 `_build_pity` 对「事件驱动型 + deactivate_on_early_hit=true」硬拒，
+# P56 起 `_build_pity` 对「事件驱动型 + retire_on_scope_draw=true」硬拒，
 # 理由是「事件驱动型没有阈值前提前命中的概念」。P64 的 Lifecycle（§3.1.3）把退役
 # 判定统一为 `should_deactivate(ctx, state, name, fired)`，第四实参 `fired` 取
 # `any(tr.did_reset(...))`（M4 统一语义，§3.1.1），对全部类型同形，故 S6a 删除
 # 该拒绝分支。**接受面只增不减**，M1 等价性口径不受影响（旧配置行为不变）。
 
 class TestS6aLifecycleAcceptance:
-    """事件驱动型 + `deactivate_on_early_hit` 的接受面与写回面（S6a / H3）。"""
+    """事件驱动型 + `retire_on_scope_draw` 的接受面与写回面（S6a / H3）。"""
 
     @pytest.mark.parametrize('btype,extra', [
         ('rotating', {}),
@@ -296,7 +296,7 @@ class TestS6aLifecycleAcceptance:
         # S6a 新增类型：本行同时证明「新 type 的 `[[pity]]` 段不被契约表硬拒」
         ('rotating_inverse', {}),
     ])
-    def test_event_driven_accepts_deactivate_on_early_hit(self, btype, extra):
+    def test_event_driven_accepts_retire_on_scope_draw(self, btype, extra):
         """不抛，且配置**真的生效**（`PityDef` 字段为 True，非静默落回默认）。
 
         只断言「不抛」不足以覆盖：拒绝分支若被改成 `p.get(...)` 取值丢弃，
@@ -306,11 +306,11 @@ class TestS6aLifecycleAcceptance:
         toml += _LIFECYCLE_DOA
         store, path = _write_and_load(toml)
         try:
-            assert store.pity.pities[0].deactivate_on_early_hit is True, btype
+            assert store.pity.pities[0].retire_on_scope_draw is True, btype
         finally:
             os.unlink(path)
 
-    def test_deactivate_on_early_hit_roundtrip_for_event_driven(self):
+    def test_retire_on_scope_draw_roundtrip_for_event_driven(self):
         """写盘 → 重载后仍为 True（写侧对事件驱动型照写、读侧照收）。
 
         `_pitydef_to_toml` 的生命周期段是**无条件逐字段书写**（不看 btype），
@@ -323,18 +323,18 @@ class TestS6aLifecycleAcceptance:
         try:
             # 复用同一路径（与本文件既有 `_roundtrip(store, path)` 调用同形）
             store2 = _roundtrip(store, path)
-            assert store2.pity.pities[0].deactivate_on_early_hit is True
+            assert store2.pity.pities[0].retire_on_scope_draw is True
         finally:
             os.unlink(path)
 
-    def test_deactivate_on_early_hit_allowed_for_soft_interval(self):
+    def test_retire_on_scope_draw_allowed_for_soft_interval(self):
         """counter 驱动型的接受面**未被 S6a 改动**（回归守卫）。"""
         toml = _BASE_TOML + _pity_section('soft_interval', 'ok_soft',
                                           start=73, end=90)
         toml += _LIFECYCLE_DOA
         store, path = _write_and_load(toml)
         try:
-            assert store.pity.pities[0].deactivate_on_early_hit is True
+            assert store.pity.pities[0].retire_on_scope_draw is True
         finally:
             os.unlink(path)
 
@@ -638,7 +638,7 @@ def _all_fields_non_default_pitydef():
         soft_deltas=((74, 0.0), (16, 6.25)), cr_counter_threshold=3,
         cr_base_rate=0.018, cr_state_probs=(0.0, 0.0, 0.0, 1.0), fate_threshold=1,
         switch_allowed=False, switch_resets_progress=False, pools=('test_pool.main',),
-        deactivate_on_early_hit=True, depends_on='other', max_triggers=2,
+        retire_on_scope_draw=True, depends_on='other', max_triggers=2,
         reset='featured', priority=5,
     )
 
@@ -655,7 +655,7 @@ def _all_fields_non_default_pitydef():
 
 # TOML 键 → (PityDef 字段, 非默认值)。与 `_pitydef_to_toml` 的写回分支一一对应；
 # `deltas` / `soft_deltas` 不在此表（形态互斥，由 `_pitydef_from_contract` 处理），
-# `lifecycle` 也不是字段（嵌套键各自映射到 `deactivate_on_early_hit` / `depends_on`）。
+# `lifecycle` 也不是字段（嵌套键各自映射到 `retire_on_scope_draw` / `depends_on`）。
 _PITY_KEY_TO_FIELD = {
     'priority': ('priority', 5),
     'max_triggers': ('max_triggers', 2),
@@ -666,7 +666,7 @@ _PITY_KEY_TO_FIELD = {
     'guaranteed_init': ('guaranteed_init', True),
     'fate_points_init': ('fate_points_init', 2),
     'selected_card_init': ('selected_card_init', 'up_a'),
-    'lifecycle.deactivate_on_early_hit': ('deactivate_on_early_hit', True),
+    'lifecycle.retire_on_scope_draw': ('retire_on_scope_draw', True),
     'lifecycle.depends_on': ('depends_on', 'other'),
     'start': ('soft_start', 74),
     'end': ('soft_end', 90),
@@ -718,7 +718,7 @@ def _pitydef_from_contract(btype, *, form):
     `target_featured` / `lifecycle` 等均为「非默认才写」），全默认构造时用例恒绿、
     检测力归零。
 
-    事件驱动型不置 `deactivate_on_early_hit`：读侧对「事件驱动型 + 提前命中」有专条
+    事件驱动型不置 `retire_on_scope_draw`：读侧对「事件驱动型 + 提前命中」有专条
     硬拒，那是另一处被测面。
     """
     from gacha_simulator.core.config_store import PityDef
@@ -731,7 +731,7 @@ def _pitydef_from_contract(btype, *, form):
         field, value = _PITY_KEY_TO_FIELD[key]
         kwargs[field] = value
     if btype in _EVENT_BTYPES:
-        kwargs.pop('deactivate_on_early_hit', None)
+        kwargs.pop('retire_on_scope_draw', None)
 
     if form == 'deltas':
         for f in ('soft_start', 'soft_end', 'soft_increment'):
@@ -845,7 +845,7 @@ class TestPityKeyContract:
         # 读键改走变量）时下面的子集断言会假通过，故先钉住扫描面。
         assert len(top) >= 20 and 'priority' in top and 'name' in top, (
             f'源码扫描面异常（读键不足或缺少已知键）：{sorted(top)}')
-        assert nested >= {'deactivate_on_early_hit', 'depends_on'}, sorted(nested)
+        assert nested >= {'retire_on_scope_draw', 'depends_on'}, sorted(nested)
 
         read_face = top | {f'lifecycle.{k}' for k in nested}
         contract = set(_PITY_COMMON_KEYS)
@@ -863,7 +863,7 @@ class TestPityKeyContract:
         assert pity_key_issues(legal) == []
 
         bad = [{'name': 'bad', 'type': 'hard', 'scope': 'ssr', 'max_tirggers': 2,
-                'lifecycle': {'deactivate_on_early_hit': True, 'foo': 1}}]
+                'lifecycle': {'retire_on_scope_draw': True, 'foo': 1}}]
         before = copy.deepcopy(bad)
         issues = pity_key_issues(bad)
         assert bad == before, '被测函数修改了入参'
@@ -919,7 +919,7 @@ scope = "ssr"
 threshold = 90
 
 [pity.lifecycle]
-deactivate_on_early_hit = true
+retire_on_scope_draw = true
 deactvate_on_early_hit = true
 '''
         with pytest.raises(ConfigError, match='lifecycle'):
@@ -1048,7 +1048,7 @@ class TestPriorityTomlRoundTrip:
         # 契约内的键照常写出（过滤只砍跨类型字段，不是整体丢弃）
         assert entry['priority'] == 5 and entry['reset'] == 'featured'
         assert entry['deltas'] == [[74, 0.0], [16, 6.25]]
-        assert entry['lifecycle'] == {'deactivate_on_early_hit': True,
+        assert entry['lifecycle'] == {'retire_on_scope_draw': True,
                                       'depends_on': 'other'}
 
         # 端到端：往返后跨类型字段落回默认值，条目仍可加载

@@ -161,7 +161,7 @@ class TestN1Phase:
 # ══════════════════════════════════════════════════════════════════
 
 class TestCommitReset:
-    """`commit` 落重置；`skip_reset` 是 deactivate_on_early_hit 的例外通道。"""
+    """`commit` 落重置；`skip_reset` 是 retire_on_scope_draw 的例外通道。"""
 
     def test_commit_resets_on_scope_rarity(self):
         """`reset_on='ssr'`：出 SSR 归零，出 SR 不归零。"""
@@ -204,7 +204,7 @@ class TestCommitReset:
         assert st.get(NAME, 'counter', 0) == 3
 
     def test_commit_skip_reset_skips_reset(self):
-        """`skip_reset=True` 跳过重置——`deactivate_on_early_hit` 的例外通道
+        """`skip_reset=True` 跳过重置——`retire_on_scope_draw` 的例外通道
         （旧 `_on_reset()` 返回 True 时提前 return，实测第 5 抽命中后 counter
         仍为 5，而非归 0）。"""
         tr, st = _tracker(reset_on=SCOPE)
@@ -365,7 +365,7 @@ class TestFlagTrackerFlip:
         `RotatingBehavior.after_draw` 逐行同构。
 
         **S6a 审查收口**：本用例**守的行为未变**（仍断言标志照翻），只改理由。原文
-        的理由「该参数对事件驱动型不可达（`deactivate_on_early_hit` 被 H3 硬拒）」
+        的理由「该参数对事件驱动型不可达（`retire_on_scope_draw` 被 H3 硬拒）」
         已随 S6a 删除拒绝分支而作废，此处的判据改为族属划线。
         """
         tr, st = _flag_tracker()
@@ -1028,18 +1028,18 @@ class TestBuildLifecycle:
         （ISSUE-406：`_build_activation_graph` 对每条 behavior 读 `lc.depends_on`）。"""
         for kw in ({}, {'max_triggers': 2}, {'depends_on': 'src'},
                    {'depends_on': 'src', 'max_triggers': 3}):
-            lc = build_lifecycle(_pdef(deactivate_on_early_hit=True, **kw))
-            assert lc.deactivate_on_early_hit is True
+            lc = build_lifecycle(_pdef(retire_on_scope_draw=True, **kw))
+            assert lc.retire_on_scope_draw is True
             assert lc.depends_on == kw.get('depends_on')
             assert lc.namespace is None
 
     def test_build_lifecycle_retirement_axis_is_max_triggers(self):
-        """退役维取 `max_triggers`，**不是** `deactivate_on_early_hit`。
+        """退役维取 `max_triggers`，**不是** `retire_on_scope_draw`。
 
         后者是与两维正交的第三个开关——只配它时仍产出 `AlwaysActive`，
         退役由 `should_deactivate` 单独判定。
         """
-        lc = build_lifecycle(_pdef(deactivate_on_early_hit=True))
+        lc = build_lifecycle(_pdef(retire_on_scope_draw=True))
         assert isinstance(lc, AlwaysActive)
         assert lc.state_keys() == ()
 
@@ -1089,13 +1089,13 @@ class TestLifecycleRetirement:
         assert lc.should_deactivate(ctx, st, LC_NAME, False, False) is False
         assert lc.should_deactivate(ctx, st, LC_NAME, True, False) is False
 
-    def test_deactivate_on_early_hit_retires_on_dropped(self):
-        """配 `deactivate_on_early_hit` 时退役看 `dropped`（出 scope 卡），不看 `fired`。
+    def test_retire_on_scope_draw_retires_on_dropped(self):
+        """配 `retire_on_scope_draw` 时退役看 `dropped`（出 scope 卡），不看 `fired`。
 
         2026-10-26（2.15）：`fired` 是重置判据（随 `reset` 漂移），退役必须用独立
         的「出 scope 卡」判据 `dropped`，否则 `on_effective` 下会被误读。
         """
-        lc = build_lifecycle(_pdef(deactivate_on_early_hit=True))
+        lc = build_lifecycle(_pdef(retire_on_scope_draw=True))
         st = PityState()
         ctx = _ctx(state=st)
         assert lc.should_deactivate(ctx, st, LC_NAME, False, False) is False
@@ -1202,7 +1202,7 @@ class TestLifecycleProtocol:
         lc.deactivate(st, LC_NAME)
         assert lc.state_keys() == ()
         assert lc.depends_on is None
-        assert lc.deactivate_on_early_hit is False
+        assert lc.retire_on_scope_draw is False
 
     def test_lifecycle_config_default_bag(self):
         """未传 `cfg` 时构造默认参数袋（骨架的兜底默认 `AlwaysActive()` 走这条）。"""

@@ -151,11 +151,11 @@ class Flag:
 
 @dataclass(frozen=True)
 class LifecycleConfig:
-    """跨 type 共享的生命周期参数。P56 扩展 deactivate_on_early_hit / depends_on。
+    """跨 type 共享的生命周期参数。P56 扩展 retire_on_scope_draw / depends_on。
 
     frozen=True：纵深防御——阻止运行时意外修改。
     """
-    deactivate_on_early_hit: bool = False         # P56 扩展
+    retire_on_scope_draw: bool = False         # P56 扩展
     depends_on: Optional[str] = None              # P56 扩展
 
 

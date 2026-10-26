@@ -1134,6 +1134,30 @@ end = 90
 # max_triggers = 1                   # 对应「仅本期生效 1 次」
 # pools = ["bh3_yanwu_period"]
 
+# ── 幻塔 G16「出金不重置 80 抽保底」+「每 N 抽白送半」（2026-10-27 补示例，ISSUE-913）──
+# 两条语义候选由 `reset` 区分（收口汇总 §二 2.4 裁决）：
+#   reset = "on_effective" = 候选 B：保底触发时归零，即「每 N 抽白送」的周期语义（真实机制）
+#   reset = "never"         = 候选 A：永不归零，保底只发生一次、之后每抽恒 100%（与真实机制不符）
+# 故完整机制用下面的 on_effective 形态；never 仅作历史形态注记，不作正面示例。
+#
+# [[pity]]
+# name = "hotta_g16_send_half"
+# type = "hard"
+# scope = "ssr"
+# threshold = 80                     # G16 机制为 80 抽
+# reset = "on_effective"             # 候选 B：保底触发时归零（每 N 抽白送）
+# pools = ["*"]
+
+# ── 幻塔「连中必歪」（rotating_inverse，G1）（2026-10-27 补示例，ISSUE-913）──
+# 行为与 rotating 相反：连续命中 UP 后必歪。手册 §5.3 写「连 2 次」、实现按「连 1 次」，
+# 该分歧登记为 §四 B1 的 G1（待裁决），故本示例只演示用法、不宣称已等价。
+#
+# [[pity]]
+# name = "hotta_rotating_inverse"
+# type = "rotating_inverse"
+# scope = "ssr"
+# pools = ["*"]
+
 [[milestone]]
 name = "milestone_example_every"
 threshold = 10

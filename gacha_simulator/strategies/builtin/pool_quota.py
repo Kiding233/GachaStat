@@ -37,7 +37,7 @@ class PoolQuotaStrategy(Strategy):
 
     def _pool_needs_target(self, banner_id: str, ctx: StrategyContext) -> bool:
         # P61（ISSUE-303/315）：匹配口径为 banner.id
-        for t in ctx.target_cards.targets:
+        for t in (ctx.target_cards.targets if self.prefer_target else ()):
             if banner_id in t.pool_ids and ctx.state.total_holding(t.card_id) < t.quantity_needed:
                 return True
         return False
@@ -84,7 +84,7 @@ class PoolQuotaStrategy(Strategy):
                     if banner.is_available(ctx.state.real_time) and ctx.state.can_afford_batch(pool.cost, pool.batch_size):
                         return DrawAction(banner_id=banner.id)
 
-        for banner in ctx.banners:
+        for banner in banners:
             pool = banner.active_pool
             if pool.is_exchange or not ctx.state.can_afford_batch(pool.cost, pool.batch_size):
                 continue

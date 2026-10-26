@@ -1619,7 +1619,7 @@ class Pity(PityBehavior):
     # ── M4 / 退役：after_draw ──
 
     def after_draw(self, ctx: 'PityContext') -> None:
-        """`is_active` 早退 → `did_fire` → 退役判定（**四实参**）→ 退役 → `commit`。
+        """`is_active` 早退 → `did_fire` → 退役判定（**五实参**，2026-10-26：`fired` + `dropped`）→ 退役 → `commit`。
 
         `fired = self.did_fire(ctx)` 必须在退役判定**之前**取值（ISSUE-402）：
         `should_deactivate` 的第四实参是「本次抽卡是否让本保底回到初始状态」，由

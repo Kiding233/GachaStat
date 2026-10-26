@@ -1212,3 +1212,30 @@ class TestLifecycleProtocol:
         assert isinstance(DependentActive(LifecycleConfig(depends_on='s')), Lifecycle)
         assert isinstance(DependentFiniteActive(LifecycleConfig(depends_on='s'),
                                                 max_triggers=1), FiniteActive)
+
+
+def test_did_drop_retires_only_on_scope_rarity():
+    """2.15：经 `Pity.after_draw` 的退役只看「出 scope 卡」，不看 `reset`。"""
+    from gacha_simulator.core.pity import create_behavior
+    for rarity, retired in [('sr', False), ('ssr', True)]:
+        pity = create_behavior(
+            PityDef(name='x', btype='hard', scope='ssr', threshold=2,
+                    retire_on_scope_draw=True), PityState())
+        st = pity._state
+        ctx = PityContext(
+            draw=DrawInfo(pool_id='p', pool_instance_id='p_0', reward_id='c',
+                          reward_rarity=rarity, is_featured=(rarity == 'ssr')),
+            current={}, state=st, sim=_SIM)
+        pity.after_draw(ctx)
+        assert pity._lifecycle.is_active(st, 'x') is (not retired), (
+            f'出 {rarity}（scope=ssr）后的激活状态应为 {not retired}')
+
+
+def test_retire_ignores_reset_value():
+    """2.15：退役判据与 `reset` 取值解耦（never / featured / on_effective 同形）。"""
+    for reset in ('never', 'featured', 'on_effective'):
+        lc = build_lifecycle(_pdef(reset=reset, retire_on_scope_draw=True))
+        st = PityState()
+        ctx = _ctx(state=st)
+        assert lc.should_deactivate(ctx, st, LC_NAME, False, True) is True, reset
+        assert lc.should_deactivate(ctx, st, LC_NAME, True, False) is False, reset

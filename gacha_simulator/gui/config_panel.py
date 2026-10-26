@@ -3589,41 +3589,7 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
                 known.add(name)
         return choices
 
-    def _pity_scope_choices(self) -> list:
-        """scope 下拉的 (取值, 显示名) 表——取自 `store.rarity_rank`，不硬编码。
-
-        2026-10-26（2.14）：原实现写死 `["ssr","sr","r"]`，TOML 合法的 `scope='ur'`
-        在 GUI 无法表示；`_backfill_pity_detail` 的 `findText` 落空后该行任一编辑会把
-        scope 静默改写成控件上一次的值。取值面与 `[rarities].ranks` 同源。
-        """
-        store = getattr(self, '_store', None)
-        rank_map = {
-            str(name).lower(): rank
-            for name, rank in (getattr(store, 'rarity_rank', None) or {}).items()
-        }
-        if not rank_map:
-            rank_map = {'ssr': 0, 'sr': 1, 'r': 2}
-        return [(name, name.upper()) for name in sorted(rank_map)]
-
-    def _populate_pity_scope_combo(self, value: str) -> None:
-        """按当前条目的 scope 取值重建下拉并选中；未列出的取值原样保留。
-
-        与 `_populate_reset_combo` 同型（G16-1 的处置）：不退回下标 0，避免
-        重建后的 flush 把合法但未列出的取值静默改写。
-        """
-        combo = self.pity_scope_combo
-        old_block = combo.blockSignals(True)
-        combo.clear()
-        for v, label in self._pity_scope_choices():
-            combo.addItem(label, v)
-        idx = combo.findData(value)
-        if idx < 0:
-            combo.addItem(f'{value}（未列出的取值，原样保留）', value)
-            idx = combo.count() - 1
-        combo.setCurrentIndex(idx)
-        combo.blockSignals(old_block)
-
-    def _populate_reset_combo(self, value: str) -> None:
+        return [(name, name.upper()) for name in sorted(rank_map, key=lambda n: rank_map[n])]
         """按当前条目的 reset 取值重建下拉并选中（G16-1）。
 
         取值表外的取值（TOML 逐项合法、但 GUI 基础表与 `[rarities]` 都未列出）
@@ -7828,8 +7794,6 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
         self._set_target_cards(target_data)
         # P65：store 就绪后从 rarity_rank 动态填充稀有度下拉
         self._populate_card_rarity_filter()
-        # 2.14：保底 scope 下拉同样取自 rarity_rank（不再硬编码 ssr/sr/r）
-        self._populate_pity_scope_combo('ssr')
 
         res_defs = [{'resource_id': rid, 'display_name': name,
                      'initial_amount': store.initial_resources.get(rid, 0)}

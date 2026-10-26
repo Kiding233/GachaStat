@@ -585,7 +585,7 @@ class Lifecycle:
     |------|------|
     | `initialize(state, name, namespaces=())` | **构造期**写入初始 `_active`（`Always` 维对 `name` 与每个 `namespaces` 成员各写 `True`；`Dependent` 维空实现） |
     | `is_active(state, name)` | `before_draw` / `after_draw` 首行早退的判据 |
-    | `should_deactivate(ctx, state, name, fired)` | 退役判定，**先于** `commit`（§3.1.4 的 ISSUE-018）。第四实参 `fired` 由 `Pity` 用 `any(tr.did_reset(...))` 算好后传入——Lifecycle 自身拿不到该判据 |
+    | `should_deactivate(ctx, state, name, fired, dropped)` | 退役判定，**先于** `commit`（§3.1.4 的 ISSUE-018）。第四实参 `fired` 由 `Pity` 用 `any(tr.did_reset(...))` 算好后传入——Lifecycle 自身拿不到该判据 |
     | `deactivate(state, name)` | 清 `_active`（**只清 `name` 的**，退役只作用于本保底） |
     | `rebind(state, name, namespaces=())` | 把本生命周期为 `name` 与 `namespaces` 中**每个**命名空间持有的 `_active` Flag 重绑到 per-call `state`（纯重定向）。**实参面与 `initialize` 严格对称**（ISSUE-917） |
 

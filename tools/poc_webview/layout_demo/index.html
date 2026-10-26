@@ -261,11 +261,7 @@ body{
   padding:0 5px;line-height:15px}
 .an-tab.on .cnt{background:var(--accent-soft);color:var(--accent)}
 
-/* ---------- 分析页：专题左栏 + 结果主区 ----------
-   取代原来的等权卡片平铺。左栏把同一专题的方法收在一起并标出主方法，
-   右区只渲染选中的那一个结果，所以重点是一个方法占满结果区，
-   关联是「同专题者在一起」+ 主/附的点形（●主 ○附）。
-   左栏 sticky：结果区很长时仍能看到方法清单与参数。 */
+/* ---------- 分析页：旧版左栏样式（已由 .ao-* 取代，留作对照） ---------- */
 .an-split{display:flex;gap:12px;align-items:flex-start}
 .an-side{flex:0 0 238px;border:1px solid var(--line);border-radius:var(--radius);
   background:var(--panel);overflow:hidden;position:sticky;top:0}
@@ -280,11 +276,6 @@ body{
 .an-it:hover{background:#f4f7fb}
 .an-it.on{background:var(--accent-soft);color:var(--ink);font-weight:600;
   border-left-color:var(--accent)}
-/* ● 主方法 / ○ 附属。主次不靠位置猜，直接给形状。
-   勾选框独立于 ●/○：前者是「看不看」，后者是「在这专题里主不主」。 */
-.an-it .an-nm::before{content:"○";font-size:8px;color:var(--ink-3);
-  margin-right:6px;vertical-align:1px}
-.an-it.main .an-nm::before{content:"●";color:var(--accent)}
 .an-cb{flex:0 0 auto;width:11px;height:11px;border:1px solid var(--line-strong);
   border-radius:2px;background:var(--panel);position:relative}
 .an-cb.on{background:var(--accent);border-color:var(--accent)}
@@ -1363,9 +1354,7 @@ const tree = [cfg1, cfg2];
    风险分析里混着 VaR/CVaR、最差、最好、条件分布、脆弱性；「模拟派发」又把
    最差影响、方案搜索、敏感性三件不相干的事凑成一格。现按专题拆开，
    并把 GUI 里原本各自独立成面板的（脆弱性 / 过程 / 最差影响 / 搜索 / 敏感性）收进来。
-   每类的第一项标 main: true。它是该专题的头号产出，占据结果区主位；
-   其余为附属，排在结果区下方的紧凑带里。这是「重点与逻辑关联」的载体：
-   同一专题的方法在左栏列在一起，主次由 main 标出，不再是一堆等权卡片。 */
+   方法按定义序列出，不分主次；对象由用户用 ＋ 新建。 */
 /* 分析专题的图标（Carbon 真件）。key 与 categories 的 key 对齐。 */
 const AN_ICONS = {
   gdr: { vb: '0 0 32 32', inner: '<path d="M4,2H2V28a2,2,0,0,0,2,2H30V28H4Z"/><path d="M30,9H23v2h3.59L19,18.59l-4.29-4.3a1,1,0,0,0-1.42,0L6,21.59,7.41,23,14,16.41l4.29,4.3a1,1,0,0,0,1.42,0L28,12.41V16h2Z"/>' },
@@ -1552,7 +1541,7 @@ const IV_SPECS = (function () {
 
 const categories = [
   { key: 'gdr', name: '全局GDR分析', items: [
-    { key: 'gdr_dist', name: 'GDR 分布', main: true, shape: 'sync', chart: 'bars',
+    { key: 'gdr_dist', name: 'GDR 分布', shape: 'sync', chart: 'bars',
       needsStream: true,
       fields: [{ k: 'GDR 指标', t: 'sel', v: '简单目标达成率',
                  opts: ['简单目标达成率', '目标卡达成率(可达)', '加权满足度', '总卡数价值'] },
@@ -1571,7 +1560,7 @@ const categories = [
   ]},
 
   { key: 'success', name: '成功率分析', items: [
-    { key: 'success_rate', name: '成功率分析', main: true, shape: 'sync', chart: 'line',
+    { key: 'success_rate', name: '成功率分析', shape: 'sync', chart: 'line',
       needsStream: false,
       // 对齐 gui：这一项的参数最多（6 个），是「参数 UI 不能省」的典型
       fields: [{ k: '成功判据', t: 'sel', v: '全部目标达成',
@@ -1585,12 +1574,11 @@ const categories = [
   ]},
 
   { key: 'risk', name: '风险分析', items: [
-    { key: 'risk_var_cvar', name: 'VaR / CVaR', main: true, shape: 'sync', chart: 'bars',
+    { key: 'risk_var_cvar', name: 'VaR / CVaR', shape: 'sync', chart: 'bars',
       needsStream: true,
       fields: [{ k: '显著性 α', t: 'num', v: 0.05, min: 0.01, max: 0.5, step: 0.01 },
                { k: 'GDR 指标', t: 'sel', v: '简单目标达成率',
                  opts: ['简单目标达成率', '目标卡达成率(可达)', '加权满足度', '总卡数价值'] }] },
-    // 搬回风险分析后不再是主方法：本专题的主方法是 VaR/CVaR
     { key: 'risk_worst_case', name: '最差情形分析', shape: 'sync', chart: 'bars',
       needsStream: true,
       fields: [{ k: '主指标', t: 'sel', v: '简单目标达成率',
@@ -1613,7 +1601,7 @@ const categories = [
   ]},
 
   { key: 'time', name: '时间演化', items: [
-    { key: 'time_series', name: 'GDR 时间序列', main: true, shape: 'sync', chart: 'line',
+    { key: 'time_series', name: 'GDR 时间序列', shape: 'sync', chart: 'line',
       needsStream: true,
       fields: [{ k: '时间单位', t: 'sel', v: '天', opts: ['天', '抽', '池'] },
                { k: 'GDR 指标', t: 'sel', v: '简单目标达成率',
@@ -1637,7 +1625,7 @@ const categories = [
   ]},
 
   { key: 'per_pool', name: '每池分析', items: [
-    { key: 'per_pool_draws', name: '每池抽卡数', main: true, shape: 'sync', chart: 'table',
+    { key: 'per_pool_draws', name: '每池抽卡数', shape: 'sync', chart: 'table',
       needsStream: false,
       fields: [{ k: '池', t: 'sel', v: '角色池 UP', opts: ['角色池 UP', '武器池 UP', '常驻池'] }],
       rows: [['池 A', '312.4'], ['池 B', '298.1']] },
@@ -1663,7 +1651,7 @@ const categories = [
 
   { key: 'vuln', name: '脆弱性分析', items: [
     // 结果块数随池数变，所以它是唯一一种「总览常驻 + 逐项下钻」的排布
-    { key: 'vulnerability', name: '脆弱性分析', main: true, shape: 'sync',
+    { key: 'vulnerability', name: '脆弱性分析', shape: 'sync',
       chart: 'overview-selector', needsStream: false,
       fields: [{ k: '显著性 α', t: 'num', v: 0.5, min: 0.01, max: 0.99, step: 0.01 },
                { k: 'GDR 指标', t: 'sel', v: '简单目标达成率',
@@ -1673,7 +1661,7 @@ const categories = [
   ]},
 
   { key: 'process', name: '过程分析', items: [
-    { key: 'proc_aa', name: '事件统计', main: true, shape: 'sync', chart: 'table',
+    { key: 'proc_aa', name: '事件统计', shape: 'sync', chart: 'table',
       needsStream: true,
       fields: [{ k: 'GDR 指标', t: 'sel', v: '简单目标达成率',
                  opts: ['简单目标达成率', '目标卡达成率(可达)'] }],
@@ -1698,7 +1686,7 @@ const categories = [
 
   { key: 'worst', name: '最差影响', items: [
     // 独立面板：后续池子上线后大保底资源够不够覆盖。派发型（异步提交、可取消）
-    { key: 'worst_impact', name: '最差影响分析', main: true, shape: 'dispatch',
+    { key: 'worst_impact', name: '最差影响分析', shape: 'dispatch',
       needsStream: false,
       fields: [{ k: '阈值', t: 'num', v: 0.9, min: 0, max: 1, step: 0.01 },
                { k: '迭代', t: 'num', v: 3, min: 1, max: 20, step: 1 }],
@@ -1709,7 +1697,7 @@ const categories = [
   // 七项全部池化口径（P80 §2.3：单轨道的间隔分布不可辨识），每项带「命中集」参数
   // （P80 §3.3：命中集必须按保底语义切分，限定卡与普通 SSR 不能混池）。
   { key: 'interval', name: '间隔分析', items: [
-    { key: 'iv_hist', name: '池化间隔分布', main: true, shape: 'sync', needsStream: true,
+    { key: 'iv_hist', name: '池化间隔分布', shape: 'sync', needsStream: true,
       spec: IV_SPECS.iv_hist, h: 170,
       fields: [{ k: '命中集', t: 'sel', v: '限定卡（6 张）', opts: IV_HITSETS },
                { k: '分箱宽度', t: 'num', v: 5, min: 1, max: 20, step: 1 },
@@ -1757,14 +1745,14 @@ const categories = [
   ]},
 
   { key: 'search', name: '方案搜索', items: [
-    { key: 'plan_search', name: '方案搜索', main: true, shape: 'dispatch', needsStream: false,
+    { key: 'plan_search', name: '方案搜索', shape: 'dispatch', needsStream: false,
       fields: [{ k: '目标', t: 'sel', v: '毕业', opts: ['毕业', '满突', '特定卡'] },
                { k: '轮数', t: 'num', v: 50, min: 1, max: 500, step: 1 }],
       produces: 'search-A 批次（3 份子配置）' },
   ]},
 
   { key: 'sensitivity', name: '敏感性分析', items: [
-    { key: 'sensitivity', name: '敏感性扫描', main: true, shape: 'dispatch',
+    { key: 'sensitivity', name: '敏感性扫描', shape: 'dispatch',
       needsStream: false,
       fields: [{ k: '维度', t: 'sel', v: '模拟次数',
                  opts: ['模拟次数', '资源收入', '保底阈值'] },
@@ -1886,24 +1874,6 @@ const app = createApp({
     const cfgTab = ref('cards');             // 配置详情的 tag，与 GUI 的 11 个标签页同名同序
     const poolSubTab = ref('pool');          // 「卡池管理」下的二级 tag：池 / 生命周期
     const analysisTab = ref(_demoP('tab') || 'gdr');
-    /* 每个专题各自记住选中了哪些分析项（多选）。切走再回来还在原处。
-       默认选中该专题的主方法（●），没有标 main 就选第一项。
-       picked() 只读不写：渲染期给 reactive 赋值是副作用，Vue 会告警。 */
-    const selItems = reactive({});
-    function picked(cat) {
-      if (!cat || !cat.items || !cat.items.length) return [];
-      const saved = selItems[cat.key];
-      if (saved) return saved;
-      const d = cat.items.find(i => i.main) || cat.items[0];
-      return [d.key];
-    }
-    function isPicked(cat, it) { return picked(cat).indexOf(it.key) >= 0; }
-    function togglePick(cat, it) {
-      const cur = picked(cat).slice();
-      const i = cur.indexOf(it.key);
-      if (i >= 0) cur.splice(i, 1); else cur.push(it.key);
-      selItems[cat.key] = cur;
-    }
     const taskDrawer = ref(false);
     const notice = ref('');
     // 资源监控与任务耗时：探针里为模拟值（正式版由 js_api 的 psutil 每 2 秒采集）
@@ -2416,13 +2386,9 @@ const app = createApp({
     const anOpenMap = reactive({});
     let anNextId = 1;
 
+    /* 专题打开时是空清单：对象由用户用 ＋ 新建，不自动建默认对象。 */
     [categories, compareCategories].forEach(function (list) {
-      list.forEach(function (cat) {
-        anStore[cat.key] = [];
-        const mainIt = (cat.items || []).find(function (i) { return i.main; })
-          || (cat.items || [])[0];
-        if (mainIt) anStore[cat.key].push(anMake(mainIt, mainIt.shape !== 'dispatch'));
-      });
+      list.forEach(function (cat) { anStore[cat.key] = []; });
     });
 
     function anMake(it, withResult) {
@@ -2597,7 +2563,7 @@ const app = createApp({
       subject, subjectLabel, subjectSub, anchorLabel, anchorDatasets, curDataset,
       datasetOptions, excludedDatasets, anchorHint,
       canAnalyze, canRun, runDisabledReason, cfgTab, poolSubTab, activeCategories,
-      catName, catCount, AN_ICONS, selItems, picked, isPicked, togglePick,
+      catName, catCount, AN_ICONS,
       anVis, anStore, anObjs, anItems, anOpen, anToggleGroup, anSel, anSelect,
       anAdd, anCopy, anRemove, anLabel, anSummary, anStatusText, anCanRun, anNote,
       anRun, anRunOne, anDispatch,

@@ -1141,7 +1141,7 @@ end = 90
 # 故完整机制用下面的 on_effective 形态；never 仅作历史形态注记，不作正面示例。
 #
 # [[pity]]
-# name = "hotta_g16_send_half"
+# name = "hotta_g16_send_gold"
 # type = "hard"
 # scope = "ssr"
 # threshold = 80                     # G16 机制为 80 抽

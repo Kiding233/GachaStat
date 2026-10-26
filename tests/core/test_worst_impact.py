@@ -1028,6 +1028,16 @@ def test_no_ssr_pool_refuses_to_build_targets():
     with pytest.raises(ValueError, match='无 SSR'):
         analyzer.prepare_simulation_config(50000.0)
 
+    # 构造型路径（require_target=False）允许无目标，但不得登记任何目标
+    # （变异实测：把 worst_impact.py 的 `if self._featured_ids:` 守卫改成 `if True:` 时
+    # 本段必须变红）
+    cfg = analyzer.prepare_simulation_config(50000.0, require_target=False)
+    assert cfg['target_specs'] == {}, cfg['target_specs']
+    assert cfg['pool_targets'] == {}, cfg['pool_targets']
+    assert not any(cd['card_id'].startswith('_wi_featured_')
+                   for cd in cfg['card_defs']), cfg['card_defs']
+    assert len(cfg['pools']) == 99, len(cfg['pools'])
+
 
 def test_store_path_narrows_multi_featured_to_single():
     """store 路径（非 custom）也必须做目标收敛，且合成池无重复 id。
@@ -1044,14 +1054,15 @@ def test_store_path_narrows_multi_featured_to_single():
     cfg_path = (Path(__file__).resolve().parents[2]
                 / 'gacha_simulator' / 'config' / 'config.toml')
     store = copy.deepcopy(load_toml(str(cfg_path)))
-    enabled = [pe for pe in store.pools if pe.enabled]
-    assert enabled, '随包配置应有可用池'
-    ssr_defs = [de for de in enabled[-1].distribution
-                if getattr(de, 'rarity', '').upper() == 'SSR']
-    assert len(ssr_defs) >= 2, f'本用例需要参照池有 >=2 张 SSR，实测 {len(ssr_defs)}'
-    for de in ssr_defs:
-        de.featured = True          # 多 featured：收敛为保序第一张
-
+    # 必须改**真实数据源**：`store.pools` 是 @property，每次访问重建展平副本，改它无效
+    last_banner = store.banner.banners[-1]
+    last_pool = last_banner.pools[-1]
+    ssr_rewards = [r for r in last_pool.rewards
+                   if str(r.get('rarity', '')).upper() == 'SSR']
+    assert len(ssr_rewards) >= 2, (
+        f'本用例需要参照池有 >=2 张 SSR，实测 {len(ssr_rewards)}')
+    for r in ssr_rewards:
+        r['featured'] = True        # 多 featured：收敛为保序第一张
     cfg = WorstImpactAnalyzer([], {}, store).prepare_simulation_config(50000.0)
     ids = [r.id for r, _ in cfg['pools'][0].pools['main'].rewards]
     assert len(ids) == len(set(ids)), f'池内出现重复 reward id：{ids}'

@@ -13,12 +13,9 @@ from .pity import (
     DrawInfo, PityContext, Counter, Flag, LifecycleConfig,
     BEHAVIOR_REGISTRY, create_behavior,
     compute_scope_mappings,
-    # P64 S4-3（AUDIT-BREAK-8）：10 个旧行为类 + `SoftPityMixin` 的 re-export 已随
-    # preset 化在本包公共面上退役（本包内已无 registry 入口，留着只会诱惑新代码
-    # 继续用旧类）。**旧类本体保留到发布前**（GATE-5），故
-    # `from gacha_simulator.core.pity import HardPityBehavior` 不受影响；
-    # `_redistribute_scope` 的导出已随 S8-4 删（其替换对象是 S8 的卡级管道），
-    # **函数本体保留在 `pity.py`**（ISSUE-502）：4 处旧类调用点仍在用它。
+    # P64 S4-3（AUDIT-BREAK-8）：10 个旧符号的 re-export 已随 preset 化在本包公共面
+    # 退役（本包内已无 registry 入口，留着只会诱惑新代码继续用旧类）。旧类本体、
+    # `_redistribute_scope` 与槽位三字段已于 GATE-5 末条（2026-10-26）一次性删除。
 )
 from .milestone import MilestoneEngine, MilestoneDef, MilestoneConfig, register_milestone_engine  # P58
 from .config_store import SelectVoucherDef  # P78

@@ -72,7 +72,7 @@ class PityContext:
     迁到本叶子层、签名收为 `(dist, d)`，**取不到 `pool_id` 与校验器**，故该写法不可
     执行。三条候选的裁决与理由见 `Pity.before_draw` 的内循环注记：取「调用点移到骨架
     内循环」，本字段即校验器进入骨架的**唯一通道**（行为层与引擎之间现无其他通道，
-    而给 `before_draw` 加形参会同时打到保留到发布前的 10 个旧类，它们不接受该形参）。
+     而给 `before_draw` 加形参会同时打到当时保留的旧类（它们不接受该形参；旧类已于 GATE-5 末条删除）。
     **类型写作 `Any` 而非 `InvariantChecker`**：本层只依赖标准库（§3.1.6），
     `invariants.py` 反向 import 本层，故此处不得 import 它；消费面只要求
     `check_delta(pool_id, dist, delta)` 这一个鸭子类型方法。

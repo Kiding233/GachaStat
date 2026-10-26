@@ -58,9 +58,8 @@ TWO_UP_BASE = {'f1': 0.2, 'f2': 0.2, 's1': 0.6}
 def _draw(rarity_rank=None, scope_cards=None, featured_cards=None, base=None):
     """构造一次抽卡的 `DrawInfo`（卡级分布所需的全部映射齐备）。
 
-    **S8-7 起不再构造槽位三字段**（`scope_slots` / `featured_slots` / `card_to_slot`）：
-    它们只服务保留到发布前的旧保底类与等价性装置（ISSUE-901），本文件测的是卡级
-    管道，三个字段在 S8 之后零读者。
+    **S8-7 起不再构造槽位三字段**（GATE-5 末条后字段本身已随旧保底类删除），
+    本文件测的是卡级管道。
     """
     return DrawInfo(
         pool_id='p', pool_instance_id='p_0', reward_id='sr_std',

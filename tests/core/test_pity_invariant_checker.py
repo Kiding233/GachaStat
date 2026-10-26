@@ -147,8 +147,8 @@ _HIGHER_CARDS = ('ssr_up', 'ssr_std')
 
 
 def _spec(pity_names=('p_hard',)) -> PoolPitySpec:
-    """标准池形。**S8-7 起不构造槽位三字段**：它们只服务保留到发布前的旧保底类与
-    等价性装置（ISSUE-901），本文件经 `PityEngine` 走的是卡级管道。
+    """标准池形。**S8-7 起不构造槽位三字段**（GATE-5 末条后字段本身已删除），
+    本文件经 `PityEngine` 走的是卡级管道。
     """
     return PoolPitySpec(
         pity_names=list(pity_names),

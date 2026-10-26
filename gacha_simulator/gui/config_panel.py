@@ -3634,8 +3634,8 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
         rank_map = getattr(store, 'rarity_rank', None) or {}
         if rank_map:
             return min(rank_map, key=lambda n: rank_map[n]).lower()
-        choices = self._pity_scope_choices()
-        return choices[0][0] if choices else 'ssr'
+        # 与 `_pity_scope_choices()` 的默认三级同源：rank 最小者为 ssr
+        return 'ssr'
 
     def _populate_pity_scope_combo(self, value: str) -> None:
         """按当前条目的 scope 取值重建下拉并选中；未列出的取值原样保留。

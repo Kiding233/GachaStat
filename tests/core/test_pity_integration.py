@@ -723,11 +723,11 @@ class TestPoolOrderPriority:
         assert got == ['cc_soft', 'bb_hard', 'zz_rot', 'aa_sr_hard']
 
     def test_missing_priority_attribute_falls_back_to_zero(self):
-        """旧类实例（无 `_priority` 属性）按 0 参与排序，不抛 `AttributeError`。
+        """无 `_priority` 属性的合成桩对象按 0 参与排序，不抛 `AttributeError`。
 
-        `create_behavior` 保留着旧类兼容分支（GATE-5，保留到发布前），
-        故 `_resolve_order` 的取值必须走 `getattr(bh, '_priority', 0)` 兜底。
-        桩对象即旧类形态的代理（只有 `_name` / `_btype` / `_scope` 三个属性）。
+        `create_behavior` 现在只产出 `Pity` 骨架（旧类兼容分支已随 GATE-5 末条删除），
+        但 `_resolve_order` 仍须对测试注入的合成对象走 `getattr(bh, '_priority', 0)` 兜底。
+        桩对象即该形态的代理（只有 `_name` / `_btype` / `_scope` 三个属性）。
         """
         class _LegacyStub:
             def __init__(self, name, btype, scope):

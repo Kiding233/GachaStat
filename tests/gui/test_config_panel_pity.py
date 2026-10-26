@@ -1201,6 +1201,13 @@ class TestScopeComboAndTargetQuantity:
         assert panel.pity_scope_combo.currentData() == 'ur'
 
 
+    def test_new_pity_scope_falls_back_to_ssr_when_rank_empty(self, qapp):
+        """ranks 为空（store 未就绪）时回退默认三级中的最高稀有度 ssr。"""
+        panel = _make_panel()
+        panel._store.rarity_rank = {}
+        assert panel._default_scope_value() == 'ssr'
+
+
     def test_target_quantity_converts_total_to_remaining(self, qapp):
         panel = _make_panel()
         panel.set_card_defs([{'card_id': 'c1', 'name': 'C1', 'rarity': 'ssr',

@@ -169,7 +169,7 @@ def _wi_config():
     cfg_path = (Path(__file__).resolve().parents[2]
                 / 'gacha_simulator' / 'config' / 'config.toml')
     store = load_toml(str(cfg_path))
-    return WorstImpactAnalyzer([], {}, store).prepare_simulation_config(50000.0)
+    return WorstImpactAnalyzer([], {}, store).prepare_simulation_config(50000.0, require_target=False)
 
 
 def test_synthetic_pool_card_level_pipe_neither_drops_nor_invents_cards():
@@ -451,7 +451,7 @@ def _wi_config_custom(pity_defs=None, distribution=None, duration_days=21):
               if distribution is not None else None)
     return WorstImpactAnalyzer(
         [], {}, store, custom_pool_config=custom,
-    ).prepare_simulation_config(50000.0)
+    ).prepare_simulation_config(50000.0, require_target=False)
 
 
 def _wi_pool0(cfg):
@@ -967,3 +967,63 @@ def test_pity_coverage_golden_default_config():
     assert analyzer._compute_pity_coverage(worst_resource) == pytest.approx(3380.0 / 14400.0), (
         f'覆盖倍数漂移：期望 3380 / 14400 = 0.234722，'
         f'实际 {analyzer._compute_pity_coverage(worst_resource)}')
+
+
+# ══════════════════════════════════════════════════════════════════
+# 2026-10-26：收口汇总 §一 1.2a / 1.2b 的修复验收
+# ══════════════════════════════════════════════════════════════════
+# 最差影响模型的每个虚拟池只放一张限定目标（`_wi_featured_{i}`），故参照池的
+# featured 集合必须在合成前收敛为恰好一张；无 SSR 时不得造不可达目标。
+
+
+def test_multi_featured_narrowed_to_single_target(caplog):
+    """1.2a：多张 featured 时只取保序第一张作目标，禁止塌缩成同一 id。"""
+    dist = [
+        {'card_id': 'up_a', 'rarity': 'SSR', 'featured': True, 'probability': 30.0},
+        {'card_id': 'up_b', 'rarity': 'SSR', 'featured': True, 'probability': 30.0},
+        {'card_id': 'sr_1', 'rarity': 'SR', 'featured': False, 'probability': 40.0},
+    ]
+    with caplog.at_level('WARNING'):
+        cfg = _wi_config_custom(distribution=dist)
+    assert any('2 张 featured' in r.message for r in caplog.records), \
+        '多 featured 收敛应留 warning，便于用户察觉默认构建逻辑的降级'
+    banner = cfg['pools'][0]
+    ids = [r.id for r, _ in banner.pools['main'].rewards]
+    assert len(ids) == len(set(ids)), f'池内出现重复 reward id：{ids}'
+    assert ids.count('_wi_featured_0') == 1, ids
+    assert cfg['pool_targets'][banner.id] == '_wi_featured_0'
+    # 每个虚拟池各一个目标（99 个），而不是把所有 featured 都登记成目标
+    assert len(cfg['target_specs']) == 99, cfg['target_specs']
+    assert '_wi_featured_0' in cfg['target_specs']
+
+
+def test_no_featured_falls_back_to_first_ssr():
+    """1.2a 的回退支：有 SSR 但都无 featured 标记时，取保序第一张，其余保持原 id。"""
+    dist = [
+        {'card_id': 'std_a', 'rarity': 'SSR', 'featured': False, 'probability': 50.0},
+        {'card_id': 'std_b', 'rarity': 'SSR', 'featured': False, 'probability': 50.0},
+    ]
+    cfg = _wi_config_custom(distribution=dist)
+    banner = cfg['pools'][0]
+    ids = [r.id for r, _ in banner.pools['main'].rewards]
+    assert len(ids) == len(set(ids)), f'池内出现重复 reward id：{ids}'
+    assert ids.count('_wi_featured_0') == 1, ids
+    assert 'std_b' in ids, '非目标的 SSR 须保持原 id，不得被改名吞掉'
+    assert sum(p for _, p in banner.pools['main'].rewards) == pytest.approx(1.0)
+
+
+def test_no_ssr_pool_refuses_to_build_targets():
+    """1.2b：参照池无 SSR 时，生产路径必须报错，而不是造 99 个不可达目标。"""
+    import copy
+    from pathlib import Path
+    from gacha_simulator.core.config_toml import load_toml
+    from gacha_simulator.core.worst_impact import WorstImpactAnalyzer
+
+    cfg_path = (Path(__file__).resolve().parents[2]
+                / 'gacha_simulator' / 'config' / 'config.toml')
+    store = copy.deepcopy(load_toml(str(cfg_path)))
+    analyzer = WorstImpactAnalyzer([], {}, store, custom_pool_config={
+        'distribution': list(_WI_NO_SSR_DIST), 'duration_days': 21,
+    })
+    with pytest.raises(ValueError, match='无 SSR'):
+        analyzer.prepare_simulation_config(50000.0)

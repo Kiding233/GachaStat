@@ -13,8 +13,12 @@ from .pity import (
 from .stop_condition import ConsecutivePoolTargetCondition
 from .schedule import PoolSchedule, PoolScheduleManager
 
+
 import fnmatch
 import os
+
+import logging
+logger = logging.getLogger(__name__)
 
 
 DAY = 86400
@@ -165,8 +169,15 @@ class WorstImpactAnalyzer:
             expected_pools=result['expected'],
         )
 
-    def prepare_simulation_config(self, worst_resource: float) -> dict:
+    def prepare_simulation_config(self, worst_resource: float,
+                                  require_target: bool = True) -> dict:
         self._prepare_pool_info()
+        if require_target and not self._ssr_ids:
+            # 2026-10-26 修复（收口汇总 §一 1.2b）：参照池无 SSR 卡时，原实现仍登记 99 个
+            # `_wi_featured_{i}` 目标，而合成池内一张都没有，成功判据永不成立、读数静默失真。
+            # 现改为明确报错——最差影响分析的前提是「参照池存在可命中的限定目标」。
+            raise ValueError(
+                '参照池无 SSR 卡（或无法确定限定目标），最差影响分析无法构造目标集')
 
         pools = []
         schedules = []
@@ -218,16 +229,17 @@ class WorstImpactAnalyzer:
                 available_from=start_time,
                 available_until=end_time,
             ))
-            pool_targets[pid] = featured_id
-            pool_schedules_list.append((pid, start_time, end_time))
-            all_featured_ids.add(featured_id)
-            all_ssr_ids.add(featured_id)
-            card_defs.append({
-                'card_id': featured_id,
-                'name': f'限定#{i}',
-                'rarity': 'SSR',
-                'pools': [pid],
-            })
+            if self._featured_ids:      # 无目标时不登记（仅供「无 SSR 池」的构造型用例）
+                pool_targets[pid] = featured_id
+                pool_schedules_list.append((pid, start_time, end_time))
+                all_featured_ids.add(featured_id)
+                all_ssr_ids.add(featured_id)
+                card_defs.append({
+                    'card_id': featured_id,
+                    'name': f'限定#{i}',
+                    'rarity': 'SSR',
+                    'pools': [pid],
+                })
 
         for r, prob in self._rewards:
             if r.id not in self._featured_ids:
@@ -403,6 +415,27 @@ class WorstImpactAnalyzer:
         except (TypeError, ValueError):
             return None
 
+    def _narrow_featured_to_single(self, rewards):
+        """把 `_featured_ids` 收敛为**恰好一张**（保序第一张）。
+
+        最差影响模型的每个虚拟池只放一张限定目标（`_wi_featured_{i}`），故合成前必须
+        保证目标恰好一张：参照池有 0 张 featured 时回退取第一张 SSR，有多张时取保序
+        第一张。多 UP 池的「任意一张命中」语义与 99 个虚拟池的默认构建逻辑，见收口
+        汇总 §五 5.26 的待讨论条目（2026-10-26 登记）。
+        """
+        if len(self._featured_ids) > 1:
+            _first = next((r.id for r, _ in rewards if r.id in self._featured_ids), None)
+            logger.warning(
+                '参照池有 %d 张 featured 卡，每个虚拟池只取一张目标卡（保序第一张 %r）；'
+                '多 UP 的语义待收口汇总 §五 5.26 设计', len(self._featured_ids), _first)
+            self._featured_ids = {_first} if _first else set()
+        elif not self._featured_ids and self._ssr_ids:
+            _first = next((r.id for r, _ in rewards if r.id in self._ssr_ids), None)
+            self._featured_ids = {_first} if _first else set()
+        if self._featured_ids:
+            self._featured_prob = sum(
+                prob for r, prob in rewards if r.id in self._featured_ids)
+
     def _prepare_pool_info(self):
         if self.custom_pool_config and self.custom_pool_config.get('distribution'):
             self._apply_custom_pool_config()
@@ -453,13 +486,7 @@ class WorstImpactAnalyzer:
                     self._featured_ids.add(r.id)
                     self._featured_prob += prob
 
-        if not self._featured_ids and self._ssr_ids:
-            self._featured_ids = set(self._ssr_ids)
-            self._featured_prob = sum(
-                prob for r, prob in rewards
-                if r.id in self._ssr_ids
-            )
-
+        self._narrow_featured_to_single(rewards)
 
         # P61（ISSUE-333）：end_day=None（永久 Banner）时展平视图回填 None——
         # 减法 TypeError；按永久池语义兜底 21 天
@@ -511,13 +538,7 @@ class WorstImpactAnalyzer:
                     self._featured_ids.add(r.id)
                     self._featured_prob += prob
 
-        if not self._featured_ids and self._ssr_ids:
-            self._featured_ids = set(self._ssr_ids)
-            self._featured_prob = sum(
-                prob for r, prob in rewards
-                if r.id in self._ssr_ids
-            )
-
+        self._narrow_featured_to_single(rewards)
         self._rewards = rewards
 
     def _build_pity_engine(self, pools):

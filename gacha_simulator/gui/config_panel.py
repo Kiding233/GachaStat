@@ -3589,7 +3589,7 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
                 known.add(name)
         return choices
 
-        return [(name, name.upper()) for name in sorted(rank_map, key=lambda n: rank_map[n])]
+    def _populate_reset_combo(self, value):
         """按当前条目的 reset 取值重建下拉并选中（G16-1）。
 
         取值表外的取值（TOML 逐项合法、但 GUI 基础表与 `[rarities]` 都未列出）

@@ -485,28 +485,15 @@ CR_NAME = 'ssr_cr'
 
 
 def _cr_ctx(rarity='sr', is_featured=False, state=None, current=None):
-    """**双用途夹具**：既喂新零件 `StreakTracker`，也喂旧 `RotatingCRBehavior`。
+    """卡级上下文：只带 `(rarity, is_featured)` 与卡级 `current`。
 
-    槽位三字段与槽位名键的 `current` **必须保留**：`RotatingCRBehavior.before_draw`
-    经 `_featured_slots(ctx)` / `_scope_total_prob(ctx)` 读它们，空表即走
-    `if not featured_slots: return ctx.current.copy()` 早退，对照腿随即退化为
-    「新侧有调整 vs 旧侧恒等」的比较。故本夹具**不在 S8-7 的槽位剥离面内**
-    （ISSUE-901：槽位字段保留至「发布前一次性移除旧保底类」的 commit，届时本夹具
-    随旧类对照腿一并消失）。
-
-    **该保留是语义性的、不是断言承重的（S8-7 实测登记）**：本文件的断言读的是
-    **随机消费次数**与 `cr_counter` 轨迹，两者都由 `(rarity, is_featured)` 与
-    `cr_state_probs` 驱动、**不读分布**，故把本夹具的槽位字段删掉后本文件仍全绿
-    （实测 205 passed，含 `test_pity_registry_schema.py` 的同类变异）。即：删掉
-    不会让任何用例变红，只会静默削弱「逐位对照」的含义。这正是保留它的理由，
-    也是 GATE-5 末条不得顺手删它的理由。
+    P64 GATE-5（2026-10-26）：旧 `RotatingCRBehavior` 已删除，本夹具不再需要
+    槽位三字段（原双用途形态随旧类对照腿一并消失）。
     """
     st = state if state is not None else PityState()
     draw = DrawInfo(
         pool_id='p', pool_instance_id='p_0', reward_id=f'{rarity}_card',
         reward_rarity=rarity, is_featured=is_featured,
-        scope_slots={'ssr': ('ssr', 'ssr_featured')},
-        featured_slots={'ssr': ('ssr_featured',)},
     )
     return PityContext(
         draw=draw, state=st,
@@ -630,9 +617,8 @@ class TestStreakTrackerH4RandomConsumption:
         (False, True,  0, 0.018, [0.0, 0.0, 0.0, 1.0], 'readonly → 不掷'),
     ]
 
-    def test_random_consumption_matches_old_behavior(self, monkeypatch):
+    def test_random_consumption_matches_golden(self, monkeypatch):
         import random as _random
-        from gacha_simulator.core.pity import RotatingCRBehavior
 
         golden = _golden('tracker.random_consumption')
         assert [list(row) for row in self.CASES] == golden['input']['cases'], \
@@ -649,16 +635,6 @@ class TestStreakTrackerH4RandomConsumption:
 
             monkeypatch.setattr(_random, 'random', fake_random)
 
-            # 旧实现
-            old_st = PityState()
-            old = RotatingCRBehavior('cr', old_st, scope=SCOPE, cr_counter_threshold=3,
-                                     cr_base_rate=base_rate, cr_state_probs=probs)
-            if guaranteed:
-                old_st.set('cr', 'guaranteed', True)
-            old_st.set('cr', 'cr_counter', counter)
-            calls['n'] = 0
-            old.before_draw(_cr_ctx(state=old_st), readonly=readonly)
-            old_n = calls['n']
 
             # 新实现
             new_st = PityState()
@@ -672,15 +648,9 @@ class TestStreakTrackerH4RandomConsumption:
             tr.prepare(_cr_ctx(state=new_st), new_st, 'cr', readonly)
             new_n = calls['n']
 
-            assert old_n == new_n, (
-                f'{why}：旧实现掷 {old_n} 次、新实现掷 {new_n} 次'
-                f'（guaranteed={guaranteed} readonly={readonly} counter={counter} '
-                f'base_rate={base_rate} probs={probs}）'
-            )
-            assert old_n == counts[idx], f'{why}：旧实现消费次数与 golden 不等'
             assert new_n == counts[idx], f'{why}：新实现消费次数与 golden 不等'
 
-    def test_cr_counter_trajectory_matches_old_behavior(self, monkeypatch):
+    def test_cr_counter_trajectory_matches_golden(self, monkeypatch):
         """15 抽序列下 `cr_counter` 轨迹与旧实现逐位相同（含 `was_guaranteed` 读点）。
 
         **S7e 如实登记**：本条的 golden 对三个种子给出**同一条**轨迹——`cr_counter`
@@ -688,7 +658,6 @@ class TestStreakTrackerH4RandomConsumption:
         既有形态，判别力来自「1..4 阶梯」而非种子差异。
         """
         import random as _random
-        from gacha_simulator.core.pity import RotatingCRBehavior
 
         def make_rng(seed):
             rng = _random.Random(seed)
@@ -706,16 +675,6 @@ class TestStreakTrackerH4RandomConsumption:
         assert list(golden['input']['seeds']) == [1, 7, 42], '输入漂移：种子表与 golden 不同'
 
         for seed in (1, 7, 42):
-            old_st = PityState()
-            old = RotatingCRBehavior('cr', old_st, scope=SCOPE, cr_counter_threshold=3,
-                                     cr_base_rate=0.018, cr_state_probs=[0.0, 0.0, 0.75, 1.0])
-            monkeypatch.setattr(_random, 'random', make_rng(seed))
-            old_traj = []
-            for rarity, feat in seq:
-                ctx = _cr_ctx(rarity=rarity, is_featured=feat, state=old_st)
-                old.before_draw(ctx)
-                old.after_draw(ctx)
-                old_traj.append(old_st.get('cr', 'cr_counter', 0))
 
             new_st = PityState()
             streak = StreakTracker(scope=SCOPE, judge='featured', threshold=3,
@@ -734,9 +693,7 @@ class TestStreakTrackerH4RandomConsumption:
                 flag.commit(ctx, new_st, 'cr')
                 new_traj.append(new_st.get('cr', 'cr_counter', 0))
 
-            assert old_traj == new_traj, f'seed={seed}：旧 {old_traj} 新 {new_traj}'
             exp = golden['expected'][str(seed)]
-            assert old_traj == exp, f'seed={seed}：旧实现轨迹与 golden 不等'
             assert new_traj == exp, f'seed={seed}：新实现轨迹与 golden 不等'
 
 
@@ -898,9 +855,8 @@ class TestFateTrackerProtocol:
             return
         raise AssertionError('未 rebind 的 FateTracker 不应可用')
 
-    def test_fate_tracker_trajectory_matches_old_behavior(self):
+    def test_fate_tracker_trajectory_matches_golden(self):
         """12 抽序列下四个键的轨迹与旧 `TargetedBehavior.after_draw` 逐位相同。"""
-        from gacha_simulator.core.pity import TargetedBehavior
 
         seq = [('ssr', 'other'), ('sr', 'up_card'), ('ssr', 'up_card'),
                ('ssr', 'other'), ('ssr', 'other'), ('sr', 'other'),
@@ -913,13 +869,6 @@ class TestFateTrackerProtocol:
         assert list(golden['input']['keys']) == list(FATE_KEYS), \
             '输入漂移：四键与 golden 不同'
 
-        old_st = PityState()
-        old = TargetedBehavior('tg', old_st, scope=SCOPE, fate_threshold=2)
-        old_st.set('tg', 'selected_card', 'up_card')
-        old_traj = []
-        for rarity, rid in seq:
-            old.after_draw(_ctx(rarity=rarity, reward_id=rid, state=old_st))
-            old_traj.append(tuple(old_st.get('tg', k, 0) for k in FATE_KEYS))
 
         new_st = PityState()
         fate = FateTracker(**FATE_KW)
@@ -930,20 +879,13 @@ class TestFateTrackerProtocol:
             fate.commit(_ctx(rarity=rarity, reward_id=rid, state=new_st), new_st, 'tg')
             new_traj.append(tuple(new_st.get('tg', k, 0) for k in FATE_KEYS))
 
-        assert old_traj == new_traj, f'旧 {old_traj}\n新 {new_traj}'
-        assert [list(t) for t in old_traj] == golden['expected'], '旧类侧轨迹与 golden 不等'
         assert [list(t) for t in new_traj] == golden['expected'], '生产侧轨迹与 golden 不等'
 
-    def test_fate_tracker_trajectory_matches_old_when_not_selected(self):
+    def test_fate_tracker_trajectory_matches_golden_when_not_selected(self):
         """未定轨（`selected_card=None`）时两侧轨迹同为「整段不动」。"""
-        from gacha_simulator.core.pity import TargetedBehavior
 
         golden = _golden('tracker.fate_trajectory.unselected')
 
-        old_st = PityState()
-        old = TargetedBehavior('tg', old_st, scope=SCOPE, fate_threshold=2)
-        old_st.set('tg', 'selected_card', None)
-        old.after_draw(_ctx(rarity='ssr', reward_id='any', state=old_st))
 
         new_st = PityState()
         fate = FateTracker(**FATE_KW)
@@ -951,10 +893,6 @@ class TestFateTrackerProtocol:
         new_st.set('tg', 'selected_card', None)
         fate.commit(_ctx(rarity='ssr', reward_id='any', state=new_st), new_st, 'tg')
 
-        for k in FATE_KEYS:
-            assert old_st.get('tg', k, 0) == new_st.get('tg', k, 0), k
-        assert [old_st.get('tg', k, 0) for k in FATE_KEYS] == golden['expected'], \
-            '旧类侧与 golden 不等'
         assert [new_st.get('tg', k, 0) for k in FATE_KEYS] == golden['expected'], \
             '生产侧与 golden 不等'
         assert new_st.get('tg', 'fate_points', 0) == 0

@@ -23,7 +23,7 @@ import pytest
 from gacha_simulator.core.config_store import PityDef
 from gacha_simulator.core.pity import (
     PityState, DrawInfo, PityContext,
-    _redistribute_scope, create_behavior,
+    create_behavior,
 )
 # `transfer_linear` 的**家**是叶子层 `pity_primitives`（§3.9.4 的「模块归属」段：
 # 它与 `Pity` 骨架之间无依赖，且实现层的 Modifier 也要用它），编排层 `pity.py` 只是
@@ -59,10 +59,8 @@ def base_ctx(state):
     `rarity_rank` 方向为「rank 小 = 稀有度更高」（旧稿写 `{'ssr': 3, ...}` 会让
     `_lower_rarities` 恒返空集、软保底静默恒等）。
 
-    **S8-7 起本夹具不再构造槽位三字段**：它们只服务保留到发布前的旧保底类与等价性
-    装置（ISSUE-901），本夹具喂的是卡级管道。同文件里仍构造槽位的是 `slot_ctx`
-    （只服务 `TestRedistributeScope`，见其 docstring）与 `TestTransferLinear` 的
-    单卡夹具（喂 `_redistribute_scope`）。
+    **P64 GATE-5（2026-10-26）起槽位三字段与旧类族已删除**：本夹具只喂卡级管道，
+    同文件原先的 `slot_ctx` / `TestRedistributeScope` 随旧函数一并删除。
     """
     draw = DrawInfo(
         pool_id='test_pool',
@@ -81,36 +79,6 @@ def base_ctx(state):
         state=state,
     sim=_SIM,)
 
-
-@pytest.fixture
-def slot_ctx(state):
-    """**槽位级**上下文的独立夹具：只服务 `TestRedistributeScope`。
-
-    `_redistribute_scope` 是 M1 的槽位级函数，按 ISSUE-502 **保留至「发布前一次性
-    移除旧保底类」的 commit**（其 4 处调用点全在旧类体内），故它的单测继续在槽位
-    键空间上跑；与上面那个卡级夹具分开，避免「测旧函数」与「测新管道」共用一份
-    夹具而互相带偏。
-    """
-    draw = DrawInfo(
-        pool_id='test_pool',
-        pool_instance_id='test_pool_0',
-        reward_id='',
-        reward_rarity='',
-        is_featured=False,
-        scope_cards={'ssr': ('f1', 'f2', 's1', 's2')},
-        featured_cards={'ssr': ('f1', 'f2')},
-        scope_slots={'ssr': ('ssr_featured', 'ssr_standard')},
-        featured_slots={'ssr': ('ssr_featured',)},
-        card_to_slot={'f1': 'ssr_featured', 'f2': 'ssr_featured',
-                       's1': 'ssr_standard', 's2': 'ssr_standard'},
-        base_probabilities={'ssr_featured': 0.005, 'ssr_standard': 0.005},
-        rarity_rank={'ssr': 0, 'sr': 1, 'r': 2},
-    )
-    return PityContext(
-        draw=draw,
-        current={'ssr_featured': 0.005, 'ssr_standard': 0.005},
-        state=state,
-    sim=_SIM,)
 
 
 def _make(state, btype, name, **pdef_kwargs):
@@ -431,90 +399,27 @@ class TestRotatingCRSoftPity:
 
 
 # ══════════════════════════════════════════════════════════════════
-# _redistribute_scope：概率重分配工具函数
-# ══════════════════════════════════════════════════════════════════
-
-class TestRedistributeScope:
-    """模块级概率重分配函数。"""
-
-    def test_full_featured_ratio(self, slot_ctx):
-        """featured_ratio=1.0 → 全部概率归入 featured 槽。"""
-        result = _redistribute_scope(
-            slot_ctx, featured_ratio=1.0, total=0.01,
-            featured_slots=('ssr_featured',), scope='ssr',
-        )
-        assert result['ssr_featured'] == pytest.approx(0.01)
-        assert result['ssr_standard'] == pytest.approx(0.0)
-
-    def test_half_featured_ratio_preserves_proportions(self, slot_ctx):
-        """featured_ratio=0.5 → featured/standard 各占 50%，内部按权重比例分配。"""
-        result = _redistribute_scope(
-            slot_ctx, featured_ratio=0.5, total=0.01,
-            featured_slots=('ssr_featured',), scope='ssr',
-        )
-        assert result['ssr_featured'] == pytest.approx(0.005)
-        assert result['ssr_standard'] == pytest.approx(0.005)
-
-    def test_zero_total_ratio_math(self, slot_ctx):
-        """total=0 时重分配算出全零，由调用方负责前置守卫（rotating Modifier 已有）。"""
-        result = _redistribute_scope(
-            slot_ctx, featured_ratio=0.5, total=0.0,
-            featured_slots=('ssr_featured',), scope='ssr',
-        )
-        # total=0 → 所有槽位概率归零；调用方应在调用前检查 total<=0
-        assert result['ssr_featured'] == pytest.approx(0.0)
-        assert result['ssr_standard'] == pytest.approx(0.0)
-
-
-# ══════════════════════════════════════════════════════════════════
 # S8-3：卡级助手 `transfer_linear`（§3.9.4）
 # ══════════════════════════════════════════════════════════════════
 #
-# 本组是 S8-3 的块级验收面（§七 S8-3 的验收命令 `-k transfer_linear`）。它与上面的
-# `TestRedistributeScope` 是**两个键空间的两代实现**，并存到「发布前一次性移除旧
-# 保底类」的 commit（ISSUE-502）：`_redistribute_scope` 是槽位级、返回新分布；
-# `transfer_linear` 是卡级、返回**增量向量**（§3.9.4）。
+# 本组是 S8-3 的块级验收面（§七 S8-3 的验收命令 `-k transfer_linear`）。
+# P64 GATE-5（2026-10-26）：旧槽位级 `_redistribute_scope` 已删除，`transfer_linear`
+# 是唯一的卡级转移助手（返回**增量向量**，§3.9.4）。
 
 class TestTransferLinear:
-    """`transfer_linear(dist, A, Q, amount, shape, weights)` 的双分支与全部守卫。
+    """`transfer_linear(dist, A, Q, amount, shape, weights)` 的双分支与全部守卫。"""
 
-    **本类的单卡夹具（`test_transfer_linear_matches_scope_equivalent`）保留槽位三
-    字段**：它把 `_redistribute_scope`（槽位级、保留至发布前，ISSUE-502）与新助手
-    放在同一输入上对照，槽位映射正是旧函数的输入，故不在 S8-7 的槽位剥离面内。
-    """
+    def test_transfer_linear_single_card_a_and_q(self):
+        """单卡 A / 单卡 Q 且取值是二进制精确数时，转移落回精确值 1.0 / 0.0。
 
-    def test_transfer_linear_matches_scope_equivalent(self):
-        """单卡 A / 单卡 Q 且取值是二进制精确数时，与 `_redistribute_scope` 逐元素相等。
-
-        「单槽位 / 组内等权」是两者**唯一**可以逐元素对照的场景：A 与 Q 各只含一张卡
-        时，槽位级与卡级是 1:1 的同构（`card_to_slot` 是双射），两条算术路径也重合
-        （`_redistribute_scope` 的 `total · w / w` 与 `transfer_linear` 的
-        `p(A) + p(Q)` 在本组取值下都落回精确值 1.0 / 0.0）。
-        **跨槽位或不等权场景不得照抄本断言**：两者的差别正在「A 内按当前比例还是按
-        声明权重分配」（§3.9.4 的三点差别），那时只有增量向量可比（见下一条）。
+        P64 GATE-5（2026-10-26）：旧槽位级 `_redistribute_scope` 已随旧保底类族
+        删除，原「与旧函数逐元素相等」的对照失去对照物，本用例改为直接断言卡级
+        期望值（判别性不变：`p(A)+p(Q)=1` 时 A 必为 1.0、Q 必为 0.0）。
         """
         dist = {'a': 0.25, 'q': 0.75}
-        ctx = PityContext(
-            draw=DrawInfo(
-                pool_id='p', pool_instance_id='p_0', reward_id='',
-                reward_rarity='', is_featured=False,
-                scope_cards={'ssr': ('a', 'q')}, featured_cards={'ssr': ('a',)},
-                scope_slots={'ssr': ('slot_a', 'slot_q')},
-                featured_slots={'ssr': ('slot_a',)},
-                card_to_slot={'a': 'slot_a', 'q': 'slot_q'},
-                base_probabilities={'a': 0.25, 'q': 0.75},
-                rarity_rank={'ssr': 0},
-            ),
-            current=dict(dist), state=PityState(),
-        sim=_SIM,)
-        old = _redistribute_scope(ctx, featured_ratio=1.0, total=0.25 + 0.75,
-                                  featured_slots=('slot_a',), scope='ssr')
         delta = transfer_linear(dist, ('a',), ('q',), dist['q'])
         assert delta is not None
         new = {c: dist[c] + delta.get(c, 0.0) for c in dist}
-        # 卡级 → 槽位级（本夹具的映射是双射，逐元素对照成立）
-        assert new['a'] == old['slot_a']
-        assert new['q'] == old['slot_q']
         assert new['a'] == 1.0 and new['q'] == 0.0
 
     def test_transfer_linear_ratio_preserving(self):

@@ -41,8 +41,7 @@ class DrawInfo:
     （正是本项目反复登记要消除的形态）。`KeyError` 只在 **`dist`** 的键空间错位
     时触发（`transfer_linear` 首行的 `sum(dist[c] for c in Q)`），与本字段无关。
 
-    `scope_slots` / `featured_slots` / `card_to_slot` 仍是槽位级，只服务保留到
-    发布前的旧保底类与等价性装置（ISSUE-901），新卡级管道不读它们。
+    P64 GATE-5（2026-10-26）：槽位三字段随旧保底类族删除，本结构只带卡集合。
     """
     pool_id: str
     pool_instance_id: str
@@ -51,9 +50,6 @@ class DrawInfo:
     is_featured: bool
     scope_cards: Mapping[str, tuple] = field(default_factory=dict)
     featured_cards: Mapping[str, tuple] = field(default_factory=dict)
-    scope_slots: Mapping[str, tuple] = field(default_factory=dict)
-    featured_slots: Mapping[str, tuple] = field(default_factory=dict)
-    card_to_slot: Mapping[str, str] = field(default_factory=dict)
     base_probabilities: Mapping[str, float] = field(default_factory=dict)
     rarity_rank: Mapping[str, int] = field(default_factory=dict)
 

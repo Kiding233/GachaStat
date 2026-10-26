@@ -572,13 +572,12 @@ class WorstImpactAnalyzer:
 
             # 卡集合按池生成——四个映射与 card_to_slot 同源，id 与池内 reward 一致
             wi_pool = pools[pool_idx].pools['main']
-            scope_cards, featured_cards, scope_slots, featured_slots, card_to_slot = (
-                compute_scope_mappings(wi_pool))
+            scope_cards, featured_cards = compute_scope_mappings(wi_pool)
 
             # 构造期不变量（强制）：卡集合必须覆盖池内每一张卡。两者一旦错开，保底不会
             # 报错，只会静默不生效（聚合把卡算进别的槽位 / 卡级稀有度推断落空），故在此
             # 拦下。见 §3.9.3 ISSUE-006 与 tests/core/test_worst_impact.py 的对齐测试。
-            _covered = set(card_to_slot)
+            _covered = {c for cards in scope_cards.values() for c in cards}
             _missing = {r.id for r, _ in wi_pool.rewards} - _covered
             if _missing:
                 raise ValueError(
@@ -591,9 +590,6 @@ class WorstImpactAnalyzer:
                 ssr_ids={c for c in scope_cards.get('ssr', ())},
                 scope_cards=scope_cards,
                 featured_cards=featured_cards,
-                scope_slots=scope_slots,
-                featured_slots=featured_slots,
-                card_to_slot=card_to_slot,
             )
 
         rr = {k.lower(): v for k, v in self.store.rarity_rank.items()} if hasattr(self, 'store') and self.store else {'ssr': 0, 'sr': 1, 'r': 2}

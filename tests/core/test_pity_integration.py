@@ -1648,9 +1648,9 @@ class TestCtxStateChannelClosed:
                         and isinstance(child.value, _ast.Name) \
                         and child.value.id == 'ctx':
                     sites.append((child.lineno, type(parent).__name__))
-        assert sorted(t for _l, t in sites) == ['Call', 'keyword'], (
-            '`ctx.state` 的出现点须恰为两处（StateView 构造实参 + SoftPityMixin fork '
-            f'的构造透传），实测 {sites}')
+        assert sorted(t for _l, t in sites) == [], (
+            '`ctx.state` 在 pity.py 中不得出现（通道已关闭：StateView 走 state 形参，'
+            f'旧 `SoftPityMixin` fork 已随 GATE-5 删除，2026-10-26），实测 {sites}')
 
     def test_modifier_compute_delta_runs_with_ctx_state_probe(self):
         """运行期补面：`ctx.state` 换成**任何访问即抛**的探针后，六个 Modifier 的

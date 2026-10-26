@@ -116,8 +116,7 @@ __all__ = [
     'compute_scope_mappings',
     # 10 个旧行为类 + `SoftPityMixin` + `_redistribute_scope` 的条目随 import 同批删除
     # （AUDIT-BREAK-8：只删 import 会留 `NameError`、只删 `__all__` 会留下指向已删符号的
-    # re-export）。**`_redistribute_scope` 只是从本包公共面退役**：函数本体仍在
-    # `pity.py`（ISSUE-502，随 GATE-5 末条「发布前一次性移除旧保底类」的 commit 才删）。
+    # re-export）。`_redistribute_scope` 的本体已随 GATE-5 末条（2026-10-26）删除。
     'MilestoneEngine', 'MilestoneDef', 'MilestoneConfig', 'register_milestone_engine',
     'SelectVoucherDef',
     'ResourceLifecycle', 'ResourceLifecycleConfig', 'resolve_expire_time',

@@ -41,7 +41,7 @@ import pytest
 
 from gacha_simulator.core.config_store import ConfigError, PityDef
 from gacha_simulator.core.pity import (
-    BEHAVIOR_REGISTRY, HardPityBehavior, Pity, PityEngine, _preset_hard,
+    BEHAVIOR_REGISTRY, Pity, PityEngine, _preset_hard,
     _preset_soft_step, _preset_targeted, _preset_targeted_soft, _target_of,
     _validate_registry, create_behavior,
 )
@@ -123,15 +123,6 @@ _FAKE_UNKNOWN_KEY = '_s4_1_fake_unknown_key'
 _FAKE_NO_LIFECYCLE = '_s4_1_fake_no_lifecycle'
 _FAKE_BAD_PRESET = '_s4_1_fake_bad_preset'
 _FAKE_LEGACY_NONE = '_s4_1_fake_legacy_none'
-_FAKE_LEGACY_PROBE = '_s4_4_fake_legacy_probe'
-
-
-class _LegacyKwargsProbe(HardPityBehavior):
-    """记录 `create_behavior` 传给旧类分支的构造实参名（S4-4 的 `lifecycle` 键防线）。"""
-
-    def __init__(self, **kw):
-        self.received_kwargs = set(kw)
-        super().__init__(**kw)
 
 
 @pytest.fixture
@@ -215,7 +206,7 @@ class TestValidateRegistryPresetForm:
         子类判据（`class` 为子类即通过），收口后 `class` 已不再是判据输入，
         缺 `preset` 键与 `preset: None` 报同一条消息。
         """
-        registry_entries(_FAKE_LEGACY_NONE, _entry(**{'class': HardPityBehavior}))
+        registry_entries(_FAKE_LEGACY_NONE, _entry(**{'class': Pity}))
         with pytest.raises(TypeError, match='必须为可调用的 preset 工厂函数'):
             _validate_registry()
 
@@ -282,51 +273,6 @@ class TestCreateBehaviorPresetBranch:
         registry_entries(_FAKE_LEGACY_NONE, _entry(**{'class': None}))
         with pytest.raises(ValueError, match='尚未实现'):
             create_behavior(PityDef(name='s41n', btype=_FAKE_LEGACY_NONE), PityState())
-
-    def test_legacy_branch_still_works(self, registry_entries):
-        """旧类兼容分支未被 preset 分支改坏（保留到发布前，见 GATE-5）。
-
-        **用注入的合成旧条目，不写死真实条目**（S4-1 审查 minor）：写死 `hard` 的版本
-        在 S4-2 把 `hard` preset 化后必红，而那时旧分支本身仍应可用。S4-3 收口删除
-        旧分支时，本用例随旧分支一并删除。
-        """
-        registry_entries(_FAKE_LEGACY_NONE, _entry(**{'class': HardPityBehavior}))
-        bh = create_behavior(PityDef(name='s41l', btype=_FAKE_LEGACY_NONE),
-                             PityState())
-        assert not isinstance(bh, Pity), '旧分支不得返回骨架 Pity'
-        assert isinstance(bh, HardPityBehavior)
-        assert bh._btype == _FAKE_LEGACY_NONE
-
-    def test_legacy_branch_no_longer_injects_lifecycle(self, registry_entries):
-        """S4-4：旧 `lifecycle_kwargs` 段已删除，旧类分支不再注入 `LifecycleConfig`。
-
-        `retire_on_scope_draw` / `depends_on`（连同退役维的 `max_triggers`）到
-        Lifecycle 对象的转换**只有一处**：模块级 `build_lifecycle(pdef)`，经 preset
-        分支的 `lifecycle=` 键消费（§3.1.3 / ISSUE-301）。旧类分支若仍注入，即构成
-        第二个转换点，而两处各留一半时的失效模式（两类配置静默失效）没有对照实现
-        可发现。
-
-        **必须走真实构造路径**：只断言 `build_lifecycle` 的产出测不出这段代码是否
-        仍然存在。探测类记录 `create_behavior` 传给旧类的构造实参名。
-        """
-        registry_entries(_FAKE_LEGACY_PROBE, _entry(**{'class': _LegacyKwargsProbe}))
-        # ① 不配生命周期字段：正常构造，且实参里不含 lifecycle
-        bh = create_behavior(PityDef(name='s44l', btype=_FAKE_LEGACY_PROBE),
-                             PityState())
-        # 反向断言在前：分支未执行时下面的「不含」可因 `received_kwargs` 为空而假绿
-        assert {'name', 'state', 'scope', 'btype'} <= bh.received_kwargs, (
-            bh.received_kwargs)
-        assert 'lifecycle' not in bh.received_kwargs, (
-            '旧类分支仍在注入 LifecycleConfig，与 preset 分支的 build_lifecycle '
-            '构成第二转换点（§3.1.3：同一转换不得留两处）')
-        # ② 配任一生命周期字段：显式拒绝。此前是**静默丢弃**（删掉 lifecycle_kwargs
-        # 段后这三个字段不再被转换、也不报错）。分支在生产上结构性不可达，但「不可达」
-        # 是易失前提，此处把它变成硬约束（S4-4 审查 minor）。
-        for kw in ({'retire_on_scope_draw': True}, {'depends_on': 'other'},
-                   {'max_triggers': 2}):
-            with pytest.raises(ConfigError, match='生命周期字段'):
-                create_behavior(
-                    PityDef(name='s44m', btype=_FAKE_LEGACY_PROBE, **kw), PityState())
 
     def test_preset_branch_passes_priority_and_pools(self, registry_entries):
         """preset 分支透传 `priority` / `pools`（S4-1 审查 low：原无断言覆盖）。
@@ -555,35 +501,23 @@ _SOFT_FAMILY = ('rotating_soft', 'rotating_cr_soft', 'targeted_soft')
 # ── 夹具：ssr（含 featured）/ sr / r 三稀有度池（与 S1b 起的 tracker 单测同形）──
 _FX_SCOPE_CARDS = {'ssr': ('up', 'std'), 'sr': ('sr1',), 'r': ('r1',)}
 _FX_FEATURED_CARDS = {'ssr': ('up',)}
-_FX_SCOPE_SLOTS = {'ssr': ('ssr', 'ssr_featured'), 'sr': ('sr',), 'r': ('r',)}
-_FX_FEATURED_SLOTS = {'ssr': ('ssr_featured',), 'sr': ('sr',), 'r': ('r',)}
-_FX_CARD_TO_SLOT = {'up': 'ssr_featured', 'std': 'ssr', 'sr1': 'sr', 'r1': 'r'}
 #: 基础分布是**卡级**（S8 起管道为卡级，D20 / §3.9.1）：键即卡 id，取值与池内声明
-#: 概率同值。槽位三字段仍留在 `DrawInfo` 里（ISSUE-901：旧保底类与等价性装置仍读
-#: 它们，删除点推迟到「发布前一次性移除旧保底类」的 commit），但它们**不是**卡级
-#: 管道的键空间：用槽位名做 `current` 会让 `transfer_linear` 在 `dist[c]` 处
-#: `KeyError`（这是键空间错位的显形面，不是静默恒等）。
+#: 概率同值。P64 GATE-5（2026-10-26）：槽位三字段随旧保底类族删除，`DrawInfo` 现只带
+#: 卡集合。
 _FX_BASE = {'up': 0.006, 'std': 0.004, 'sr1': 0.05, 'r1': 0.94}
 
 
 def _fx_draw(rarity='ssr', featured=False):
-    """**双用途夹具**：同一个 `draw` 同时喂新骨架与旧 `RotatingCRBehavior`。
+    """卡级 draw 夹具（单一用途：喂新骨架）。
 
-    槽位三字段**必须保留**：旧类的 `before_draw` 经 `_featured_slots(ctx)` /
-    `_scope_total_prob(ctx)` 读它们，空表即早退（`if not featured_slots: return
-    ctx.current.copy()`），「新旧逐位对照」的含义随之被静默削弱。故本夹具**不在
-    S8-7 的槽位剥离面内**（ISSUE-901：槽位字段保留至「发布前一次性移除旧保底类」
-    的 commit）。
-
-    **该保留是语义性的、不是断言承重的（S8-7 实测）**：删掉三个实参后本文件仍
-    全绿（205 passed），因为对照断言读的是 `cr_counter` 轨迹而非分布。
+    P64 GATE-5（2026-10-26）：旧 `RotatingCRBehavior` 已删除，原双用途夹具不再需要
+    槽位三字段。
     """
     return DrawInfo(
         pool_id='p', pool_instance_id='p_0', reward_id='std',
         reward_rarity=rarity, is_featured=featured,
         scope_cards=_FX_SCOPE_CARDS, featured_cards=_FX_FEATURED_CARDS,
-        scope_slots=_FX_SCOPE_SLOTS, featured_slots=_FX_FEATURED_SLOTS,
-        card_to_slot=_FX_CARD_TO_SLOT, base_probabilities=_FX_BASE,
+        base_probabilities=_FX_BASE,
         rarity_rank={'ssr': 0, 'sr': 1, 'r': 2},
     )
 
@@ -842,7 +776,6 @@ class TestRotatingCrTrackerOrder:
         S7e：对照结果同时固化在 golden（生产侧与旧类侧都必须等于它），旧类下线后
         只删「构造旧类并对照」的那一段，golden 断言保留。
         """
-        from gacha_simulator.core.pity import RotatingCRBehavior
 
         golden = _golden('registry.order_contract.cr_counter_trajectory')
         assert [list(s) for s in self._CR_SEQ] == golden['input']['seq'], \
@@ -850,29 +783,17 @@ class TestRotatingCrTrackerOrder:
 
         bh, state = _fx_build('rotating_cr', cr_counter_threshold=3,
                               cr_state_probs=[0.0, 0.0, 0.0, 1.0])
-        old_state = PityState()
-        old = RotatingCRBehavior('fx', old_state, scope='ssr',
-                                 cr_counter_threshold=3,
-                                 cr_state_probs=[0.0, 0.0, 0.0, 1.0])
-        old._rebind_state(old_state)
 
-        traj_new, traj_old = [], []
+        traj_new = []
         for rarity, featured in self._CR_SEQ:
             draw = _fx_draw(rarity, featured)
             bh.before_draw(PityContext(draw=draw, current=dict(_FX_BASE), state=state, sim=_SIM))
-            old.before_draw(PityContext(draw=draw, current=dict(_FX_BASE),
-                                        state=old_state, sim=_SIM))
             bh.after_draw(PityContext(draw=draw, current=dict(_FX_BASE), state=state, sim=_SIM))
-            old.after_draw(PityContext(draw=draw, current=dict(_FX_BASE),
-                                       state=old_state, sim=_SIM))
             traj_new.append(state.get('fx', 'cr_counter', 0))
-            traj_old.append(old_state.get('fx', 'cr_counter', 0))
 
         # 行内字面量（S7e 前本文件唯一的期望值载体）与 golden 同值，保留不动
         assert traj_new == [1, 1, 2, 2, 3, 3, 4, 4]
         assert traj_new == golden['expected'], '生产侧轨迹与 golden 不等'
-        assert traj_old == golden['expected'], '旧类侧轨迹与 golden 不等'
-        assert traj_new == traj_old, '与旧类的 cr_counter 轨迹必须逐位相同（M1 口径）'
 
 
 # ══════════════════════════════════════════════════════════════════
@@ -1068,10 +989,8 @@ class TestS8DeletionFaceRetiredFromPackageFace:
     **三个符号的形态不同、必须分别钉**：
     - `aggregate_probs_by_rarity` / `infer_rarity_from_spec`：**函数本体已删**
       （S8-4 / S8-2，ISSUE-504），故 `gacha_simulator.core.pool` 里也不得再有它们；
-    - `_redistribute_scope`：**只是从本包公共面退役**，函数本体仍在 `pity.py`
-      （ISSUE-502：4 处旧类调用点仍要用它，随 GATE-5 末条「发布前一次性移除旧保底类」
-      一并删），故 `gacha_simulator.core.pity._redistribute_scope` 必须仍可调用。
-      这一正一反两条，正是「删导出」与「删本体」的分界。
+    - `_redistribute_scope`：**本体已删**（GATE-5 末条，2026-10-26；S8-4 当时只删导出），
+      故 `gacha_simulator.core.pity` 里也不得再有它（见下方 GATE-5 断言）。
     """
 
     def test_s8_deleted_symbols_retired_from_package_face(self):
@@ -1087,10 +1006,15 @@ class TestS8DeletionFaceRetiredFromPackageFace:
         assert not hasattr(pool_mod, 'aggregate_probs_by_rarity')
         assert not hasattr(pool_mod, 'infer_rarity_from_spec')
 
-    def test_redistribute_scope_body_survives_until_release(self):
-        """`_redistribute_scope` 只是从公共面退役：本体仍在 `core.pity`（ISSUE-502）。"""
-        from gacha_simulator.core.pity import _redistribute_scope
-        assert callable(_redistribute_scope)
+    def test_redistribute_scope_body_removed_at_gate5(self):
+        """GATE-5 末条（2026-10-26）：`_redistribute_scope` 本体已随旧保底类族删除。
+
+        S8-4 删的是**导出面**（此时本体仍在，服务 4 处旧类调用点）；GATE-5 末条
+        删的是**本体**，本条即「本体已消失」的机器判据。
+        """
+        import gacha_simulator.core.pity as pity_mod
+        assert not hasattr(pity_mod, '_redistribute_scope')
+
 
 
 # ══════════════════════════════════════════════════════════════════
@@ -1126,15 +1050,15 @@ class TestAuditBreak8ExportRetirement:
             assert not hasattr(core_pkg, name), \
                 f'{name} 仍是 core 的属性（只删 __all__ 的残留）'
 
-    def test_old_class_bodies_survive_until_release(self):
-        """旧类**本体**保留到发布前（GATE-5）：`core.pity` 的导入路径不受影响。
+    def test_old_class_bodies_removed_at_gate5(self):
+        """GATE-5 末条（2026-10-26）：旧类**本体**已随该 commit 一次性删除。
 
-        S5a 的等价性 harness 直接 import 旧类构造对照物，故本体删除的时点是
-        「发布前一次性移除旧保底类」，不是本步。
+        S4-3 删的是公共导出面（此时本体仍在，服务等价性装置）；本步删的是本体，
+        两者时点不同、判据方向相反。
         """
         from gacha_simulator.core import pity as pity_mod
         for name in _RETIRED_EXPORTS:
-            assert hasattr(pity_mod, name), f'{name} 的本体不该在本步删除（GATE-5）'
+            assert not hasattr(pity_mod, name), f'{name} 的本体仍在（GATE-5 未收口）'
 
     def test_all_exports_resolvable(self):
         """`__all__` 的每个名字都必须是本包可解析属性（re-export 不得悬空）。

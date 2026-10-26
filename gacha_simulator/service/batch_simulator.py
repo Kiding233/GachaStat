@@ -350,10 +350,10 @@ def _build_pity_engine_from_gui(pity_config, pools, pool_featured_map=None, pool
                         if pool_featured_map else set())
             ssr = (pool_ssr_map.get(qualified_key) or pool_ssr_map.get(pool_key, set())
                    if pool_ssr_map else set())
-            scope_cards, featured_cards, scope_slots, featured_slots, card_to_slot = compute_scope_mappings(p)
+            scope_cards, featured_cards = compute_scope_mappings(p)
             # 构造期不变量（强制）：同 worst_impact._build_pity_engine——卡集合与池内 id
             # 一旦错开，保底静默失效而不报错
-            _missing = {r.id for r, _ in p.rewards} - set(card_to_slot)
+            _missing = {r.id for r, _ in p.rewards} - {c for cards in scope_cards.values() for c in cards}
             if _missing:
                 raise ValueError(
                     f'{qualified_key}: 卡集合未覆盖池内 reward {sorted(_missing)}——'
@@ -364,9 +364,6 @@ def _build_pity_engine_from_gui(pity_config, pools, pool_featured_map=None, pool
                 ssr_ids=ssr,
                 scope_cards=scope_cards,
                 featured_cards=featured_cards,
-                scope_slots=scope_slots,
-                featured_slots=featured_slots,
-                card_to_slot=card_to_slot,
             )
 
     return PityEngine(pool_specs, pity_defs_list, state=state, rarity_rank=rarity_rank)

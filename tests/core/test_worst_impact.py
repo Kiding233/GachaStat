@@ -340,10 +340,10 @@ def test_synthetic_pool_pity_moves_mass_into_featured_slot():
 
     **目标集口径（2026-10-10 S4-2 改写；2026-10-26「7B 恢复支」样例写回 tf=true；S8-2 迁到卡级）**：本用例原断言
     「搬进 `ssr_featured`（限定槽）、从 `ssr`（普通槽）取」，那是样例配置
-    `config.toml` 的 `ssr_soft` 带 `target_featured = true` 时的形态。裁决 7B
-    （2026-10-05）把 `soft_*` + `target_featured = true` 定为 `ConfigError`
-    （soft 的目标集恒为 scope 全集，该形态可等价分解为「稀有度级 + 卡级」两步
-    转移），样例配置随之删去该行，故本用例改断言**方向**：质量自低稀有度卡搬入
+    `config.toml` 的 `ssr_soft` 带 `target_featured = true` 时的形态。该形态在 2026-10-05
+    至 2026-10-26 期间被裁决 7B 硬拒、样例配置随之删行；**2026-10-26「7B 恢复支」后样例
+    写回该行**。本用例按**方向**断言（质量自低稀有度卡搬入 SSR 卡集）：目标集取哪个槽
+    不影响方向，故两种口径都成立。
     **SSR 卡集**（`spec.scope_cards['ssr']`），低稀有度侧一律下降。
     **S8-2 起管道是卡级**（§3.9.1），故断言面由槽位名换成卡 id（原写 `scope_slots`
     的槽名，卡级管道下 `dist` 的键里根本没有它们）。断言目的（「方向而非仅

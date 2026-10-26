@@ -151,12 +151,11 @@ class TestSoftStepProgress:
         assert sum(out.values()) == pytest.approx(1.0)
 
     def test_soft_preserves_total(self):
-        """软保底各档位下概率和保持 1（`target_featured` 形态已按裁决 7B 移出配置面）。
+        """软保底各档位下概率和保持 1（目标组 = scope 全集形态）。
 
-        旧用例以 `target_featured=True` 收窄目标组后断言 Σ=1；该配置形态已由
-        裁决 7B（2026-10-05）从 `soft_*` 的配置面移除（`create_behavior` 抛
-        `ConfigError`，见 `tests/core/test_pity_validate_behaviors.py` 的 7B 用例），
-        故本断言取**合法形态**（目标组 = scope 全集）覆盖同一不变式。
+        形参 `target_featured=True` 的形态在 2026-10-05 至 2026-10-26 期间被裁决 7B 硬拒，
+        2026-10-26「7B 恢复支」后重新合法（目标组 = featured 子集），由
+        `test_soft_target_featured_preserves_total` 覆盖同一不变式。
         """
         state = PityState()
         pity = _make_soft(state)

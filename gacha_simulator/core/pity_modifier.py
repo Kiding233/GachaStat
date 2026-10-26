@@ -220,8 +220,9 @@ class HardModifier(Modifier):
         scope = ctx.draw.scope_cards.get(self._scope, ())
         if self._target == 'featured':
             # tf=true 的 Q = 更低稀有度 ∪（scope 去掉 A）（§3.1.2 表第 2 行的「∪」）
+            a_set = set(A)
             Q = _cards(_lower_rarities(ctx, self._scope),
-                       tuple(c for c in scope if c not in set(A)))
+                       tuple(c for c in scope if c not in a_set))
             # A 侧 `declared`：A 是 featured 的真子集，会被同 scope 的 counter 驱动算子
             # 清空，`p(A) = 0` 时只有按声明权重分配才仍能转移（§3.1.2 的「A 侧形状」段）
             return transfer_linear(dist, A, Q, sum(dist[c] for c in Q),
@@ -302,8 +303,9 @@ class SoftModifier(Modifier):
             A = _cards(ctx.draw.featured_cards.get(self._scope, ()))
             if not A:                      # 空 featured 集回退 scope 全集（对齐旧类）
                 A = scope_cards
+            a_set = set(A)
             Q = _cards(_lower_rarities(ctx, self._scope),
-                       tuple(c for c in scope_cards if c not in set(A)))
+                       tuple(c for c in scope_cards if c not in a_set))
         else:
             A = scope_cards
             if not A:

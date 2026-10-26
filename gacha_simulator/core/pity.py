@@ -99,7 +99,7 @@ def _target_of(pdef) -> str:
     or scope_cards.get(scope, ())`）。缺这条回退，无 featured 卡的池在
     `target_featured=True` 下会退化为恒等（旧实现回退全部 scope 槽）。
 
-    **消费面**：`hard` 族与 `soft_*` 三式（`soft_*` 自 2026-10-26「7B 恢复支」起经
+    **消费面**：`hard`（窄义，不含两条 G3）与 `soft_*` 三式（`soft_*` 自 2026-10-26「7B 恢复支」起经
     `_preset_soft_step` 写 `target=_target_of(pdef)`，此前该类配置被类型级硬拒）。
     `rotating` / `targeted` 族旧实现忽略该字段，六个事件驱动 preset 仍不加 `target=`
     （照抄到事件驱动族即语义漂移）。

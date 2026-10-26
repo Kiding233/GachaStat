@@ -251,7 +251,7 @@ reset = "featured"        # featured | ssr | (scope 值)
 pools = ["pool_0.main"]   # 全限定键 {banner_id}.{pool_id}，支持 fnmatch 通配符
 counter_init = 0</pre>
         <p>绑定池用全限定键 <code>{banner_id}.{pool_id}</code>（如 <code>pool_0.main</code>），GUI 中经「绑定池」勾选表格生成。</p>
-<p><code>target_featured</code> 对 <code>hard</code> 族与 <code>soft_*</code> 三式生效（soft 侧自 2026-10-26「7B 恢复支」起支持，语义为「概率提升只作用于 UP 卡」）；<code>rotating</code> / <code>targeted</code> 族仍不消费该字段。</p>
+<p><code>target_featured</code> 对 <code>hard</code>（窄义，不含 <code>hard_exclude_owned_*</code> 两条 G3）与 <code>soft_*</code> 三式生效（soft 侧自 2026-10-26「7B 恢复支」起支持，语义为「概率提升只作用于 UP 卡」）；<code>rotating</code> / <code>targeted</code> 族仍不消费该字段。</p>
 
         <h4>[[targets]] — 目标卡</h4>
         <pre>[[targets]]

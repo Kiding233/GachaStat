@@ -1167,12 +1167,12 @@ preset 工厂**接受一个形参 `pdef`**（`PityDef` 实例），签名统一�
 | `FlagTracker` / `flags` 初值 | `pdef.guaranteed_init` | 同上（[pity.py:1007-1008](gacha_simulator/core/pity.py#L1007-L1008)） | <!-- REVIEW-R1-FIX: ISSUE-951 -->
 | `SoftModifier(scope, deltas=…)`（**ISSUE-002：类名按 §3.1.2 定稿，`BoostModifier` 已废**） | `_soft_deltas_of(pdef)`——非空则取 `pdef.deltas` / `pdef.soft_deltas`，否则按 `soft_increment` 是否为 `None` 归一为 `soft_additive` / `soft_interval` 后交给 `_expand_soft_to_deltas()`（**ISSUE-001**：三分支归一的唯一展开点，定义见 §3.2 preset 代码块） | M6：展开职责搬入工厂，依赖 `create_behavior` 已透传的 `soft_*` 参数（[pity.py:866-874](gacha_simulator/core/pity.py#L866-L874)）。**不得把 `pdef.btype` 直喂 `_expand_soft_to_deltas`**（后缀型落 `return ()`，软保底静默消失），见 `_soft_deltas_of` 的 docstring | <!-- REVIEW-R1-FIX: ISSUE-001 -->
 | `CounterTracker(reset_on=…)` | `pdef.reset or _norm_scope(pdef)` | 对齐 `create_behavior` 的 `if pdef.reset:` 透传口径（[pity.py:877-878](gacha_simulator/core/pity.py#L877-L878)）；回退分支与 `Tracker(scope=…)` 同源（ISSUE-503，原写 `pdef.scope` 原值） | <!-- REVIEW-R1-FIX: ISSUE-503 --> <!-- REVIEW-R1-FIX: ISSUE-951 -->
-| **`hard` / `hard_exclude_owned_*` 的 `t_of`**（**ISSUE-403：不写即目标集静默放宽，不报错**；**2026-10-05 裁决 7B：`soft_*` 不再消费本项**） | `_target_of(pdef)`——`pdef.target_featured` 为 `True` → `'featured'`（目标集 = scope 内 featured 卡集，**空集回退 scope 全集**），否则 `'scope'` | 旧 `HardPityBehavior._compute_probabilities` / `SoftStepBehavior._compute_probabilities` 的 `target_slots = ctx.draw.featured_slots.get(scope, scope_slots) if self._target_featured else scope_slots`（[pity.py:374-377](gacha_simulator/core/pity.py#L374-L377) / [pity.py:286-289](gacha_simulator/core/pity.py#L286-L289)）。`create_behavior` 的注入（[pity.py:875-876](gacha_simulator/core/pity.py#L875-L876)）在 preset 分支**不可用**（`Pity.__init__` 无该形参，AUDIT-BREAK-2），故必须由工厂承接；完整论证与选择子定义见 §3.1.4 的 ISSUE-403 专段 | <!-- REVIEW-R1-FIX: ISSUE-403 --><!-- REVIEW-R1-FIX: ISSUE-002 --> <!-- REVIEW-R1-FIX: ISSUE-951 -->
+| **`hard` / `hard_exclude_owned_*` 的 `t_of`**（**ISSUE-403：不写即目标集静默放宽，不报错**；**2026-10-05 裁决 7B：`soft_*` 曾不消费本项；2026-10-26 恢复支改为消费**） | `_target_of(pdef)`——`pdef.target_featured` 为 `True` → `'featured'`（目标集 = scope 内 featured 卡集，**空集回退 scope 全集**），否则 `'scope'` | 旧 `HardPityBehavior._compute_probabilities` / `SoftStepBehavior._compute_probabilities` 的 `target_slots = ctx.draw.featured_slots.get(scope, scope_slots) if self._target_featured else scope_slots`（[pity.py:374-377](gacha_simulator/core/pity.py#L374-L377) / [pity.py:286-289](gacha_simulator/core/pity.py#L286-L289)）。`create_behavior` 的注入（[pity.py:875-876](gacha_simulator/core/pity.py#L875-L876)）在 preset 分支**不可用**（`Pity.__init__` 无该形参，AUDIT-BREAK-2），故必须由工厂承接；完整论证与选择子定义见 §3.1.4 的 ISSUE-403 专段 | <!-- REVIEW-R1-FIX: ISSUE-403 --><!-- REVIEW-R1-FIX: ISSUE-002 --> <!-- REVIEW-R1-FIX: ISSUE-951 -->
 | `FateTracker` / `StreakTracker` 参数 | `pdef.fate_threshold` / `fate_points_init` / `cr_counter_threshold` / `cr_base_rate` / `cr_state_probs` | 同 `create_behavior` 的 P56 透传清单（[pity.py:883-885](gacha_simulator/core/pity.py#L883-L885)） |
 | **`SelectedModifier` 的定轨阈值 `τ_fate`**（**2026-10-10 S2a-2 落地时补登**：原表把 `pdef.fate_threshold` 只记在 `FateTracker` 行，而条件 `fate_points >= τ` 的**消费方是 Modifier**——preset 不写 `tau=` 即该字段静默失效、阈值恒取缺省 1，`targeted(fate_threshold=0)`（G19 尘白禁区不歪池）会从「定轨即必出」退化为「定轨后须等 1 抽」） | `pdef.fate_threshold`，`None` 时回退 **1** | 旧 `TargetedBehavior.__init__` 的 `self._fate_threshold = fate_threshold if fate_threshold is not None else 1`（[pity.py:594](gacha_simulator/core/pity.py#L594)）；`SelectedModifier` 的构造形参 `tau` 缺省同取 1（§3.9.2 的 `self._tau`），故缺省路径与旧类逐位一致 |
 | **`lifecycle=`**（preset 返回 dict 的必需键，**不写即静默失效**） | 由 `core/pity.py` 的 `build_lifecycle(pdef)` 按**两个正交维度**产出：激活维 = `pdef.depends_on` 非空 ? `Dependent` : `Always`；退役维 = `pdef.max_triggers > 0` ? `AfterN(n)` : `Never`（四组合：`AlwaysActive` / `FiniteActive` / `DependentActive` / `DependentFiniteActive`）——**工厂不自行拼装** | **旧 `create_behavior` 的 `lifecycle_kwargs` 段（[pity.py:893-900](gacha_simulator/core/pity.py#L893-L900)）是这两个字段唯一的转换点**；preset 化后必须由工厂承接**且旧段须同步删除**。定稿与三条配套纪律见 §3.1.3；`create_behavior` 对缺失该键有 `ConfigError` 防线、§六 有断言 | <!-- REVIEW-FIX-PREV: ISSUE-301 --> |
 
-### 3.2.1 `target_featured` 的适用范围收窄（裁决 7B，2026-10-05）
+### 3.2.1 `target_featured` 的适用范围（裁决 7B 收窄 2026-10-05；**2026-10-26 恢复支：soft_* 改为支持**）
 
 **查证结论**：手册 `docs/主流抽卡游戏卡池机制配置转换手册.md` 中 `target_featured = true` 共 **10 处，全部落在 `type = "hard"`**（行 315 / 343 / 534 / 629 / 1393 / 1479 / 1504 / 1638 / 1648 / 1706，逐个回溯所属 type 确认）。**`soft_*` 一次都没有**。项目内唯一在 soft 上使用它的是 `config.toml` 的示例块 `ssr_soft`（`config.toml:1104`），那是样例配置、不对应任何游戏机制。
 
@@ -1180,18 +1180,18 @@ preset 工厂**接受一个形参 `pdef`**（`PityDef` 实例），签名统一�
 
 | 类型 | `target_featured = true` 时 |
 |------|---------------------------|
-| `hard` | 正常生效（目标集 = scope 内 featured 卡集），10 处机制全部在此 |
+| `hard`（窄义，不含两条 G3） | 正常生效（目标集 = scope 内 featured 卡集），10 处机制全部在此 |
 | `hard_exclude_owned_skip` / `hard_exclude_owned_any` | **该字段对它们静默无效**（**订正（S9-3 审查，2026-10-14）**：实测两条 type 的 preset 均**不消费** `target_featured`，其 `NotOwnedModifier` 只有 `_scope` / `_threshold` / `_on_all_owned` 三个属性；成因是 G3 的 A **恒为**「featured 中未拥有者」（§3.10.4 机制表第 7 行），故该键对它们无可作用面。**不是**与 `hard` 同列的「正常生效」。**另**：`target_featured` 的消费者全库**只有** `HardModifier`（`_target_of(pdef)` 的唯一调用点在 `_preset_hard`），故这一「接受并忽略」的形态对 `rotating` / `targeted` / `soft_*` 等**同样成立**（`soft_*` 由裁决 7B 单独硬拒），本行只订正两个新 type 的误列 |
-| `soft_interval` / `soft_additive` / `soft_step` | **抛 `ConfigError`** |
+| `soft_interval` / `soft_additive` / `soft_step` | **2026-10-26 起正常生效**（`_preset_soft_step` 写 `target=_target_of(pdef)`，`SoftModifier` 按 `target` 选 A/Q）。2026-10-05 至 2026-10-26 期间为「抛 `ConfigError`」 |
 
-**为什么 soft 侧可删而不丢能力**：`soft(target_featured=True)` 可**等价分解**为两步转移（原按 §3.1.5.2 的 `share` 语义写出，2026-10-08 迁到增量词汇；该形态已于裁决 7B 从配置面移除，本段按历史记录保留）：
+**为什么 soft 侧可删而不丢能力**：`soft(target_featured=True)` 可**等价分解**为两步转移（原按 §3.1.5.2 的 `share` 语义写出，2026-10-08 迁到增量词汇；该形态 2026-10-05 至 2026-10-26 期间被裁决 7B 从配置面移除，**2026-10-26 恢复支已重新支持**；本段保留为历史推导记录）：
 
 1. 转移（A = `scope_cards[scope]`，Q = 全池减更高稀有度，`amount = β`），稀有度级
 2. 转移（A = `featured_cards[scope]`，Q = `scope_cards[scope]`，`amount` 由第一步的份额推出），卡级
 
 第 2 步与 rotating 家族的「卡级定向」**只在 A/Q 形状这一层同类**（都是「A 取卡集」），**条件与 amount 两列都不同**：rotating 的条件是 `guaranteed` / `extra_flag`（flag 门），amount 是夺取型 `p(Q)`（源组整组搬空）；而第 2 步的条件必须与第 1 步相同（soft 的 `boost > 0`，counter 驱动、不是 flag 门），amount 是「第 1 步搬进 scope 的那一份里落在非 featured 成员上的部分」。**故第 2 步既不能实例化 `RotatingModifier`，也不等同于现有任何一个 Modifier**（2026-10-11 订正：原句「是同一件事」易被读成「可复用 rotating 的零件」）。**若要一个「转移量可自由取值」的卡级算子**，那是**第三个机制**，当前表达不了，须另立条目而非复用 `target_featured`。<!-- P64-7B-GAP-REG -->
 
-**缺口登记（2026-10-11）**：上句的「须另立条目」自 2026-10-05 写下起**从未真的另立**（全篇 `第三个机制` 仅此一处，§七 的 46 块与 §六 均无对应条目）。故 7B 的实际状态不是「该能力已有替代路径」，而是「**该能力在算子族词汇里可表达，但今天没有任何零件能表达它**」。「soft 侧可删而不丢能力」的严格含义应读作前者，不读作「今天拼得出来」。
+**缺口登记（2026-10-11）**：上句的「须另立条目」自 2026-10-05 写下起**从未真的另立**（全篇 `第三个机制` 仅此一处，§七 的 46 块与 §六 均无对应条目）。故 7B 的实际状态不是「该能力已有替代路径」，而是「**该能力在算子族词汇里可表达，但今天没有任何零件能表达它**」**。本缺口已于 2026-10-26 恢复支闭合**（`SoftModifier` 的 `target` 维度即为该零件）。
 
 **若日后重新裁决取「恢复 `soft(target_featured=true)`」支，施工面如下**（2026-10-11 查明）：
 
@@ -1204,11 +1204,11 @@ preset 工厂**接受一个形参 `pdef`**（`PityDef` 实例），签名统一�
 | 文档面 | 本节正文（落地面 ①②③④⑤）、§3.1.2 的消费表、§3.1.5.5 的 `soft + soft` 推论表与被消除的反例行、§1.5 的 P82 结论终版表、`docs/01-活跃/subsystems/保底系统/01-理论.md` 三行（`:24` / `:45` / `:97`）全部反向回写 |
 | 裁决面 | 7B 是 2026-10-05 的用户裁决，2026-10-10 又确认过一次「维持 7B」。恢复等于推翻两次裁决，**第一步是重新裁决**，不是技术动作 |
 
-**本清单不构成待办**：它是「若重新裁决取恢复支」的施工面估算，登记在此以免下次重新推导。
+**本清单不构成待办**（已被下方 2026-10-15 裁决推翻）：它是「若重新裁决取恢复支」的施工面估算
 <!-- P64-USER-RULING-2026-10-15 -->
-> **⚠ 已由用户裁决取「恢复支」（2026-10-15）**：用户明确要求**恢复 `ssr_soft` 的 `target_featured = true` 能力**。该决定**正是本清单第 6 面所说的「第一步：重新裁决」**，故清单的六面施工面**即刻转为待办**（不再是「不构成待办」）。
-> **状态**：**已裁决、未实施**。**它不属于 P64 的 47 块**（P64 已全部落地并收口），**须另立计划块**；其中第 3 面的「**8 份 golden 重固化**」（p79 三组 + p82 五组）本身是**用户裁决级动作**（先例 `68770ce`），须在实施前单独确认。
-> **在实施之前**：样例配置 `ssr_soft` 保持现状（无该键）、`soft_*` + `target_featured=true` 仍被 `create_behavior` 硬拒，故「最差影响大保底覆盖倍数」的当前读数（0.2125）即该现状下的**正确值**（详见报告 §八 的实测）。
+> **⚠ 已由用户裁决取「恢复支」（2026-10-15），并已于 2026-10-26 实施完毕**：用户明确要求**恢复 `ssr_soft` 的 `target_featured = true` 能力**。该决定**正是本清单第 6 面所说的「第一步：重新裁决」**，故清单的六面施工面**即刻转为待办**（不再是「不构成待办」）。
+> **状态（2026-10-26 更新）**：**✅ 已实施**。落地面 ① 的硬拒已删除、`SoftModifier` 已加 `target` 维度、样例已写回、用例与文档已反向。
+> **基线口径（实测订正）**：第 3 面的「8 份 golden 重固化」**不需要重固化**：取 `de4983f^` 版本的旧 golden 原样恢复即逐位 PASS（`p79_verify` / `p82_baseline --verify`），说明新实现与旧语义等价；「最差影响大保底覆盖倍数」读数随样例写回变为 **0.234722**（3380 / 14400）。
 
 **收益（三条）**：
 
@@ -1218,9 +1218,9 @@ preset 工厂**接受一个形参 `pdef`**（`PityDef` 实例），签名统一�
 
 **为什么 hard 侧保留**：10 处机制在用，且裁决 1B 统一后它与 `hard(tf=false)` 只差 `t_of` 是哪个解析器，无任何特殊结构；删掉反而要写类型相关校验。G19（尘白禁区不歪池）已迁为 `targeted(fate_threshold=0)`，但那只说明「必出 UP 也可用 targeted 表达」，不等于 hard 侧 10 处都要迁。
 
-**落地面（2026-10-09 写死校验点，ISSUE-002）**：① 校验点定稿为 **`create_behavior`**（preset 构造前即抛，与 S4-4 的 `lifecycle` 键防线同批），断言「`pdef.target_featured` 为真 且 `btype ∈ _SOFT_TYPES`」时抛 `ConfigError`——**不放在 `_build_pity`**：等价性 harness 与直构 `PityDef` 的路径绕过 TOML 层，防线须盖住构造入口。（原文写「`_build_pity` 或 `create_behavior`」属未选定，两处覆盖面不同，已写死为一处。）② `config.toml:1103-1104` 的示例块删去 `target_featured = true`；③ `docs/01-活跃/subsystems/保底系统/01-理论.md` 的三行（`:24` / `:45` / `:97`）改写；④ §3.1.5.5 的反例行与 P82 修正结论同步（已落正文）；⑤ **§六 ISSUE-403 条与 §七 S5b 的 soft 用例同批改写**（原要求「soft 配 `target_featured=True` 的等价性」与 ① 互斥，已改为硬拒用例，见两处）<!-- REVIEW-R1-FIX: ISSUE-002 -->。
+**落地面（2026-10-09 写死校验点，ISSUE-002）**：①（**已于 2026-10-26 删除**，恢复支改为按 `target` 分派）校验点定稿为 **`create_behavior`**（preset 构造前即抛，与 S4-4 的 `lifecycle` 键防线同批），断言「`pdef.target_featured` 为真 且 `btype ∈ _SOFT_TYPES`」时抛 `ConfigError`——**不放在 `_build_pity`**：等价性 harness 与直构 `PityDef` 的路径绕过 TOML 层，防线须盖住构造入口。（原文写「`_build_pity` 或 `create_behavior`」属未选定，两处覆盖面不同，已写死为一处。）② `config.toml:1103-1104` 的示例块删去 `target_featured = true`；③ `docs/01-活跃/subsystems/保底系统/01-理论.md` 的三行（`:24` / `:45` / `:97`）改写；④ §3.1.5.5 的反例行与 P82 修正结论同步（已落正文）；⑤ **§六 ISSUE-403 条与 §七 S5b 的 soft 用例同批改写**（原要求「soft 配 `target_featured=True` 的等价性」与 ① 互斥，已改为硬拒用例，见两处）<!-- REVIEW-R1-FIX: ISSUE-002 -->。
 
-**⚠ 待人工裁决（ISSUE-002 的另一支，本计划未采用）**：若改选「保留 soft 对 `target_featured` 的消费」，则 ① 的类型级硬拒须缩回 `hard` 族（`soft_*` 不再拒绝），并恢复 §六 / S5b 的 soft 等价性用例与 `_preset_soft_step` 的 `target=`。两支只能取一；本计划取「维持 7B」支，理由是 7B 为用户裁决（2026-10-05，晚于 ISSUE-403），且 §3.1.5.5 的结论表与 §1.5 的敏感集合收窄均以它为前提。**用户 2026-10-10 确认：维持 7B 的类型级硬拒**，本组不再计入「待人工裁决」枚举。
+**⚠ 待人工裁决（ISSUE-002 的另一支；**2026-10-26 恢复支已采用此支**）**：若改选「保留 soft 对 `target_featured` 的消费」，则 ① 的类型级硬拒须缩回 `hard` 族（`soft_*` 不再拒绝），并恢复 §六 / S5b 的 soft 等价性用例与 `_preset_soft_step` 的 `target=`。两支只能取一；本计划取「维持 7B」支，理由是 7B 为用户裁决（2026-10-05，晚于 ISSUE-403），且 §3.1.5.5 的结论表与 §1.5 的敏感集合收窄均以它为前提。**用户 2026-10-10 确认：维持 7B 的类型级硬拒**，本组不再计入「待人工裁决」枚举。
 
 <!-- REVIEW-R1-FIX: RULING-7B -->
 
@@ -1340,15 +1340,16 @@ def _preset_soft_step(pdef):
         trackers=[CounterTracker(scope=_norm_scope(pdef), reset_on=pdef.reset or _norm_scope(pdef),
                                  init=pdef.counter_init)],
         modifiers=[
-            # 裁决 7B：soft 不消费 target_featured（该形态经 create_behavior 抛 ConfigError）
-            # 2026-10-05 错误 ②：Q 若写成 scope 内部，soft 整体不生效（§3.1.5.2.4）
-            SoftModifier(scope, deltas=deltas),       # deltas 经 _soft_deltas_of(pdef)（ISSUE-001）
+            # 2026-10-26（7B 恢复支）：target 由 pdef.target_featured 分派
+            SoftModifier(scope, deltas=deltas, target=_target_of(pdef)),  # deltas 经 _soft_deltas_of(pdef)（ISSUE-001）
         ],
         counters={"counter": pdef.counter_init},
     )
 ```
 <!-- REVIEW-R1-FIX: ISSUE-403 -->
 > **`_target_of(pdef)` 的归属与消费面（ISSUE-403，强制；2026-10-09 按裁决 7B 收窄，ISSUE-002）**：该 helper 住 `core/pity.py` 模块级（与 `build_lifecycle` 同处，随 **S4-2** 的 counter 驱动 preset 落地），**消费面只有 `_preset_hard`**（`hard_exclude_owned_*` 的目标集由 G3 自己的解析器给出，见 §3.10.4）。**为何不再含 soft**：`target_featured` 在旧实现中确被两个类读取——`HardPityBehavior`（[pity.py:374-377](gacha_simulator/core/pity.py#L374-L377)）与 `SoftStepBehavior`（[pity.py:286-289](gacha_simulator/core/pity.py#L286-L289)）——但裁决 7B（2026-10-05）已把 `soft_*` + `target_featured = true` 定为 `ConfigError`，preset 侧因此没有 soft 消费者，`_preset_soft_step` **不写 `target=`**。（原稿此处写「由 `_preset_hard` 与 `_preset_soft_step` 消费（soft_interval / soft_additive 走同一工厂），消费面恰好是这四类」，与 7B 的硬拒面互斥，已改。）`rotating` 族的该字段落在 `RotatingBehavior.__init__` 的 `**kwargs` 里**被忽略**（[pity.py:450](gacha_simulator/core/pity.py#L450)），`rotating_soft` / `rotating_cr_soft` 的内层 `SoftStepBehavior` 也未传该值（[pity.py:527](gacha_simulator/core/pity.py#L527)）——故 **S4-3 的六个事件驱动 preset 一律不加 `target=`**，把 `_target_of` 照抄到事件驱动族即为**语义漂移**。<!-- REVIEW-R1-FIX: ISSUE-002 -->
+
+> **2026-10-26 更新**：消费面已由「只有 `hard`」扩为 `hard` + `soft_*` 三式（`soft_*` 由 `_preset_soft_step` 写 `target=`）。以下段落中「只有 `hard`」「soft 侧硬拒」两句为历史状态。
 <!-- REVIEW-FIX-PREV: ISSUE-030 -->
 <!-- REVIEW-FIX-PREV: ISSUE-031 -->
 <!-- REVIEW-FIX-PREV: ISSUE-301 -->
@@ -1359,7 +1360,7 @@ def _preset_soft_step(pdef):
 | 现有 type | preset 三元组（含完整状态声明，H2 补全） | 条件（内联在各机制 `compute_delta()` 内，§3.14） |
 |-----------|------------------------------------------|-----------------------------------|
 | hard | Tracker: `CounterTracker(scope, reset_on, init)`；Modifier: `HardModifier(scope, threshold=τ, target=_target_of(pdef))` | `counter >= τ` |
-| soft_step / soft_interval / soft_additive | Tracker: `CounterTracker(scope, reset_on, init)`；Modifier: `SoftModifier(scope, deltas=deltas)`（`deltas` 由工厂经 `_soft_deltas_of(pdef)` 展开，M6 / **ISSUE-001**；**不写 `target=`**，ISSUE-002） | `boost > 0` |
+| soft_step / soft_interval / soft_additive | Tracker: `CounterTracker(scope, reset_on, init)`；Modifier: `SoftModifier(scope, deltas=deltas, target=_target_of(pdef))`（`target='featured'` 时 A = `featured_cards[scope]`）；`deltas` 由工厂经 `_soft_deltas_of(pdef)` 展开（ISSUE-001） |
 | rotating | Tracker: `FlagTracker(scope=scope, judge="featured", hit="clear", miss="set", flag="guaranteed")`；Modifier: `RotatingModifier(scope)` | `guaranteed` |
 | rotating_soft | rotating 的 Tracker + `CounterTracker`；Modifier: `SoftModifier` + `RotatingModifier` | 各自 |
 | rotating_cr | `[StreakTracker(scope=scope, judge="featured", …, flag='cr_intercepted', guard_flag='guaranteed'), FlagTracker(...)]`（**顺序是契约：`StreakTracker` 必须在前**，见 §3.1.1「Tracker 顺序是契约」条；代码见下方 `_preset_rotating_cr`）；Modifier: `RotatingModifier(scope, extra_flag='cr_intercepted')` | `guaranteed ∨ cr_intercepted` |
@@ -2711,7 +2712,7 @@ class RotatingModifier(Modifier):
 <!-- REVIEW-FIX-PREV: AUDIT-BREAK-3 -->
 - [ ] **preset 返回 dict 键集与消费端闭合（AUDIT-BREAK-3）**：preset 返回 dict 的键集**恰为** `{trackers, modifiers, lifecycle, flags, counters}` 五键（`create_behavior` 对未知键抛 `ConfigError`，缺 `lifecycle` 抛 `ConfigError`）；`flags` / `counters` 由 `Pity.__init__` 的新形参消费，按**真值写入**规则 `state.set(name, k, v)`（falsy 值跳过，不写状态）。断言：① 某 preset 返回 `flags={'guaranteed': True}` 后，构造完成即 `state.get(name, 'guaranteed') is True`；② 返回六键（多一键）时抛 `ConfigError`。⚠ 待人工裁决：备选方案为去掉这两个键、初值只走状态声明（H2，见 §3.1.4 AUDIT-BREAK-3 条）
 <!-- REVIEW-R1-FIX: ISSUE-403 -->
-- [ ] **`target_featured` 保真（ISSUE-403，强制；2026-10-09 按裁决 7B 收窄 soft 部分，ISSUE-002）**：`pdef.target_featured=True` 的 `hard` 在 preset 化后**目标集与旧类逐场一致**。判据三条：① 新 preset 的 `HardModifier` 的 `target` 取自 `_target_of(pdef)`（`True → 'featured'`，否则 `'scope'`）；② **该 scope 无 featured 卡时目标集回退 scope 全集**（对齐旧 `featured_slots.get(scope, scope_slots)`，[pity.py:286-289](gacha_simulator/core/pity.py#L286-L289)），用例须覆盖「无 featured 卡的稀有度（如 `sr`）配 `target_featured=True`」这一空集回退分支；③ `rotating` 族 preset **不得**出现 `target=`（旧实现忽略该字段，加了即语义漂移）。**该字段在旧实现中有两个消费点（`HardPityBehavior` / `SoftStepBehavior`），preset 路径若不显式承接即静默放宽为 scope 全集**——不报错，只改概率流，故本断言是唯一捕获面。**soft 一侧（`SoftStepBehavior`）的消费已按裁决 7B 从配置面移除，故「三个 counter 驱动 soft 与旧类逐场一致」不再成立、不由本条件承载**（原稿该半句与 7B 互斥，已改）：soft 侧改为**硬拒用例**——`create_behavior` 对 `PityDef(btype='soft_interval' / 'soft_additive' / 'soft_step', target_featured=True)` 抛 `ConfigError`（与 §3.2.1 落地面 ① 同源）。S5b 的 counter 驱动批次须含上述 `hard` 用例与 soft 硬拒用例各一条。<!-- REVIEW-R1-FIX: ISSUE-002 -->
+- [ ] **`target_featured` 保真（ISSUE-403，强制；**2026-10-26 恢复支：soft_* 三式亦须判**，`SoftModifier.target='featured'` 的目标集与旧类等价）**：`pdef.target_featured=True` 的 `hard` 在 preset 化后**目标集与旧类逐场一致**。判据三条：① 新 preset 的 `HardModifier` 的 `target` 取自 `_target_of(pdef)`（`True → 'featured'`，否则 `'scope'`）；② **该 scope 无 featured 卡时目标集回退 scope 全集**（对齐旧 `featured_slots.get(scope, scope_slots)`，[pity.py:286-289](gacha_simulator/core/pity.py#L286-L289)），用例须覆盖「无 featured 卡的稀有度（如 `sr`）配 `target_featured=True`」这一空集回退分支；③ `rotating` 族 preset **不得**出现 `target=`（旧实现忽略该字段，加了即语义漂移）。**该字段在旧实现中有两个消费点（`HardPityBehavior` / `SoftStepBehavior`），preset 路径若不显式承接即静默放宽为 scope 全集**——不报错，只改概率流，故本断言是唯一捕获面。**soft 一侧（`SoftStepBehavior`）的消费已按裁决 7B 从配置面移除，故「三个 counter 驱动 soft 与旧类逐场一致」不再成立、不由本条件承载**（原稿该半句与 7B 互斥，已改）：soft 侧改为**硬拒用例**——`create_behavior` 对 `PityDef(btype='soft_interval' / 'soft_additive' / 'soft_step', target_featured=True)` 抛 `ConfigError`（与 §3.2.1 落地面 ① 同源）。S5b 的 counter 驱动批次须含上述 `hard` 用例与 soft 硬拒用例各一条。<!-- REVIEW-R1-FIX: ISSUE-002 -->
 - [ ] **rebind 覆盖面含 view（ISSUE-004）**：`Pity._rebind_state` 重建 `self._view`；worker 内同一 engine 连跑 N 场模拟时第 2..N 场读的是当场账本；断言 `StateView` 不缓存命名空间 dict（命名空间后创建时仍能读到）
 - [ ] **同 type 两条保底状态互不影响（ISSUE-005）**：同配置下两条同 preset 保底的 Tracker / Flag / Counter **不共享实例**（preset 为工厂函数，不是模块级常量）
 - [ ] **跨进程 pickle round-trip（ISSUE-003 / ISSUE-731）**：对 `env`（或 `env.pity_engine`）做 `pickle.dumps` / `loads` 断言通过——覆盖 `Pity` / `Tracker` / `Modifier` / `Lifecycle` **四族**对象（**ISSUE-731：原写「五族」含 `Condition`，该类族已随 §3.14 改判取消；实际随 env 进 pickle 的是四族**）加 **`InvariantChecker`**（`core/invariants.py`，随 `env.pity_engine` 进入每条并行路径的 pickle 图；**ISSUE-945：它的开关载体是构造形参 `enabled`、随实例进本 pickle 图，故 spawn worker 自动继承**；**GATE-check-3：本断言由 M1 末位的 S11 的专属文件承载，不在 S7b**），禁 lambda / 闭包 / 不可 pickle 成员（否则并行度静默归零，见 §四 专项） <!-- REVIEW-R1-FIX: ISSUE-731 --> <!-- REVIEW-R1-FIX: ISSUE-945 -->
@@ -2931,9 +2932,9 @@ class RotatingModifier(Modifier):
   - 验收命令：`pytest -q tests/core/test_pity_equivalence.py` 先跑通 1 个类型（装置自检）
 - [x] **S5b 全部 10 个类型 preset 化等价性**（~0.9 人时；**2026-10-10 上调**：`rotating_cr` / `rotating_cr_soft` 回归「逐场一致」批次）｜目标文件 `tests/core/test_pity_equivalence.py`
   - 逐类型**批次**推进（counter 驱动 4 类一批 / 事件驱动 6 类一批）；**每批一个 commit**，失败即停在该批（回滚单元）
-  - **ISSUE-403 追加（强制；2026-10-09 按裁决 7B 改写，ISSUE-002）**：counter 驱动批次须含 **`target_featured=True`** 的 `hard` 用例两条：① 目标集收窄为 featured（与旧类逐场一致）；② **该 scope 无 featured 卡时的空集回退**（目标集退回 scope 全集）。**并含 7B 硬拒用例一条**：`soft_interval` / `soft_additive` / `soft_step` 配 `target_featured=True` 时经 `create_behavior` 抛 `ConfigError`（原稿此处要求「soft 用例与旧类逐场一致」，与 7B 互斥，已改）。原稿该字段在等价性批次中零覆盖，是 §六 ISSUE-403 条唯一能落地的验收面 <!-- REVIEW-R1-FIX: ISSUE-002 -->
+  - **ISSUE-403 追加（强制；2026-10-09 写，2026-10-26 恢复支补 soft 侧）**：counter 驱动批次须含 **`target_featured=True`** 的 `hard` 用例两条：① 目标集收窄为 featured（与旧类逐场一致）；② **该 scope 无 featured 卡时的空集回退**（目标集退回 scope 全集）。**并含 7B 硬拒用例一条**：`soft_interval` / `soft_additive` / `soft_step` 配 `target_featured=True` 时经 `create_behavior` 抛 `ConfigError`（原稿此处要求「soft 用例与旧类逐场一致」，与 7B 互斥，已改）。原稿该字段在等价性批次中零覆盖，是 §六 ISSUE-403 条唯一能落地的验收面 <!-- REVIEW-R1-FIX: ISSUE-002 -->
   - **ISSUE-001 追加（强制，2026-10-09）**：`_soft` 批次须含一条「**只写 `soft_start` / `soft_end`**（不写 `deltas`）的 `rotating_soft`」等价性用例——该形态是 `_soft_deltas_of(pdef)` 分支 ③ 的唯一显形面：若预设按 `pdef.btype` 直喂 `_expand_soft_to_deltas`，展开结果为空元组、`SoftModifier` 的 boost 恒 0、软保底静默消失，而**该批次的其余用例（写 `deltas` 或写 `increment`）测不出来**。同批补一条「只写 `soft_increment` 的 `rotating_cr_soft`」用例覆盖分支 ② <!-- REVIEW-R1-FIX: ISSUE-001 -->
-  - **7B 缺口登记（2026-10-11）**：`soft_*` 的 `target_featured` 能力自裁决 7B 起从配置面移除，而替代它的「转移量可自由取值的卡级算子」从未另立条目。本批的 soft 用例按 7B 为**硬拒用例**；若日后重新裁决取恢复支，本批与 §六 `ISSUE-403` 的 soft 用例面须一并反向改写，施工清单见 §3.2.1 的「缺口登记」段。<!-- P64-7B-GAP-REG -->
+  - **7B 缺口登记（2026-10-11）**：`soft_*` 的 `target_featured` 能力自裁决 7B 起从配置面移除，而替代它的「转移量可自由取值的卡级算子」从未另立条目。本批的 soft 用例自 2026-10-26 恢复支起改为**等价性用例**（此前按 7B 为硬拒用例）；§六 `ISSUE-403` 的 soft 用例面须一并反向改写，施工清单见 §3.2.1 的「缺口登记」段。<!-- P64-7B-GAP-REG -->
   - 验收命令：10 类逐场一致（§六 主线口径）
 - [x] **S5c 三条强制约束专项断言**（~0.8 人时；**2026-10-10 上调**：H4 新增两条负例——只读查询不消耗随机数、掷骰失败后 flag 必须为假）｜目标文件 `tests/core/test_pity_equivalence.py`
   - **N1** 触发抽数 / **M4 did_fire 六类语义**（counter 驱动 ×1 + rotating + targeted + 三个 `_soft` 复合类型，ISSUE-102）/ **H4 短路条件下随机数消费次数**

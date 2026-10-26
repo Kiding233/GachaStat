@@ -955,3 +955,53 @@ def test_empty_target_set_returns_none(label, mod, view, ctx):
     dist = dict(ctx.current)
     assert mod.compute_delta(view, dist, ctx) is None, (
         f'{label}：目标集为空时须返回 None（恒等），不得把空集传给 transfer_linear')
+
+
+# ══════════════════════════════════════════════════════════════════
+# 2026-10-26「7B 恢复支」：SoftModifier 的 target 维度
+# ══════════════════════════════════════════════════════════════════
+# 裁决 7B（2026-10-05）曾把 soft 的 `target_featured` 类型级硬拒；恢复后
+# `target='featured'` 的 A = featured 子集、Q = 更低稀有度 ∪（scope − A），
+# `target='scope'` 与恢复前逐位一致。以下四条钉住该判别面。
+
+
+class TestSoftModifierTargetFeatured:
+    """`SoftModifier(target=...)` 的 A / Q / amount 判别面。"""
+
+    def _mod(self, target='featured'):
+        return SoftModifier(SCOPE, deltas=((0, 10.0),), target=target)
+
+    def test_featured_target_moves_mass_only_into_up_cards(self):
+        d = self._mod('featured').compute_delta(_view(counter=1), dict(BASE), _ctx())
+        assert d is not None
+        assert d['ssr_up'] == pytest.approx(0.10)          # A = featured 子集，独得转移量
+        p_q = BASE['ssr_std'] + BASE['sr_std'] + BASE['r_std']
+        for c in ('ssr_std', 'sr_std', 'r_std'):           # Q = 更低稀有度 ∪（scope − A）
+            assert d[c] == pytest.approx(-0.10 * BASE[c] / p_q)
+        assert sum(d.values()) == pytest.approx(0.0)
+
+    def test_scope_target_keeps_pre_recovery_behaviour(self):
+        d = self._mod('scope').compute_delta(_view(counter=1), dict(BASE), _ctx())
+        p_a = BASE['ssr_up'] + BASE['ssr_std']
+        assert d['ssr_up'] == pytest.approx(0.10 * BASE['ssr_up'] / p_a)   # A 内按 current 比例
+        assert d['ssr_std'] == pytest.approx(0.10 * BASE['ssr_std'] / p_a)
+        p_q = BASE['sr_std'] + BASE['r_std']
+        assert d['sr_std'] == pytest.approx(-0.10 * BASE['sr_std'] / p_q)
+        assert sum(d.values()) == pytest.approx(0.0)
+
+    def test_featured_target_uses_current_shape_inside_a(self):
+        """A 含两张 UP 时增量按**当前**比例分（不是 base 权重）——恢复支的判别点。"""
+        dist = {'f1': 0.3, 'f2': 0.1, 's1': 0.6}
+        d = SoftModifier('ssr', deltas=((0, 10.0),), target='featured').compute_delta(
+            _view(counter=1), dist,
+            _ctx(scope_cards=TWO_UP_CARDS, featured_cards=TWO_UP_FEATURED, base=TWO_UP_BASE))
+        assert d['f1'] == pytest.approx(0.10 * 0.3 / 0.4)
+        assert d['f2'] == pytest.approx(0.10 * 0.1 / 0.4)
+        assert d['s1'] == pytest.approx(-0.10)   # Q = scope − A = ('s1',)
+        assert sum(d.values()) == pytest.approx(0.0)
+
+    def test_empty_featured_falls_back_to_scope(self):
+        d = self._mod('featured').compute_delta(
+            _view(counter=1), dict(BASE), _ctx(featured_cards={'ssr': ()}))
+        d_scope = self._mod('scope').compute_delta(_view(counter=1), dict(BASE), _ctx())
+        assert d == pytest.approx(d_scope)

@@ -448,6 +448,7 @@ body{
 .ao-add{width:22px;height:22px;flex:0 0 auto;padding:0;border:1px solid #d5dbe4;
   border-radius:5px;background:#fff;color:var(--ink-2);font:inherit;font-size:15px;
   line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.ao-add svg{display:block}
 .ao-add:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
 .ao-items{margin:6px 10px 8px}
 .ao-obj{background:#fff;border:1px solid var(--line);border-radius:6px;
@@ -493,17 +494,13 @@ body{
 .ao-pbar i{display:block;height:100%;width:0;background:var(--accent);
   animation:objprog .6s linear forwards}
 @keyframes objprog{from{width:0}to{width:100%}}
-/* K1：一级带内缩 10px，与二级卡同宽；圆角 4px、行距收紧。
-   一级底色走 CSS 变量，demo 里可用右端 4 个色点切换（an-pal-*）。 */
-.an-vis-k1 .ao-m{margin:0 10px;border-radius:4px;background:var(--an1-bg,#eceff4);
-  border:1px solid var(--an1-bd,#e0e5ec);color:var(--an1-ink,#1f2937)}
-.an-vis-k1 .ao-m:hover{filter:brightness(.985)}
+/* K1（定稿）：一级带内缩 10px，与二级卡同宽；圆角 4px、行距收紧。
+   一级底色用中性浅灰 A（#eceff4）：颜色留给语义，层级只靠明度与边界。 */
+.an-vis-k1 .ao-m{margin:0 10px;border-radius:4px;background:#eceff4;
+  border:1px solid #e0e5ec;color:#1f2937}
+.an-vis-k1 .ao-m:hover{background:#e5e9f0}
 .an-vis-k1 .ao-items{margin:6px 10px 8px}
 .an-vis-k1 .ao-obj{border-radius:4px}
-.an-pal-a{--an1-bg:#eceff4;--an1-bd:#e0e5ec;--an1-ink:#1f2937}
-.an-pal-b{--an1-bg:#e7edf5;--an1-bd:#d7e0ec;--an1-ink:#1f2b3a}
-.an-pal-c{--an1-bg:#dfe4ea;--an1-bd:#d2d9e2;--an1-ink:#16202c}
-.an-pal-d{--an1-bg:#ffffff;--an1-bd:#c9d2de;--an1-ink:#1f2937}
 /* 空方法行展开后的「新建」提示 */
 .ao-hint{display:flex;align-items:center;gap:8px;margin:2px 10px 6px;padding:6px 10px;
   border:1px dashed #d8dee8;border-radius:4px;background:#fbfcfe;
@@ -511,14 +508,6 @@ body{
 .ao-hint-btn{border:0;background:none;color:var(--accent);font:inherit;font-size:11px;
   cursor:pointer;padding:0}
 .ao-hint-btn:hover{text-decoration:underline}
-/* demo：一级配色切换色点 */
-.palrow{display:flex;align-items:center;gap:4px;margin-left:6px}
-.pal{width:14px;height:14px;border-radius:50%;border:1px solid #c9d2de;cursor:pointer;padding:0}
-.pal.on{box-shadow:0 0 0 2px var(--accent-soft);border-color:var(--accent)}
-.pal.p-a{background:#eceff4}
-.pal.p-b{background:#e7edf5}
-.pal.p-c{background:#dfe4ea}
-.pal.p-d{background:#fff}
 /* H2：一级通栏灰带（直角），二级卡内缩、圆角 8px */
 .an-vis-h2 .ao-m{margin:0;background:#eceff4;border-top:1px solid #dfe4ec;
   border-bottom:1px solid #dfe4ec;border-radius:0}
@@ -967,16 +956,6 @@ body{
               <span class="lbl">演示 · 左栏视觉</span>
               <button class="vsw" :class="{on: anVis==='k1'}" @click="anVis='k1'">K1</button>
               <button class="vsw" :class="{on: anVis==='h2'}" @click="anVis='h2'">H2</button>
-              <span class="palrow" v-if="anVis==='k1'">
-                <button class="pal p-a" :class="{on: anPal==='a'}" @click="anPal='a'"
-                        title="配色 A：浅灰"></button>
-                <button class="pal p-b" :class="{on: anPal==='b'}" @click="anPal='b'"
-                        title="配色 B：冷灰蓝"></button>
-                <button class="pal p-c" :class="{on: anPal==='c'}" @click="anPal='c'"
-                        title="配色 C：深灰"></button>
-                <button class="pal p-d" :class="{on: anPal==='d'}" @click="anPal='d'"
-                        title="配色 D：白底描边"></button>
-              </span>
             </span>
           </div>
           <p v-if="analysisTab !== 'dispatch' && excludedDatasets.length" class="tmeta"
@@ -1003,7 +982,7 @@ body{
             </button>
           </div>
 
-          <div class="an-pane" :class="['an-vis-' + anVis, 'an-pal-' + anPal]"
+          <div class="an-pane" :class="'an-vis-' + anVis"
                v-show="analysisTab===cat.key" v-for="cat in activeCategories" :key="cat.key">
             <div class="ao-split">
               <aside class="ao-side">
@@ -1019,7 +998,12 @@ body{
                       <span class="ao-badge" v-if="m.shape==='dispatch'">派发</span>
                       <span class="ao-count" v-if="anItems(cat,m).length">{{ anItems(cat,m).length }}</span>
                       <button class="ao-add" :title="'新建一个「' + m.name + '」对象'"
-                              @click.stop="anAdd(cat,m)">+</button>
+                              @click.stop="anAdd(cat,m)">
+                        <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+                          <path d="M8 2.6V13.4M2.6 8H13.4" stroke="currentColor"
+                                stroke-width="1.7" stroke-linecap="round"/>
+                        </svg>
+                      </button>
                     </div>
                     <div class="ao-hint" v-show="!anItems(cat,m).length && anOpen(cat,m)">
                       这个分析项还没有对象。
@@ -2414,7 +2398,6 @@ const app = createApp({
        空方法行就是新建入口；右栏按方法分组展示只读结果。
        运行只让结果追上参数（重跑覆盖），不自动积累历史。 */
     const anVis = ref(_demoP('vis') === 'h2' ? 'h2' : 'k1');
-    const anPal = ref(_demoP('pal') || 'a');
     const anStore = reactive({});
     const anSelMap = reactive({});
     const anOpenMap = reactive({});
@@ -2587,7 +2570,7 @@ const app = createApp({
       datasetOptions, excludedDatasets, anchorHint,
       canAnalyze, canRun, runDisabledReason, cfgTab, poolSubTab, activeCategories,
       catName, catCount, AN_ICONS, selItems, picked, isPicked, togglePick,
-      anVis, anPal, anStore, anObjs, anItems, anOpen, anToggleGroup, anSel, anSelect,
+      anVis, anStore, anObjs, anItems, anOpen, anToggleGroup, anSel, anSelect,
       anAdd, anCopy, anRemove, anLabel, anSummary, anStatusText, anCanRun, anNote,
       anRun, anRunOne, anDispatch,
       allPools, vulnPool, vulnOnly, vulnShown, vulnCur, vulnCount, vulnOverview,

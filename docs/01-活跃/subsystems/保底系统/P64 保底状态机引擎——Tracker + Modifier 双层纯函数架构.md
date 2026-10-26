@@ -779,8 +779,10 @@ def _target_of(pdef) -> str:
 | Modifier | 新签名 | `target` 的消费方式 |
 |----------|--------|-------------------|
 | `HardModifier`（hard，F 语义；**ISSUE-002：类名按 §3.1.2 定稿，`ThresholdForceModifier` 已废**） | `HardModifier(scope, threshold=τ, target='scope')` | 目标集 = `featured_cards` / `scope_cards`（按上表回退），F 语义（§3.14.3）不变，只换目标集 |
-| ~~`SoftModifier` / `BoostModifier`（soft，B 语义）~~ | **不消费 `target`**（**裁决 7B，2026-10-05**）：`soft_*` + `target_featured = true` 由 `create_behavior` 抛 `ConfigError`，该字段在 soft 侧无消费路径；软保底构造形参一律为 `SoftModifier(scope, deltas=…)`（类名按 §3.1.2 定稿） | — |
+| `SoftModifier`（soft，B 语义） | `SoftModifier(scope, deltas, target='scope')` | **2026-10-26「7B 恢复支」：消费 `target`**。`'featured'` 时 A = `featured_cards[scope]`（空集回退 scope 全集）、Q = 更低稀有度 ∪（scope 卡集 − A）、amount = `min(boost/100, p(Q))`、A 侧形状 `current`；`'scope'` 时即原行为。此前 2026-10-05 裁决 7B 判「不消费」并硬拒，该硬拒已删除 |
 | ~~`BaseRatioModifier`~~ | **已删除**（§3.1.2 映射表：转移量为 0，恒等） | 旧实现该分支不看 `target_featured` |
+
+> **2026-10-26 更新（7B 恢复支）**：消费面已扩为 `hard` 族 + `soft_*` 三式（见上表）。以下 2026-10-09 的订正文字保留作历史记录，其中「只有 `hard`」与「soft 侧硬拒」两句已不再成立。
 
 **消费面只有 `hard`（2026-10-09 订正，ISSUE-002）**：收窄前本条曾把三个 counter 驱动 soft 类型列为消费者（旧 `SoftStepBehavior._compute_probabilities` 确读该字段，[pity.py:286-289](gacha_simulator/core/pity.py#L286-L289)），但裁决 7B 已把该形态从配置面移除，故 `_preset_soft_step` **不写 `target=`**——否则 7B 的硬拒面与 `_target_of` 的消费者清单互相矛盾（按计划验收 ⇒ 必红，按 7B 施工 ⇒ 该验收项不可执行）。
 
@@ -917,7 +919,7 @@ Q 内每卡  − amount · p_c / p(Q)
 | **约束冲突（语义）** | 两个算子对同一组给出互相矛盾的要求。**M1 实例**：`assign` 与「在 `assign` 输出上非恒等」的算子共存（如 `hard` 与 guaranteed 分支的 `rotating`）；**M2 实例**见 §3.1.5.5 的适用范围注 | **这是语义正确的表现**，不是缺陷。**M1 口径**：`assign` 是**写入**且输出与输入分布无关，故 `[X, hard] ≡ hard 的输出`，而 `[hard, X] ≡ X 作用于 hard 的输出`；两者相等**当且仅当 X 在 hard 的输出上恒等**（该判据在 M2 的夺取型 `hard` 下不成立，见 §3.1.5.5 的适用范围注）。**不是「同 U 才行」**：`soft(tf=False)` 与 `hard` 同 U 且可交换，`rotating`（非 guaranteed）与 `hard` 异 U 也可交换，而 `rotating`（guaranteed）与 `hard` 异 U **不可**交换。完整判据与逐条验算见 §3.1.5.5 |
 | **随机数消费（实现）** | 含 `rotating_cr` 的配置 | 增量本身可交换，但掷骰消费全局 `random`，换序导致随机流错位。数学上若随机源独立则无影响，它只影响固定种子下的可复现性与样本路径。**这是实现绑定的副作用**。裁决 6B 把掷骰从 Modifier 移入 Tracker 后，本条**保留但降级**：Tracker 的 `prepare` 同样按行为顺序逐个调用（6B′ 把消费点定在 `before_draw` 的 `prepare`），换序仍会移动消费位置，**该方案只把它从 Modifier 层搬到 Tracker 层，并未消除**——消除它需要随机源独立，而那与「与旧类逐场一致」互斥（旧类消费的是全局 `random`），见 §3.1.1 的 CR 相位段 |
 
-> **原「`soft(target_featured=True)` + `hard`」这一反例已不可构造（裁决 7B）**：`soft_*` 类型出现 `target_featured = true` 时按 §3.2 的取值来源表抛 `ConfigError`。其位置由「同 U 的 `share` 与 `assign` 共存」取代。P82 的修正结论「含 `rotating_cr`，或 `target_featured=True` 的 soft 与 hard 共存的配置会变」随之收窄为「**含 `rotating_cr` 的配置会变**」。<!-- REVIEW-R1-FIX: RULING-7B -->
+> **「`soft(target_featured=True)` + `hard`」反例的状态变迁**：该形态在 2026-10-05 至 2026-10-26 之间因裁决 7B 的类型级硬拒**不可构造**；**2026-10-26「7B 恢复支」删除硬拒后重新可构造**，其顺序敏感性应按 §3.1.5.5 的判据（X 在 `assign` 输出上是否恒等）重新判定。**该形态的组合语义尚未实测**，已登记为待办（本文件 §5.1 六面的「用例面」后续项）。
 
 对第一类，正规处置是**显式定义组合语义**（当前为顺序执行 + §1.5 裁决的 `priority` 覆盖），而非消除敏感。**2026-10-05 实测后补充**：第一类不是「同 U 才发生」，判据是「X 在 `assign` 的输出上是否恒等」，与 U 是否相同无关（§3.1.5.5）。另有一种理论上可行的替代语义是**约束求解**（把每个保底写成对分布的约束，求解满足全部约束的分布），它能彻底消除顺序敏感且冲突时较严约束自然胜出。
 
@@ -973,7 +975,7 @@ p_c / p(C_s) = w_c / w(C_s)      （对每个槽 s 及其卡集 C_s）
 
 | 组合 | 可交换 | 依据 |
 |------|-------|------|
-| soft + soft（同 scope） | 是 | 裁决 7B 后同 scope 的两条 soft 目标集必为 scope（不再有「异目标集」这一形态），退化为同一 A 同一 Q 的两次转移：源侧增量按当前形状分配，两次在 Q 上线性叠加，可交换；复合等价于单次转移（原 `share` 语义下 `r = 1 − (1−r₁)(1−r₂)`） |
+| soft + soft（同 scope、同目标集） | 是 | 两条 soft 的 A 与 Q 相同，退化为同一 A 同一 Q 的两次转移，可交换；复合等价于单次转移。**2026-10-26 恢复支注**：该结论只对「同目标集」成立；`target_featured=true` 恢复后「同 scope、异目标集」形态重新可构造（一条 A=scope 全集、一条 A=featured 子集），其可交换性须按集合重叠重新判定，**未实测** |
 | soft + soft（异 scope） | **否**（绝对百分点语义下） | 原依据「低稀有度算子的源集与目标集都落在高稀有度算子的源集之内」只在**相对量**语义（`amount = β·p(Q)`）下成立。2026-10-05 修正 ① 把 `amount` 改为**绝对百分点**后不再成立：高稀有度算子固定搬 `b₁`，而低稀有度算子会改变前者源集中那一部分的值，两次顺序不同则前者从该部分取走的比例也不同。**手算反例（2026-10-08）**：`p = {ssr: 0.02, sr: 0.08, r: 0.90}`，`soft(ssr)` 的 boost = 5pp、`soft(sr)` 的 boost = 2pp，`[soft_ssr, soft_sr]` 得 `sr = 0.0959184`、`[soft_sr, soft_ssr]` 得 `sr = 0.0948980`，差 ≈ 1.02e-03 |
 | **soft(tf=False) + hard（同 scope）** | **是（2026-10-05 实测）** | 见下方「判据」专段。实测：`soft(start=2) + hard(threshold=6)` 逐抽 1..15 无反例 |
 | **hard + rotating（rotating 处于非 guaranteed 分支）** | **是（2026-10-05 实测）** | 该分支的 r = `p(S_f)/p(S_c)` 即当前份额，`share` 退化为恒等，**在任何分布上都是恒等**，故与 `hard` 可交换 |

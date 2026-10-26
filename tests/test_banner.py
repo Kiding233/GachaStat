@@ -361,10 +361,8 @@ class TestPityQualifiedKeyBinding:
             [b],
             target_cards=[TargetCardEntry(card_id='ssr_a', quantity=1)],
             pity_enabled=True,
-            # S4-5 修正：原写 `target_featured=True`，而它是裁决 7B 的类型级硬拒
-            # （`soft_*` + `target_featured`），S4-5 之前被 `PityEngine.__init__` 的
-            # 构造兜底静默跳过——本用例于是**在没有保底的情况下**测 pool_specs。
-            # 该组合本就非法，改用带 `deltas` 的合法 soft 保底。
+            # 2026-10-26「7B 恢复支」：`soft_*` + `target_featured=True` 已合法；本用例
+            # 仍用带 `deltas` 的 soft 保底（测的是 pool_specs 而非 target 维度）。
             pity_defs=[PityDef(name='soft', btype='soft_interval', scope='ssr',
                                deltas=((73, 0.0), (17, 5.88)), pools=('b1.main',))],
         )
@@ -759,8 +757,8 @@ class TestWorstImpactPityEngine:
         b = _ssr_only_banner('b1')  # ssr_a featured
         store = _make_store([b], target_cards=[TargetCardEntry(card_id='ssr_a', quantity=1)],
                             pity_enabled=True,
-                            # S4-5 修正：`target_featured=True` 属 7B 硬拒面（见上一用例），
-                            # 此前被构造兜底静默跳过；改用带 `deltas` 的合法 soft 保底。
+                            # 2026-10-26「7B 恢复支」后该组合已合法；本用例仍用带
+                            # `deltas` 的 soft 保底（测的是 worst_impact 而非 target 维度）。
                             pity_defs=[PityDef(name='soft', btype='soft_interval', scope='ssr',
                                                deltas=((73, 0.0), (17, 5.88)), pools=('*',))])
         analyzer = WorstImpactAnalyzer([], {'ssr_a': 1}, store)
@@ -990,9 +988,8 @@ class TestPityAdjustmentReachesCardLevel:
         ]
         b = _ssr_only_banner('b1', pools=[_pool(rewards=rewards)])
         # counter_init=0 时首个 before_draw 即 counter=1 → boost 50%，保底必触发。
-        # `target_featured` 已按裁决 7B（2026-10-05）从 soft 配置面移除，该形态现于
-        # `create_behavior` 抛 `ConfigError`（soft 的目标集恒为 scope 全集）；本用例
-        # 的三条断言（Σ = 1 / 槽位集合相符 / 逐槽位相等）与目标集取哪个槽无关。
+        # `target_featured` 自 2026-10-26 起对 soft 合法（此前按 7B 硬拒）；本用例不用它，
+        # 因为三条断言（Σ = 1 / 槽位集合相符 / 逐槽位相等）与目标集取哪个槽无关。
         store = _make_store([b], pity_enabled=True, pity_defs=[
             PityDef(name='ssr_soft', btype='soft_step', scope='ssr',
                     deltas=((0, 0.0), (1, 50.0)), pools=('*',)),

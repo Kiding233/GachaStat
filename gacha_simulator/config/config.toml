@@ -1101,6 +1101,7 @@ featured = false
 name = "ssr_soft"
 type = "soft_interval"
 scope = "ssr"
+target_featured = true   # 2026-10-26（7B 恢复支）：软保底的概率提升只作用在 UP 卡
 reset = "featured"
 start = 80
 end = 90

@@ -535,12 +535,11 @@ class TestPityResetCombo:
 
 
 # ═══════════════════════════════════════════════════════════════════
-# P64 S4-5 审查：`target_featured` 勾选框只对 hard 族可用
+# P64 S4-5 审查 / 2026-10-26「7B 恢复支」：`target_featured` 勾选框只对消费面可用
 # ═══════════════════════════════════════════════════════════════════
-# 裁决 7B（2026-10-05）把 `soft_*` + `target_featured = true` 定为类型级硬拒，而
+# 消费面是 `hard` 与 `soft_*` 三式（soft 侧此前被 7B 类型级硬拒，2026-10-26 改为支持）。
 # GUI 的联动式原为 `not (is_hard and not is_ssr_scope)`，等价于「对全部非 hard 类型
-# 启用」：勾选它、或先在 hard 上勾选再把类型切到 soft，都能就地造出「保存能过、
-# 运行抛 ConfigError」的配置（S4-5 之前该失败被构造兜底吞掉，故长期不可见）。
+# 启用」：在 rotating/targeted 上会造出「保存能过、字段被静默忽略」的配置。
 
 
 class TestTargetFeaturedCheckboxScope:
@@ -553,18 +552,18 @@ class TestTargetFeaturedCheckboxScope:
                 return
         raise AssertionError(f'类型 {key} 不在下拉')
 
-    def test_enabled_only_for_hard_family(self, qapp):
-        """`hard` 且 ssr scope 才启用；其余类型一律禁用（逐条遍历 `_PITY_TYPES`，
+    def test_enabled_only_for_consumer_family(self, qapp):
+        """`hard` 与 `soft_*` 三式且 ssr scope 才启用；其余类型一律禁用（逐条遍历 `_PITY_TYPES`，
         故类型数增长时本表述无需跟着改）。"""
         panel = _make_panel()
         for key, _label in panel._PITY_TYPES:
             self._set_type(panel, key)
-            want = (key == 'hard')
+            want = key == 'hard' or key in ('soft_interval', 'soft_additive', 'soft_step')
             assert panel.pity_target_featured_cb.isEnabled() is want, (
                 f'{key} 的「仅限Featured卡」启用态应为 {want}')
 
-    def test_switching_off_hard_clears_the_check(self, qapp):
-        """先在 hard 上勾选、再切到 soft 时，勾选被清除且落盘为 False。
+    def test_switching_to_non_consumer_clears_the_check(self, qapp):
+        """先在 hard 上勾选、再切到 rotating（非消费面）时，勾选被清除且落盘为 False。
 
         这是审查实测的触达路径：切换类型不清勾选，等于把违规状态顺带带过去。
         """
@@ -573,10 +572,10 @@ class TestTargetFeaturedCheckboxScope:
         panel.pity_target_featured_cb.setChecked(True)
         assert panel._pity_defs[0].get('target_featured') is True
 
-        self._set_type(panel, 'soft_interval')
-        assert panel.pity_target_featured_cb.isChecked() is False, '切到 soft 后勾选未清除'
+        self._set_type(panel, 'rotating')
+        assert panel.pity_target_featured_cb.isChecked() is False, '切到 rotating 后勾选未清除'
         assert not panel._pity_defs[0].get('target_featured'), (
-            '勾选残留被写进 _pity_defs，保存即产出 7B 违规配置')
+            '勾选残留被写进 _pity_defs，保存即产出字段被静默忽略的配置')
         pity0 = panel.get_config()['pity']['pities'][0]
         assert not pity0.get('target_featured'), 'get_config 仍带 target_featured'
 

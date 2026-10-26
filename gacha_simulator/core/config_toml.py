@@ -688,8 +688,8 @@ def legal_reset_values(rarity_rank_map: dict) -> set:
     也仍能校验前四类，收紧一侧不致放行拼写错误（`'nevr'` 在任何配置下都被拒）。
 
     **本函数是取值面、不是类型面**：`'on_effective'` 对全部 type 都是「合法取值」，
-    「哪些 type 真正可用」由 `create_behavior` 的类型级硬拒把关（与裁决 7B 的
-    `target_featured` 同形：取值白名单与类型白名单是两道互补的防线，不合并）。
+    「哪些 type 真正可用」由 `create_behavior` 的类型级硬拒把关（与 `on_effective`
+    的 type 白名单同形：取值白名单与类型白名单是两道互补的防线，不合并）。
 
     **调用点与测试共用本函数**，避免白名单在两处各写一份（曾在
     `tests/gui/test_config_panel_pity.py` 复制过一份常量）。

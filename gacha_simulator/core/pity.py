@@ -99,9 +99,9 @@ def _target_of(pdef) -> str:
     or scope_cards.get(scope, ())`）。缺这条回退，无 featured 卡的池在
     `target_featured=True` 下会退化为恒等（旧实现回退全部 scope 槽）。
 
-    **消费面只有 `hard` 一族**（裁决 7B，2026-10-05）：`soft_*` + `target_featured
-    = true` 由 `create_behavior` 抛 `ConfigError`，`_preset_soft_step` 不写 `target=`；
-    `rotating` 族旧实现忽略该字段，故六个事件驱动 preset 亦不加 `target=`
+    **消费面**：`hard` 族与 `soft_*` 三式（`soft_*` 自 2026-10-26「7B 恢复支」起经
+    `_preset_soft_step` 写 `target=_target_of(pdef)`，此前该类配置被类型级硬拒）。
+    `rotating` / `targeted` 族旧实现忽略该字段，六个事件驱动 preset 仍不加 `target=`
     （照抄到事件驱动族即语义漂移）。
     """
     return 'featured' if getattr(pdef, 'target_featured', False) else 'scope'
@@ -180,10 +180,9 @@ def _preset_soft_step(pdef):
                                  reset_on=pdef.reset or _norm_scope(pdef),
                                  init=pdef.counter_init)],   # §1.5#4：init 无读者（初值由 _build_pity_state_init 承担），与下方 counters 冗余
         modifiers=[
-            # 裁决 7B：soft 不消费 target_featured（该形态经 create_behavior 抛
-            # ConfigError），故本工厂**不写 `target=`**；Q 若写成 scope 内部，soft
-            # 整体不生效（§3.1.5.2.4 错误 ②）。
-            SoftModifier(_norm_scope(pdef), deltas=deltas),            # deltas 经 _soft_deltas_of(pdef)
+            # 2026-10-26（7B 恢复支）：`target` 由 `pdef.target_featured` 分派；
+            # Q 写成 scope 内部时 soft 整体不生效（§3.1.5.2.4 错误 ②）。
+            SoftModifier(_norm_scope(pdef), deltas=deltas, target=_target_of(pdef)),  # deltas 经 _soft_deltas_of(pdef)
         ],
         counters={"counter": pdef.counter_init},   # §1.5#4：与上方 init 冗余（真实初值由 _build_pity_state_init 承担）
     )
@@ -198,9 +197,8 @@ def _preset_hard(pdef):
         trackers=[CounterTracker(scope=_scope, reset_on=pdef.reset or _scope,
                                  init=pdef.counter_init)],
         modifiers=[
-            # ISSUE-403：target_featured 由本类自己的 apply() 消费；本类型是它的
-            # 唯一合法消费者（soft 侧已按裁决 7B 移出）。漏写 `target=` 不报错，
-            # `HardModifier` 的 `target` 默认 `'scope'`，`target_featured=True` 的
+            # ISSUE-403：target_featured 由本类自己的 compute_delta() 消费；它是硬保底
+            # 消费者，`soft_*` 自 2026-10-26 起同样消费（见 `_preset_soft_step`）。漏写 `target=` 不报错，
             # 配置会把目标集由 featured 卡集静默放宽为 scope 全集。
             HardModifier(_scope, threshold=tau, target=_target_of(pdef)),
         ],
@@ -1023,23 +1021,6 @@ def create_behavior(pdef, state: 'PityState', **extra) -> 'PityBehavior':
     _default_scope = entry.get("default_scope", "ssr")
     scope = _norm_scope(pdef, _default_scope)
 
-    # ══ 裁决 7B（2026-10-05）：`soft_*` + `target_featured = true` 类型级硬拒 ══
-    # 校验点定稿为**本函数**（§3.2.1 落地面 ①，preset 构造前即抛）：等价性 harness
-    # 与直构 `PityDef` 的路径**绕过 TOML 层**，防线须盖住构造入口，故不放在
-    # `_build_pity`。判据来源：手册 10 处 `target_featured = true` 全部落在
-    # `type = "hard"`，`soft_*` 一次都没有；soft 侧该形态可等价分解为
-    # 「稀有度级 + 卡级」两步转移，能力不丢，故从配置面移除（详 §3.2.1）。
-    # **本拒止与落地面 ②（`config.toml` 的 `ssr_soft` 删去该行）是同一条裁决的两面**：
-    # 只落拒止而不改样例配置时，本 `ConfigError` 会在 `PityEngine` 构造期上抛、样例
-    # 配置直接构造失败（S4-5 之前它被 `__init__` 的 `try/except` 吞成 `logger.warning`
-    # 并跳过该保底，样例配置的保底**静默消失**；该兜底已随 S4-5 删除）。
-    if getattr(pdef, 'target_featured', False) and pdef.btype in _SOFT_TYPES:
-        from .config_store import ConfigError
-        raise ConfigError(
-            f"保底 '{pdef.name}'（type='{pdef.btype}'）不支持 target_featured=true："
-            f"该字段仅对 hard 族生效（裁决 7B，2026-10-05）；soft 保底的目标集恒为 "
-            f"scope 全集（可等价分解为「稀有度级 + 卡级」两步转移表达同形配置）。"
-        )
 
     # ══ 2026-10-15（用户裁定）：`reset = "on_effective"` 的类型级硬拒 ══
     # 该取值的判据是「本抽该保底真的改动了分布」（`compute_delta()` 返回非 `None`
@@ -1048,8 +1029,8 @@ def create_behavior(pdef, state: 'PityState', **extra) -> 'PityBehavior':
     # `soft_*` 是渐进爬升（每抽都有非零增量，「生效」退化为恒真，与 `'never'`
     # 无异）；`rotating*` / `targeted*` 由标记翻转承载（触发不产生「分布被改动」
     # 这一事件，其增量由 `guaranteed` 标记决定，与「本次是否触发」不同源）。
-    # 故与裁决 7B 对 `target_featured` 的处置同形：**类型级硬拒，不静默忽略**
-    # （静默忽略会让配置者写的字面语义与运行语义分叉且无信号）。
+    # 故仍取**类型级硬拒，不静默忽略**（静默忽略会让配置者写的字面语义与运行语义
+    # 分叉且无信号）。本项与 `target_featured` 无关：后者已于 2026-10-26 改为支持。
     # 落点同样定在**本函数**（§3.2.1 落地面 ①）：等价性 harness 与直构 `PityDef`
     # 的路径绕过 TOML 层，防线须盖住构造入口。
     if getattr(pdef, 'reset', None) == 'on_effective' and pdef.btype not in _HARD_TYPES:
@@ -1484,7 +1465,7 @@ class PityEngine:
             # 该保底不存在且无可见报错」。分类为配置错误（与 `_validate_behaviors` 的
             # 校验失败同层，§四 `core/pity.py` 行），故两级处理：
             #   ① `create_behavior` 自己抛的 `ConfigError` 原样上抛（消息里带保底名与
-            #      成因，如 7B 的 target_featured 硬拒），不二次包装；
+            #      成因，如 `on_effective` 的类型级硬拒），不二次包装；
             #   ② 其余异常（未知 btype 的 `KeyError`、preset 体内的 `TypeError` 等）
             #      一并归为 `ConfigError`——ISSUE-204 的措辞是「**任一** preset 构造
             #      失败抛 `ConfigError`」，只放行 `ConfigError` 会让其余失败形态以

@@ -228,6 +228,7 @@ class HardModifier(Modifier):
                                    shape='declared',
                                    weights=ctx.draw.base_probabilities)
         Q = _lower_rarities(ctx, self._scope)
+
         return transfer_linear(dist, A, Q, sum(dist[c] for c in Q))
 
     # ── 内部 ──
@@ -252,8 +253,8 @@ class SoftModifier(Modifier):
     | 项 | 取值（§3.1.2 机制表第 3 行） |
     |----|------------------------------|
     | 条件 | `boost > 0`（`boost%` 由 `deltas` 经 `_cumulative_boost` 从 counter 得出） |
-    | A | `scope_cards[scope]` |
-    | Q | 更低稀有度 |
+    | A | `scope_cards[scope]`（`target='scope'`）/ `featured_cards[scope]`（`target='featured'`） |
+    | Q | `target='scope'`：更低稀有度；`target='featured'`：更低稀有度 ∪（scope 卡集 − A） |
     | 转移量 | `t = boost%(counter) / 100`（**封顶 `p(Q)`**，见下） |
     | A 侧形状 | `current` |
 
@@ -270,17 +271,21 @@ class SoftModifier(Modifier):
     （真实配置 `ssr_soft` 第 90 抽 boost = 100、`p(低稀有度)` ≈ 0.11），漏封顶即
     负概率。
 
-    **不消费 `target_featured`**（裁决 7B，2026-10-05）：`soft_*` 配
-    `target_featured = true` 由 `create_behavior` 抛 `ConfigError`，故本类构造形参
-    只有 `(scope, deltas)`，preset 侧不写 `target=`（§3.2 取值来源表）。
+    **`target`（2026-10-26，7B 恢复支）：** `'scope'`（默认）= 目标集为 scope 全集，
+    概率搬给全部 scope 卡；`'featured'` = 目标集为 `featured_cards[scope]`，概率只搬给
+    UP 卡，非 UP 的 scope 卡落在 Q 内被搬空。空 featured 集回退 scope 全集（对齐旧类
+    `featured_slots.get(scope, scope_slots)`）。Q 恒为「更低稀有度 ∪（scope 卡集 − A）」，不把 A 自身算进源组。
 
     `deltas` 的展开归 preset 工厂（`_soft_deltas_of(pdef)`，M6 / ISSUE-001）——
     本类只消费已展开的 RLE 段表。
     """
 
-    def __init__(self, scope: str, deltas: tuple):
+    def __init__(self, scope: str, deltas: tuple, target: str = 'scope'):
         self._scope = scope
         self._deltas = tuple(deltas or ())
+        if target not in ('scope', 'featured'):
+            raise ValueError(f"SoftModifier.target 只能是 'scope' / 'featured'，实测 {target!r}")
+        self._target = target
 
     def state_keys(self) -> tuple:
         return ('counter',)
@@ -292,14 +297,22 @@ class SoftModifier(Modifier):
         if boost_pct <= 0:
             return None
 
-        A = _cards(ctx.draw.scope_cards.get(self._scope, ()))
-        if not A:
-            return None
-        Q = _lower_rarities(ctx, self._scope)
+        scope_cards = _cards(ctx.draw.scope_cards.get(self._scope, ()))
+        if self._target == 'featured':
+            A = _cards(ctx.draw.featured_cards.get(self._scope, ()))
+            if not A:                      # 空 featured 集回退 scope 全集（对齐旧类）
+                A = scope_cards
+            Q = _cards(_lower_rarities(ctx, self._scope),
+                       tuple(c for c in scope_cards if c not in set(A)))
+        else:
+            A = scope_cards
+            if not A:
+                return None
+            Q = _lower_rarities(ctx, self._scope)
+
         p_q = sum(dist[c] for c in Q)
         # 转移量为百分点绝对量，封顶 p(Q)（§3.9.4 前置条件表；M1 形态同式）
         return transfer_linear(dist, A, Q, min(boost_pct / 100.0, p_q))
-
     # ── 内部 ──
 
     def _cumulative_boost(self, counter: int) -> float:

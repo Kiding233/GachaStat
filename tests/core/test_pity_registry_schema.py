@@ -11,7 +11,7 @@
 **P64 S4-2 追加（`TestCounterPresetsS42`）**：counter 驱动四类
 （`soft_interval` / `soft_additive` / `soft_step` / `hard`）的 preset 工厂本体，
 条目原子形态、五键全集、`flags` / `counters` 的**消费者断言**、`priority` 走构造形参、
-`_target_of` 的 `target=` 选择子、裁决 7B 的类型级硬拒、以及「工厂不是模块级常量实例」。
+`_target_of` 的 `target=` 选择子、裁决 7B 的消费面（2026-10-26 由硬拒改为 hard + soft_* 支持）、以及「工厂不是模块级常量实例」。
 
 **P64 S4-3 追加（`TestEventPresetsS43` / `TestRotatingCrTrackerOrder`）**：事件驱动六类
 （`rotating` / `rotating_soft` / `rotating_cr` / `rotating_cr_soft` / `targeted` /
@@ -419,7 +419,7 @@ class TestCounterPresetsS42:
 
 
 class TestTargetFeaturedS42:
-    """`_target_of(pdef)` + `hard` 的 `target=` 键（ISSUE-403）+ 裁决 7B 的类型级硬拒。"""
+    """`_target_of(pdef)` + `hard`/`soft_*` 的 `target=` 键（ISSUE-403；2026-10-26 前 soft 侧被硬拒）。"""
 
     def test_target_of_selector(self):
         """`target_featured=True → 'featured'`，否则 `'scope'`；缺省同 False。"""
@@ -438,31 +438,36 @@ class TestTargetFeaturedS42:
         assert mod._target == 'featured'
         assert _preset_hard(PityDef(name='h', btype='hard'))['modifiers'][0]._target == 'scope'
 
-    def test_preset_soft_does_not_write_target_key(self):
-        """`_preset_soft_step` **不写** `target=`（裁决 7B：soft 无该消费路径）。
+    def test_preset_soft_writes_target_key(self):
+        """`_preset_soft_step` 写 `target=_target_of(pdef)`（2026-10-26「7B 恢复支」）。
 
-        `SoftModifier` 的构造形参只有 `(scope, deltas)`，若有人给它加 `target=`
-        即与 7B 的硬拒面互斥（照计划验收必红、按 7B 施工则验收不可执行）。
+        `SoftModifier` 的构造形参含 `target`（默认 `'scope'`）；`target_featured=True`
+        时目标集为 featured 卡集，空 featured 集回退 scope 全集。
         """
         for t in ('soft_interval', 'soft_additive', 'soft_step'):
             mod = _preset_soft_step(PityDef(name='s', btype=t))['modifiers'][0]
             assert isinstance(mod, SoftModifier)
             assert set(inspect.signature(SoftModifier.__init__).parameters) == {
-                'self', 'scope', 'deltas'}
-            assert not hasattr(mod, '_target')
+                'self', 'scope', 'deltas', 'target'}
+            assert mod._target == 'scope'
+            tf = _preset_soft_step(
+                PityDef(name='s', btype=t, target_featured=True))['modifiers'][0]
+            assert tf._target == 'featured'
 
     @pytest.mark.parametrize('btype', ['soft_interval', 'soft_additive', 'soft_step'])
-    def test_ruling_7b_soft_target_featured_rejected(self, btype):
-        """裁决 7B 类型级硬拒：`soft_*` + `target_featured=true` 经 `create_behavior` 抛 `ConfigError`。
+    def test_ruling_7b_soft_target_featured_supported(self, btype):
+        """2026-10-26「7B 恢复支」：`soft_*` + `target_featured=true` 正常构造。
 
-        校验点在 `create_behavior`（preset 构造前）而非 `_build_pity`：等价性 harness
-        与直构 `PityDef` 的路径绕过 TOML 层，防线须盖住构造入口。
+        硬拒（2026-10-05 裁决）已删除；构造出的 `SoftModifier.target` 为 `'featured'`，
+        即软保底的概率提升只作用在 UP 卡上。
         """
-        with pytest.raises(ConfigError, match='不支持 target_featured=true'):
-            create_behavior(PityDef(name='s', btype=btype, target_featured=True), PityState())
+        bh = create_behavior(
+            PityDef(name='s', btype=btype, target_featured=True), PityState())
+        assert isinstance(bh, Pity)
+        assert bh._modifiers[0]._target == 'featured'
 
     def test_ruling_7b_hard_still_accepts_target_featured(self):
-        """`hard` 族不受 7B 影响：手册 10 处 `target_featured = true` 全在 `type = "hard"`。"""
+        """`hard` 族同样消费 `target_featured`（手册 10 处该键大多落在 `type = "hard"`）。"""
         bh = create_behavior(PityDef(name='h', btype='hard', target_featured=True), PityState())
         assert isinstance(bh, Pity)
         assert bh._modifiers[0]._target == 'featured'
@@ -632,7 +637,7 @@ class TestEventPresetsS43:
             # `target_featured=True` 下能构造成功」本身即排除漏传（漏传会
             # `TypeError`，上面的构造即用例本体）。
             assert not isinstance(mod, HardModifier), btype
-        # 本族不是 7B 的硬拒面（7B 只拒 `soft_*` 前缀三型），构造不得抛
+        # 本族仍不消费 target_featured（旧实现忽略该字段），构造不得抛
         bh = create_behavior(
             PityDef(name='tf', btype=btype, target_featured=True), PityState())
         assert isinstance(bh, Pity)
@@ -866,7 +871,7 @@ class TestRotatingInverseS6a:
         mods = built['modifiers']
         assert len(mods) == 1 and isinstance(mods[0], NonFeaturedModifier)
         assert mods[0].state_keys() == ('forced_loss',)
-        # 裁决 7B / ISSUE-403：本族不消费 target_featured，故无 HardModifier
+        # ISSUE-403：本族不消费 target_featured，故无 HardModifier
         assert not any(isinstance(m, HardModifier) for m in mods)
         # 非 `_soft` 后缀型，不声明 X_soft 命名空间载体
         assert not any(isinstance(t, NamespaceTracker) for t in tr)

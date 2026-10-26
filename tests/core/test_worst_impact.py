@@ -338,7 +338,7 @@ def test_synthetic_pool_specs_satisfy_alignment_invariants():
 def test_synthetic_pool_pity_moves_mass_into_featured_slot():
     """保底生效后，质量必须是从低稀有度槽搬进 scope 槽（证明方向，不只是「有变化」）。
 
-    **目标集口径（2026-10-10，S4-2 随裁决 7B 改写；S8-2 迁到卡级）**：本用例原断言
+    **目标集口径（2026-10-10 S4-2 改写；2026-10-26「7B 恢复支」样例写回 tf=true；S8-2 迁到卡级）**：本用例原断言
     「搬进 `ssr_featured`（限定槽）、从 `ssr`（普通槽）取」，那是样例配置
     `config.toml` 的 `ssr_soft` 带 `target_featured = true` 时的形态。裁决 7B
     （2026-10-05）把 `soft_*` + `target_featured = true` 定为 `ConfigError`
@@ -906,6 +906,8 @@ def test_pity_coverage_golden_default_config():
     - 最差影响：条件=成功、广义出率=面板默认 `target_achievement_obtainable`（两 key 实测读数相同）、阈值 1.00、
       α=0.05、池形状取最后一个 enabled 池（面板 `_load_last_pool_config` 的口径）
     - 读数：`worst_resource`（成功组资源分布的 α 分位）/ `pity_cost`
+  **2026-10-26 重固化**：样例 `ssr_soft` 写回 `target_featured = true`（7B 恢复支）后，
+  软保底只提升 UP 卡，主模拟成功组与 α 分位随之变化，分子 3060 → 3380。
       （`max_end × 单价` = 90 × 160）
 
     **只跑到分子与分母，不跑 `analyze()` 的第二段**（99 池判定模拟）：覆盖倍数在
@@ -957,11 +959,11 @@ def test_pity_coverage_golden_default_config():
         aggregates, checker.is_success, resource=analyzer._resource_name)
     worst_resource = dist.get_worst_case_resource('success', 0.05)
 
-    assert worst_resource == 3060.0, (
-        f'分子漂移：成功组 α=0.05 分位期望 3060，实际 {worst_resource}'
+    assert worst_resource == 3380.0, (
+        f'分子漂移：成功组 α=0.05 分位期望 3380，实际 {worst_resource}'
         f'（n_failure={len(dist.failure_resources)}）')
     assert analyzer._get_pity_cost() == 14400, (
         f'分母漂移：期望 90 × 160 = 14400，实际 {analyzer._get_pity_cost()}')
-    assert analyzer._compute_pity_coverage(worst_resource) == pytest.approx(0.2125), (
-        f'覆盖倍数漂移：期望 3060 / 14400 = 0.2125，'
+    assert analyzer._compute_pity_coverage(worst_resource) == pytest.approx(3380.0 / 14400.0), (
+        f'覆盖倍数漂移：期望 3380 / 14400 = 0.234722，'
         f'实际 {analyzer._compute_pity_coverage(worst_resource)}')

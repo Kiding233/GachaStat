@@ -629,12 +629,11 @@ class TestEventPresetsS43:
         built = BEHAVIOR_REGISTRY[btype]['preset'](
             PityDef(name='tf', btype=btype, target_featured=True))
         for mod in built['modifiers']:
-            # 实质守卫有两条（S4-3 审查 low 订正：原先还断言 `not hasattr(mod,
+            # 实质守卫一条（S4-3 审查 low 订正：原先还断言 `not hasattr(mod,
             # '_target')`，而本族三个 Modifier 类都不定义该属性，任何现状变异都不会
-            # 让它变红，属无判别力的冗余）。
-            # ① 本族的 Modifier 都不消费 `target`：出现 `HardModifier`、或 `SoftModifier`
-            #    带 `target='featured'`，都是语义漂移；
-            # `target_featured=True` 下能构造成功」本身即排除漏传（漏传会
+            # 让它变红，属无判别力的冗余）：本族的 Modifier 都不消费 `target`，出现
+            # `HardModifier`、或 `SoftModifier` 带 `target='featured'`，都是语义漂移；
+            # 「preset 在 `target_featured=True` 下能构造成功」本身即排除漏传（漏传会
             # `TypeError`，上面的构造即用例本体）。
             assert not isinstance(mod, HardModifier), btype
             assert not isinstance(mod, SoftModifier) or mod._target == 'scope', btype

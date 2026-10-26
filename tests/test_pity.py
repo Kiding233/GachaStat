@@ -153,9 +153,9 @@ class TestSoftStepProgress:
     def test_soft_preserves_total(self):
         """软保底各档位下概率和保持 1（目标组 = scope 全集形态）。
 
-        形参 `target_featured=True` 的形态在 2026-10-05 至 2026-10-26 期间被裁决 7B 硬拒，
+        字段 `target_featured=True` 的形态在 2026-10-05 至 2026-10-26 期间被裁决 7B 硬拒，
         2026-10-26「7B 恢复支」后重新合法（目标组 = featured 子集），由
-        `test_soft_target_featured_preserves_total` 覆盖同一不变式。
+        `tests/core/test_pity_modifier.py::TestSoftModifierTargetFeatured` 覆盖（A/Q/amount 与空集回退）。
         """
         state = PityState()
         pity = _make_soft(state)

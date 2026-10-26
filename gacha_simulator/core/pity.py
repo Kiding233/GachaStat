@@ -95,7 +95,7 @@ def _target_of(pdef) -> str:
     缺省同 `False`（`PityDef.target_featured` 默认 `False`）。
 
     **空 featured 集必须回退 scope 全集**（对齐旧的 `.get(scope, scope_slots)`），
-    该回退由消费方 `HardModifier._target_keys()` 承担（`featured_cards.get(scope)
+    该回退由消费方 `HardModifier._target_cards()`（`SoftModifier` 同形） 承担（`featured_cards.get(scope)
     or scope_cards.get(scope, ())`）。缺这条回退，无 featured 卡的池在
     `target_featured=True` 下会退化为恒等（旧实现回退全部 scope 槽）。
 

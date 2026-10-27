@@ -356,7 +356,7 @@ Modifier 是 pure 函数（裁决 6B 后**无例外**：原先唯一消费 RNG �
 | `SoftModifier` | `boost > 0` | `scope_cards[scope]` | 更低稀有度 | `boost/100` | `current` |
 | `RotatingModifier` | `guaranteed` | `featured_cards[scope]` | `scope\featured` | `p(Q)` | `current` |
 | `NonFeaturedModifier`（G1） | `forced_loss` | `scope\featured` | `featured_cards[scope]` | `p(Q)` | `declared` |
-| `SelectedModifier`（targeted） | `guaranteed ∨ fate_ready` | `(selected,)` | `scope\selected` | `p(Q)` | `declared` |
+| `SelectedModifier`（targeted） | `fate_ready`（已定轨 ∧ `fate_points >= τ`；2026-10-27 起无 `guaranteed`） | `(selected,)`；目标不在 featured 内时不生效 | `scope\selected` | `p(Q)` | `declared` |
 | `NotOwnedModifier`（G3） | `counter >= τ` | `featured_cards[scope]` 中未拥有者 | 更低稀有度 ∪ `scope\A` | `p(Q)` | **`declared`**（**F7 裁决落地，2026-10-14**，见本表下方的裁决记录） |
 
 **五样都是 `compute_delta()` 方法体内的局部量**，不是构造形参、不进接口。「更低稀有度」= `rarity_rank` 中 `rank > rank(scope)` 的稀有度下的全部卡；「`scope\X`」= scope 卡集去掉 X。
@@ -1976,7 +1976,8 @@ class SoftModifier(Modifier):
 
 class SelectedModifier(Modifier):                      # targeted：A 侧取 declared
     def compute_delta(self, view, dist, ctx):
-        if not (view.get('guaranteed') or view.get('fate_points', 0) >= self._tau):
+        sel = view.get('selected_card')
+        if not (sel is not None and view.get('fate_points', 0) >= self._tau):
             return None
         sel = view.get('selected_card')
         scope = ctx.scope_cards[self._scope]
@@ -2440,7 +2441,7 @@ class InvariantChecker:
 | hard / G3 | counter ≥ τ |
 | soft | boost > 0 |
 | rotating | flag guaranteed |
-| targeted | flag guaranteed **或** fate_points ≥ τ |
+| targeted | 已定轨 ∧ fate_points ≥ τ（2026-10-27 起无 guaranteed） |
 | G1 | flag forced_loss |
 
 「大小保底」这条规则本身就是「歪过 → 出金必是 UP」。把条件抽成对象，**不会凭空多出任何手册需要的组合**。唯一一处条件确实独立变化的是 **G14**（战双：counter ≥ **随机**阈值，效果与 hard 相同），而 G14 至今未实现。

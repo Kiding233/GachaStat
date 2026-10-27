@@ -2484,8 +2484,8 @@ def _validate_selected_card_init(store) -> None:
     官方「神铸定轨」只能选当期 UP 卡为目标（手册 :205）。若目标是非 featured 卡或池外卡，
     运行期 `SelectedModifier` 会「本抽不生效」（不再静默退化为全部 featured），但配置本身
     就是错的，故在加载期硬拒。`pools` 通配匹配到的**每个**池都必须含该目标（严格）。
-    排除 `_no_card`（资源池/兑换池的占位卡）。匹配不到任何池时只记 warning（retreat 截断
-    等场景可能合法）。
+    排除 `_no_card`（资源池/兑换池的占位卡）。匹配不到任何池时只记 warning；注意该配置随后仍会被
+    `PityEngine` 的「未绑定保底」守卫硬拒（retreat 截断后会裁掉这类保底）。
     """
     import fnmatch
     from .config_store import ConfigError

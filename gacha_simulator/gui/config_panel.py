@@ -3256,8 +3256,8 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
                         continue
                     epi = set(getattr(bp, 'epitomizable_cards', []) or [])
                     for r in (bp.rewards or []):
-                        if not r.get('featured'):
-                            continue
+                        # 2026-10-27：候选 = 该池 scope 卡集（非空 epitomizable_cards 再收窄），
+                        # 不再要求 featured——自选类机制的目标常是常驻卡。
                         if str(r.get('rarity', '')).lower() != scope:
                             continue
                         cid = r.get('card_id')
@@ -7525,6 +7525,34 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
             expr=getattr(self, '_stop_condition_expr', '') or '',
             conditions=getattr(self, '_stop_condition_conditions', None) or [],
         ))
+        # 2026-10-27：定轨目标合法性（保存 / 启动模拟前拦截，与 config 层同源）。
+        # 口径：目标 ∈ 该池 scope 卡集；若池声明 epitomizable_cards 则须 ∈ 该集合；不要求 featured。
+        from ..core.pity_primitives import TARGETED_TYPES
+        import fnmatch
+        _pools = [(f"{b.get('id', '')}.{p.get('id', '')}", p)
+                  for b in self._banner_defs for p in b.get('pools', [])]
+        for pd in self._pity_defs:
+            if pd.get('btype') not in TARGETED_TYPES:
+                continue
+            sel = pd.get('selected_card_init')
+            if not sel:
+                continue
+            _scope = str(pd.get('scope') or 'ssr').lower()
+            _pats = pd.get('pools') or ('*',)
+            if isinstance(_pats, str):
+                _pats = (_pats,)
+            for _key, _pool in _pools:
+                if not any(fnmatch.fnmatch(_key, ptn) for ptn in _pats):
+                    continue
+                _cards = {r.get('card_id') for r in (_pool.get('rewards') or [])
+                          if str(r.get('rarity', '')).lower() == _scope}
+                _epi = set(_pool.get('epitomizable_cards') or [])
+                if sel not in _cards:
+                    errors.append(
+                        f"保底「{pd.get('name')}」的定轨目标 {sel} 不是池 {_key} 的 {_scope} 卡")
+                elif _epi and sel not in _epi:
+                    errors.append(
+                        f"保底「{pd.get('name')}」的定轨目标 {sel} 不在池 {_key} 的 epitomizable_cards 中")
         return errors
 
     def apply_to_store(self):

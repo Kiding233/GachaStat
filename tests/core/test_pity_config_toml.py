@@ -1225,9 +1225,9 @@ def test_targeted_selected_card_init_accepts_featured_card():
     assert store.pity.pities[0].selected_card_init == 'c1'
 
 
-@pytest.mark.parametrize('bad', ['c2', 'zzz', '_no_card'])
+@pytest.mark.parametrize('bad', ['zzz', '_no_card'])
 def test_targeted_selected_card_init_rejects_illegal_target(bad):
-    """非 featured / 池外卡 / `_no_card` → 加载期 ConfigError（严格口径）。"""
+    """池外卡 / `_no_card` → 加载期 ConfigError；池内非 featured 卡**合法**（自选类机制）。"""
     toml = _BASE_TOML + _pity_section('targeted', 'p', selected_card_init=bad)
     with pytest.raises(ConfigError):
         _write_and_load(toml)

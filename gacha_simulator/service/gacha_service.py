@@ -297,13 +297,13 @@ class GachaService:
             # 非空 `epitomizable_cards` 再作收窄（候选集通常 ⊆ featured）。
             _spec = pity_engine.get_spec(qualified_key)
             _scope = getattr(pity_def, 'scope', 'ssr') if pity_def else 'ssr'
-            _featured = set()
+            _scope_cards = set()
             if _spec is not None:
-                _featured = set((_spec.featured_cards or {}).get(_scope, ()) or ())
-            if card_id not in _featured:
+                _scope_cards = set((_spec.scope_cards or {}).get(_scope, ()) or ())
+            if card_id not in _scope_cards:
                 raise InvalidActionError(
-                    f"卡牌 '{card_id}' 不是池 '{qualified_key}' 的 scope='{_scope}' featured 卡；"
-                    f"定轨目标必须选该池该稀有度的 UP 卡")
+                    f"卡牌 '{card_id}' 不是池 '{qualified_key}' 的 scope='{_scope}' 卡；"
+                    f"定轨目标必须选该池该稀有度的卡")
             if epi_cards and card_id not in epi_cards:
                 raise InvalidActionError(f"卡牌 '{card_id}' 不在 epitomizable_cards 中")
             if pity_def and not getattr(pity_def, 'switch_allowed', True):

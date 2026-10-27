@@ -455,7 +455,7 @@ class SelectedModifier(Modifier):
     | 项 | 取值（§3.1.2 机制表第 6 行 / §3.9.2 的 `SelectedModifier` 示例） |
     |----|-------------------------------------------------------------|
     | 条件 | 已定轨 ∧ `fate_points >= tau`（2026-10-27 起**无** `guaranteed` 析取项） |
-    | A（加组） | `(selected,)`；目标不在 featured 内时**不生效**（不再退化为全部 featured） |
+    | A（加组） | `(selected,)`；目标不在该池 scope 卡集内时**不生效**（不要求 featured：targeted 也承载自选机制） |
     | Q（减组） | `scope\A` |
     | 转移量 | `p(Q)` |
     | A 侧形状 | `declared` |
@@ -475,10 +475,9 @@ class SelectedModifier(Modifier):
 
     1. 删除了 `guaranteed` 析取项。原实现 miss 时同时置 `guaranteed`，使 `tau >= 2` 的配置
        被短路（P64 收口汇总 §一 1.5#1 的「`fate_threshold` 无声无效」缺陷）。
-    2. 删除了「未定轨时 A 退化为全部 featured」的回退。官方定轨只能选 UP 卡为目标；
-       目标不在 featured 内时本抽**不生效**，而不是静默变成「出任意 UP」。目标合法性由
-       加载期校验（`config_toml._validate_selected_card_init`）与策略写入校验
-       （`gacha_service._apply_non_draw`）兜住。
+    2. 删除了「未定轨时 A 退化为全部 featured」的回退。目标只要在**该池 scope 卡集**内就生效，
+       **不要求 featured**——targeted 同时承载「UP 定轨」（原神武器池）与「自选」（鸣潮常驻武器
+       自选、绝区零邦布/音擎回响，目标常是常驻卡）。池外目标本抽不生效，加载期与策略写入校验兜住。
     """
 
     def __init__(self, scope: str, tau: int = 1):
@@ -498,12 +497,12 @@ class SelectedModifier(Modifier):
             return None
         # ── A / Q 就地解析：A = 定轨选中卡（**须落在 featured 集内**，对齐旧
         #    `_resolve_selected_slots` 的判据）；未定轨或选中卡不在 featured 内时
-        #    退化为全部 featured ──
+        #    按 scope 卡集判定（2026-10-27 口径）──
         scope = ctx.draw.scope_cards.get(self._scope, ())
-        featured = _cards(ctx.draw.featured_cards.get(self._scope, ()))
-        # 2026-10-27：目标不在 featured 内时**不生效**（不再退化为全部 featured；那会造出
-        # 「定轨了非 UP 卡却出任意 UP」的静默失真）。目标合法性由 config 层校验兜住。
-        A = (sel,) if sel in set(featured) else ()
+        # 2026-10-27 口径（用户裁定）：目标只要在**该池 scope 卡集**内就生效，不要求 featured——
+        # targeted 同时承载「UP 定轨」与「自选」（自选目标常是常驻卡，池里不标 featured）。
+        # 目标完全不合法（池外卡）仍不生效，加载期与构造期校验已兜住。
+        A = (sel,) if sel in set(scope) else ()
         if not A:
             return None
         Q = _cards(tuple(c for c in scope if c not in set(A)))

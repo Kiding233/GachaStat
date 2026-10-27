@@ -119,7 +119,7 @@ class TestSelectedTargetResolution:
         """
         state = PityState()
         pity = _make_pity(state, 'targeted', 'tgt', fate_threshold=0)
-        state.set('tgt', 'selected_card', 's1')   # 非 featured 卡
+        state.set('tgt', 'selected_card', 'outside')   # 池外卡
 
         out = pity.before_draw(self._ctx(state))
         assert out == {'f1': 0.2, 'f2': 0.2, 's1': 0.6}, '非法目标不生效，分布保持原值'

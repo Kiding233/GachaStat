@@ -618,16 +618,16 @@ class TestSelectedModifier:
         out = _applied(SelectedModifier(SCOPE, tau=1), _view(fate_points=1), ctx=ctx)
         assert out == TWO_UP_BASE, '未定轨时条件不成立，分布保持原值'
 
-    def test_selected_card_outside_featured_does_not_trigger(self):
-        """定轨卡不在 featured 集内（如写了张标准卡）→ **不触发**（不再回退全部 featured）。
+    def test_selected_card_outside_scope_does_not_trigger(self):
+        """定轨卡不在该池 scope 卡集内（池外卡）→ **不触发**（2026-10-27 口径：scope 内非 featured 合法）。
 
         目标合法性由 config 层校验兜住；运行期遇到非法目标按「本抽不生效」处理，
         而不是静默退化为「出任意 UP」。
         """
         ctx = self._two_up_ctx()
         out = _applied(SelectedModifier(SCOPE, tau=1),
-                       _view(selected_card='s1', fate_points=1), ctx=ctx)
-        assert out == TWO_UP_BASE, '目标不在 featured 内时不生效'
+                       _view(selected_card='outside', fate_points=1), ctx=ctx)
+        assert out == TWO_UP_BASE, '池外目标不生效'
 
     def test_fate_ready_triggers_without_guaranteed(self):
         """条件内联的第二析取项：已定轨 ∧ `fate_points >= tau`（`fate_ready`）。"""

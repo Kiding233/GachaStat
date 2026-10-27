@@ -2479,11 +2479,11 @@ def _build_card_overflow_map(store: ConfigStore) -> None:
 
 
 def _validate_selected_card_init(store) -> None:
-    """定轨目标必须是绑定池 `scope` 内的 featured 卡（2026-10-27，严格口径）。
+    """定轨目标必须是绑定池 `scope` 内的卡（2026-10-27 口径，不要求 featured）。
 
-    官方「神铸定轨」只能选当期 UP 卡为目标（手册 :205）。若目标是非 featured 卡或池外卡，
-    运行期 `SelectedModifier` 会「本抽不生效」（不再静默退化为全部 featured），但配置本身
-    就是错的，故在加载期硬拒。`pools` 通配匹配到的**每个**池都必须含该目标（严格）。
+    `targeted` 同时承载「UP 定轨」（目标为 UP 卡）与「自选」（目标常是常驻卡，池里不标
+    featured），故只要求目标 ∈ 该池该稀有度的卡集；若该池声明 `epitomizable_cards`，则候选集
+    是权威、目标须 ∈ 该集合。池外卡在加载期硬拒。`pools` 通配匹配到的**每个**池都必须含该目标。
     排除 `_no_card`（资源池/兑换池的占位卡）。匹配不到任何池时只记 warning；注意该配置随后仍会被
     `PityEngine` 的「未绑定保底」守卫硬拒（retreat 截断后会裁掉这类保底）。
     """
@@ -2509,14 +2509,15 @@ def _validate_selected_card_init(store) -> None:
                 if not any(fnmatch.fnmatch(key, p) for p in pats):
                     continue
                 matched += 1
-                featured = {r.get('card_id') for r in (bp.rewards or [])
-                            if r.get('featured')
-                            and str(r.get('rarity', '')).lower() == scope}
-                if sel not in featured:
+                # 2026-10-27 口径（用户裁定）：定轨目标只需 ∈ 该池该稀有度的**卡集**，
+                # 不要求 featured——targeted 同时承载「UP 定轨」与「自选」（自选目标常是常驻卡）。
+                # 若该池声明了 epitomizable_cards，则候选集是权威，目标须 ∈ 该集合。
+                scope_cards = {r.get('card_id') for r in (bp.rewards or [])
+                               if str(r.get('rarity', '')).lower() == scope}
+                if sel not in scope_cards:
                     raise ConfigError(
                         f"保底 '{pdef.name}' 的 selected_card_init='{sel}' 不是池 '{key}' 的 "
-                        f"scope='{scope}' featured 卡；定轨目标必须选该池该稀有度的 UP 卡")
-                # 2026-10-27：与策略写入同口径——非空候选集时目标还须 ∈ epitomizable_cards
+                        f"scope='{scope}' 卡；定轨目标必须选该池该稀有度的卡")
                 _epi = set(getattr(bp, 'epitomizable_cards', []) or [])
                 if _epi and sel not in _epi:
                     raise ConfigError(

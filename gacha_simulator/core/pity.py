@@ -1571,12 +1571,12 @@ class PityEngine:
                             if getattr(_pdef, 'name', None) in s.pity_names]
             if not _bound_specs:
                 continue  # 未绑定由上方守卫负责
-            if not any(_sel in ((s.featured_cards or {}).get(_scope) or ())
+            if not any(_sel in ((s.scope_cards or {}).get(_scope) or ())
                        for s in _bound_specs):
                 from .config_store import ConfigError
                 raise ConfigError(
                     f"保底 '{_pdef.name}'（type='{_pdef.btype}'）的 selected_card_init='{_sel}' "
-                    f"不是任何绑定池的 scope='{_scope}' featured 卡；定轨目标必须选该池该稀有度的 UP 卡")
+                    f"不是任何绑定池的 scope='{_scope}' 卡；定轨目标必须选该池该稀有度的卡")
 
         # ── P56：构建 depends_on 激活传播图 ──
         self._activation_graph: Dict[str, List[str]] = self._build_activation_graph(

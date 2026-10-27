@@ -7542,6 +7542,8 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
             expr=getattr(self, '_stop_condition_expr', '') or '',
             conditions=getattr(self, '_stop_condition_conditions', None) or [],
         ))
+        import fnmatch
+
         # 2026-10-27（B 面 F8）：保底必须绑定至少一个池——pools 全不选或写错的通配会让
         # PityEngine 抛「未匹配任何池」，而保存侧此前零拦截（保存能过、启动才报）。
         _pool_keys = [f"{b.get('id', '')}.{p.get('id', '')}"

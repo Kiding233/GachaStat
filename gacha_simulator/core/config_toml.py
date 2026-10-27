@@ -20,6 +20,7 @@ from .stop_condition import (   # P79：同轴条件的阈值参数键 + 形态�
     COAXIAL_THRESHOLD_KEYS,
     stop_condition_shape_issues,
 )
+from .pity_primitives import TARGETED_TYPES
 from .config_store import (
     BannerEntry,
     BannerPoolEntry,
@@ -2490,10 +2491,11 @@ def _validate_selected_card_init(store) -> None:
     from .config_store import ConfigError
     banners = getattr(getattr(store, 'banner', None), 'banners', None) or []
     for pdef in (getattr(getattr(store, 'pity', None), 'pities', None) or []):
-        if getattr(pdef, 'btype', '') not in ('targeted', 'targeted_soft'):
+        if getattr(pdef, 'btype', '') not in TARGETED_TYPES:
             continue
         sel = getattr(pdef, 'selected_card_init', None)
-        if not sel:
+        if sel is None:  # 2026-10-27：'' / 0 等 falsy 视为「未定轨」（不写入 state，见 _build_pity_state_init）
+            continue
             continue
         if sel == '_no_card':
             raise ConfigError(
@@ -2514,6 +2516,13 @@ def _validate_selected_card_init(store) -> None:
                     raise ConfigError(
                         f"保底 '{pdef.name}' 的 selected_card_init='{sel}' 不是池 '{key}' 的 "
                         f"scope='{scope}' featured 卡；定轨目标必须选该池该稀有度的 UP 卡")
+                # 2026-10-27：与策略写入同口径——非空候选集时目标还须 ∈ epitomizable_cards
+                _epi = set(getattr(bp, 'epitomizable_cards', []) or [])
+                if _epi and sel not in _epi:
+                    raise ConfigError(
+                        f"保底 '{pdef.name}' 的 selected_card_init='{sel}' 不在池 '{key}' 的 "
+                        f"epitomizable_cards 中；定轨目标必须是该池可定轨候选之一")
+
         if matched == 0:
             store.load_warnings.append(
                 f"保底 '{pdef.name}' 的 pools={pats!r} 未匹配到任何池；定轨目标 '{sel}' 不会生效")
@@ -2532,7 +2541,7 @@ def _warn_targeted_cross_banner(store) -> None:
     if len(banners) <= 1:
         return
     for pdef in (getattr(getattr(store, 'pity', None), 'pities', None) or []):
-        if getattr(pdef, 'btype', '') not in ('targeted', 'targeted_soft'):
+        if getattr(pdef, 'btype', '') not in TARGETED_TYPES:
             continue
         pats = getattr(pdef, 'pools', ('*',)) or ('*',)
         hit = set()

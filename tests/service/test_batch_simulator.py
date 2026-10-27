@@ -445,8 +445,10 @@ _FAMILY_PITY_DEFS = (
     dict(name='p_rot', btype='rotating', scope='ssr', guaranteed_init=True,
          retire_on_scope_draw=True),
     # 事件驱动型（FateTracker）+ 初始定轨目标
+    # 2026-10-27：定轨目标必须 ∈ 绑定池 scope featured；随包 config 无 sr featured 卡，
+    # 故不设初始目标（SelectedModifier 仍由 preset 产出，四族覆盖不变）。
     dict(name='p_tgt', btype='targeted', scope='sr', fate_threshold=2,
-         selected_card_init='up_a', fate_points_init=1),
+         fate_points_init=1),
     # `_soft` 复合型：NamespaceTracker（独立命名空间）+ 双 Modifier + DependentActive
     dict(name='p_rotsoft', btype='rotating_soft', scope='r', soft_start=4,
          soft_end=6, soft_increment=3.0, counter_init=1, depends_on='p_soft'),

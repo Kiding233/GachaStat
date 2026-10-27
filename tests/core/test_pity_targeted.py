@@ -285,6 +285,10 @@ def test_tau2_requires_two_misses():
     pity.after_draw(_make_ctx(st, 's1', is_featured=False))
     assert st.get('t2', 'fate_points', 0) == 1
 
+    # 关键判别点：第一次歪之后、第二次歪之前，**仍不触发**（旧 guaranteed 短路会在此触发）
+    mid = pity.before_draw(_make_ctx(st, '', rarity=''))
+    assert mid['f1'] == pytest.approx(0.25), 'tau=2 时一歪不触发（guaranteed 旧语义会在此提前触发）'
+
     # 第二歪：命定值 2 >= 2，下一抽必出定轨卡
     pity.after_draw(_make_ctx(st, 's1', is_featured=False))
     assert st.get('t2', 'fate_points', 0) == 2

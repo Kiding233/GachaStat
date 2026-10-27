@@ -1302,3 +1302,32 @@ class TestGuaranteedInitSanitize:
         panel.set_config(config)
         assert panel._pity_defs[0]['guaranteed_init'] is False, 'targeted 行须被清'
         assert panel._pity_defs[1]['guaranteed_init'] is True, '软保底行须保留'
+
+def test_candidate_combo_filtered_by_bound_pool(qapp, tmp_path):
+    """候选 = 该 pity 绑定池 ∩ scope featured（不是全部池 epitomizable_cards 的并集）。"""
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.config_toml import load_toml, save_toml
+    from gacha_simulator.gui.config_panel import ConfigPanel
+
+    seeded = load_toml(_CONFIG_TOML)
+    seeded.banner.banners[0].pools[0].epitomizable_cards = ['limited_ssr_1']
+    seeded.pity.pities = [
+        PityDef(name='tgt_a', btype='targeted', scope='ssr', reset='',
+                pools=('pool_c1.main',), selected_card_init='limited_ssr_1',
+                fate_points_init=1),
+        PityDef(name='tgt_b', btype='targeted', scope='ssr', reset='',
+                pools=('pool_c2.main',), selected_card_init='limited_ssr_2',
+                fate_points_init=2),
+    ]
+    toml_in = tmp_path / 'combo_filter.toml'
+    save_toml(seeded, str(toml_in))
+    store = load_toml(str(toml_in))
+    panel = ConfigPanel()
+    panel._store = store
+    panel._refresh_from_store_impl()
+
+    combo = panel.pity_selected_card_combo
+    items = [combo.itemData(j) for j in range(combo.count())]
+    assert 'limited_ssr_1' in items, items
+    assert 'limited_ssr_2' not in items, (
+        '候选混入了不在 tgt_a 绑定池 pool_c1 featured 内的卡：' + repr(items))

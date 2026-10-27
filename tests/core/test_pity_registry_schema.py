@@ -1142,3 +1142,18 @@ def test_targeted_rejects_guaranteed_init():
             create_behavior(pdef, PityState())
         # 不带该字段可正常构造（preset 本身仍可调用）
         assert preset(PityDef(name='p', btype=btype))['trackers']
+
+
+def test_rotating_family_all_four_inject_initial_guaranteed():
+    """rotating 族 4 个成员都要在直构路径注入 guaranteed_init（2026-10-27 A1 回归）。
+
+    该用例的缺失正是 A1（rotating_soft / rotating_cr_soft 的 flags 被误删）漏网的原因。
+    """
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.pity import create_behavior
+    from gacha_simulator.core.pity_primitives import PityState
+
+    for btype in ('rotating', 'rotating_soft', 'rotating_cr', 'rotating_cr_soft'):
+        st = PityState()
+        create_behavior(PityDef(name='p', btype=btype, guaranteed_init=True), st)
+        assert st.get('p', 'guaranteed') is True, f'{btype} 未注入 guaranteed_init'

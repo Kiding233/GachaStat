@@ -127,6 +127,20 @@ class RetreatConfigBuilder:
             fields_kwargs['counter_init'] = (
                 custom_init if custom_init is not None else pd.counter_init)
             pities.append(PityDef(**fields_kwargs))
+
+        # 2026-10-27：per-banner 定轨（pools=["b1.main"]）在 b1 被截掉后会绑定不到任何剩余池，
+        # 而 PityEngine 对未绑定保底抛 ConfigError；退避配置里这些保底确实不会执行，故裁掉。
+        import fnmatch
+        _remaining_keys = [f"{b.id}.{bp.id}"
+                           for b in truncated.banner.banners for bp in b.pools]
+        _kept = []
+        for pd in pities:
+            _pats = getattr(pd, 'pools', ('*',)) or ('*',)
+            if tuple(_pats) == ('*',) or any(
+                    fnmatch.fnmatch(k, p) for k in _remaining_keys for p in _pats):
+                _kept.append(pd)
+        pities = _kept
+
         truncated.pity = PityConfig(
             enabled=original_store.pity.enabled,
             pities=pities,

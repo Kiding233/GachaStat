@@ -361,8 +361,7 @@ def _preset_rotating_soft(pdef):
         # 顺序同旧 mixin：soft 先算，母类型 Modifier 接收 soft 后的分布
         modifiers=[SoftModifier(_scope, deltas=deltas),                # deltas 经 _soft_deltas_of(pdef)
                    RotatingModifier(_scope)],
-        # 2026-10-27：targeted 族不再有 guaranteed（官方定轨只有命定值）；create_behavior 对
-        # `targeted*` + `guaranteed_init` 直接抛 ConfigError。
+        flags={"guaranteed": pdef.guaranteed_init},
         counters={"counter": pdef.counter_init},
     )
 
@@ -394,18 +393,17 @@ def _preset_rotating_cr_soft(pdef):
         ],
         modifiers=[SoftModifier(_scope, deltas=deltas),
                    RotatingModifier(_scope, extra_flag="cr_intercepted")],
-        # 2026-10-27：targeted 族不再有 guaranteed（官方定轨只有命定值）；create_behavior 对
-        # `targeted*` + `guaranteed_init` 直接抛 ConfigError。
+        flags={"guaranteed": pdef.guaranteed_init},
         counters={"counter": pdef.counter_init},
     )
 
 
 def _preset_targeted(pdef):
-    """定向保底（定轨）preset——`guaranteed` 或「已定轨 ∧ 命定值达阈值」时必出定轨卡。
+    """定向保底（定轨）preset——「已定轨 ∧ 命定值达阈值」时必出定轨卡（2026-10-27 起无 guaranteed）。
 
     | 形参 | 取值来源（§3.2 取值来源表） |
     |------|------------------------------|
-    | `FateTracker` 的 `keys` | 机制语义固定（四个键的写面：`fate_points` / `losses` / `guaranteed` / `lost_rotating`） |
+    | `FateTracker` 的 `keys` | 机制语义固定（三个键的写面：`fate_points` / `losses` / `lost_rotating`；2026-10-27 起无 `guaranteed`） |
     | `SelectedModifier` 的 `tau` | `pdef.fate_threshold`，`None` 回退 **1**（对齐旧 `TargetedBehavior.__init__` 的 `fate_threshold if fate_threshold is not None else 1`，S2a-2 补登行） |
 
     `switch_allowed` / `switch_resets_progress` **不进本 preset**：它们是 GachaService
@@ -1390,7 +1388,9 @@ def _build_pity_state_init(pity_defs, counter_init_overrides=None):
         _TARGETED_TYPES = TARGETED_TYPES
         if getattr(pdef, 'btype', '') in _TARGETED_TYPES:
             sc = getattr(pdef, 'selected_card_init', None)
-            state.set(pdef.name, "selected_card", sc)
+            # 2026-10-27：无条件写入该键（快照的键存在性契约），但 falsy 值归一为 None——
+            # 空串绕过 FateTracker 的 `is None` 早退、被当成「已定轨」持续累积命定值却永不触发。
+            state.set(pdef.name, "selected_card", sc or None)
 
     return state
 
@@ -1556,6 +1556,27 @@ class PityEngine:
                     f"现行 `pools` 口径是全限定键 `{{banner_id}}.{{pool_id}}`，"
                     f"请检查配置里的 `pools` 是否用了裸池名或写错。"
                 )
+
+        # 2026-10-27：直构 `PityDef` 路径的 `selected_card_init` 校验（与 config 层同源）。
+        # 目标必须是**某个绑定池**的 scope featured 卡；否则运行期 `SelectedModifier` 恒不生效，
+        # 保底静默失效（直构路径绕过了 TOML 层的 `_validate_selected_card_init`）。
+        for _pdef in (pity_defs or []):
+            if getattr(_pdef, 'btype', '') not in ('targeted', 'targeted_soft'):
+                continue
+            _sel = getattr(_pdef, 'selected_card_init', None)
+            if not _sel:
+                continue
+            _scope = (getattr(_pdef, 'scope', 'ssr') or 'ssr').lower()
+            _bound_specs = [s for s in self.pool_specs.values()
+                            if getattr(_pdef, 'name', None) in s.pity_names]
+            if not _bound_specs:
+                continue  # 未绑定由上方守卫负责
+            if not any(_sel in ((s.featured_cards or {}).get(_scope) or ())
+                       for s in _bound_specs):
+                from .config_store import ConfigError
+                raise ConfigError(
+                    f"保底 '{_pdef.name}'（type='{_pdef.btype}'）的 selected_card_init='{_sel}' "
+                    f"不是任何绑定池的 scope='{_scope}' featured 卡；定轨目标必须选该池该稀有度的 UP 卡")
 
         # ── P56：构建 depends_on 激活传播图 ──
         self._activation_graph: Dict[str, List[str]] = self._build_activation_graph(

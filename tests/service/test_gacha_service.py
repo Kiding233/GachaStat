@@ -23,7 +23,7 @@ from gacha_simulator.core import (
     Pool, Reward, GachaState, TargetCard, TargetCardSet,
     SmartStrategy, AllPoolsEndCondition,
 )
-from gacha_simulator.core.action import NonDrawAction, WaitAction
+from gacha_simulator.core.action import NonDrawAction, WaitAction, InvalidActionError
 from gacha_simulator.core.config_toml import load_toml, ConfigError
 from gacha_simulator.core.pity import PityState
 from gacha_simulator.core.strategy import Strategy
@@ -963,5 +963,51 @@ def test_channel_a_fills_sim_view():
         assert isinstance(sim, SimView),             f'通道 A 的 sim 实参须是 SimView，实测 {type(sim).__name__}'
         assert callable(getattr(sim, 'owns', None)), 'SimView.owns() 须可调用'
         assert sim.owns('c1') == state.total_holding('c1') == 2,             'sim 须指向当场的那个 GachaState（含初始持有）'
+    finally:
+        os.unlink(path)
+
+
+def test_cancel_clears_fate_points():
+    """取消定轨必须清命定值（官方 :207；原实现只清 selected/lost_rotating/losses）。"""
+    path = _write_targeted_config()
+    try:
+        store = load_toml(path)
+        env = SimulationEnvBuilder.from_config_store(store)
+        banners = {b.id: b for b in env.pools}
+        svc = GachaService(
+            copy.deepcopy(env.pools), _ZeroWaitStrategy(), AllPoolsEndCondition(1.0),
+            TargetCardSet([TargetCard(card_id='c1', pool_ids=['test_pool'],
+                                      quantity_needed=1)]),
+            pity_engine=env.pity_engine)
+        ps = PityState.from_dict(env.pity_state_init)
+        ps.set('epi', 'fate_points', 5)   # 制造非零命定值，否则清零断言恒绿
+        svc._apply_non_draw(
+            NonDrawAction(action_id='cancel_epitomized_path',
+                          params={'pool_id': 'test_pool.main'}),
+            banners, env.pity_engine, ps)
+        assert ps.get('epi', 'fate_points') == 0, '取消定轨未清命定值'
+    finally:
+        os.unlink(path)
+
+
+def test_switch_rejects_non_featured_target():
+    """策略写入的 featured 校验负例：切到池外卡必须被拒（原实现空候选时放行任意卡）。"""
+    path = _write_targeted_config()
+    try:
+        store = load_toml(path)
+        env = SimulationEnvBuilder.from_config_store(store)
+        banners = {b.id: b for b in env.pools}
+        svc = GachaService(
+            copy.deepcopy(env.pools), _ZeroWaitStrategy(), AllPoolsEndCondition(1.0),
+            TargetCardSet([TargetCard(card_id='c1', pool_ids=['test_pool'],
+                                      quantity_needed=1)]),
+            pity_engine=env.pity_engine)
+        ps = PityState.from_dict(env.pity_state_init)
+        with pytest.raises(InvalidActionError):
+            svc._apply_non_draw(
+                NonDrawAction(action_id='switch_epitomized_target',
+                              params={'pool_id': 'test_pool.main', 'card_id': 'ghost'}),
+                banners, env.pity_engine, ps)
+        assert ps.get('epi', 'selected_card') is None, '非法目标不得写入状态'
     finally:
         os.unlink(path)

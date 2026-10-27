@@ -11,6 +11,7 @@ from ..core import (
     ResourceLifecycle, resolve_expire_time,   # P77：资源生命周期
 )
 from ..core.action import NON_DRAW_ACTION_REGISTRY, InvalidActionError
+from ..core.pity_primitives import TARGETED_TYPES
 from ..core.pity import PityEngine, PityState
 from ..core.pool import NO_CARD_ID as _NO_CARD_ID
 from ..core.notifier import Notifier
@@ -281,7 +282,7 @@ class GachaService:
             # (`get_pity_def`)，不受零件侧实现细节影响（S4-3 审查 low）。
             # 注：`Pity` 骨架实际持 `self._btype`；此处不用它只是为免踩旧类口径。
             _pdef = pity_engine.get_pity_def(pname)
-            if getattr(_pdef, 'btype', None) in ('targeted', 'targeted_soft'):
+            if getattr(_pdef, 'btype', None) in TARGETED_TYPES:
                 targeted_name = pname
                 break
         if targeted_name is None:

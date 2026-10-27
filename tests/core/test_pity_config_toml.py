@@ -1240,3 +1240,47 @@ def test_targeted_selected_card_init_warns_when_no_pool_matches():
     store, path = _write_and_load(toml)
     os.unlink(path)
     assert any('未匹配到任何池' in w for w in store.load_warnings), store.load_warnings
+
+
+#: 第二 banner（用于跨 banner 提示与严格多池校验）
+_TWO_BANNER_SUFFIX = '''
+[[banner]]
+id = "test_pool2"
+name = "第二池"
+start_day = 21
+end_day = 42
+
+[[banner.pool]]
+id = "main"
+cost = "draw_resource:160"
+
+[[banner.pool.reward]]
+card_id = "c1"
+probability = 0.5
+rarity = "SSR"
+featured = true
+
+[[banner.pool.reward]]
+card_id = "c3"
+probability = 0.5
+rarity = "SSR"
+featured = false
+'''
+
+
+def test_targeted_cross_banner_warns_per_banner_name():
+    """targeted 绑定多个 banner 时提示「每期一个独立保底名」（命定值跨期不继承）。"""
+    toml = (_BASE_TOML + _TWO_BANNER_SUFFIX
+            + _pity_section('targeted', 'p', selected_card_init='c1', pools=['*']))
+    store, path = _write_and_load(toml)
+    os.unlink(path)
+    assert any('绑定到 2 个 banner' in w for w in store.load_warnings), store.load_warnings
+
+
+def test_targeted_selected_card_init_requires_every_matched_pool():
+    """严格口径：`pools` 匹配到的**每个**池都必须含目标（只含一个池 → ConfigError）。"""
+    toml = (_BASE_TOML + _TWO_BANNER_SUFFIX.replace(
+                'card_id = "c1"', 'card_id = "c9"')
+            + _pity_section('targeted', 'p', selected_card_init='c1', pools=['*']))
+    with pytest.raises(ConfigError):
+        _write_and_load(toml)

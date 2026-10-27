@@ -289,10 +289,12 @@ class WorstImpactAnalyzer:
                 pd.name for pd in (getattr(getattr(self.store, 'pity', None), 'pities', None) or [])
                 if getattr(pd, 'btype', '') in ('targeted', 'targeted_soft')}
             _stripped = []
-            for _name, _ns in pity_state_init.get('data', {}).items():
-                if _name in _targeted_names and _ns.get('selected_card') is not None:
-                    _ns['selected_card'] = None
-                    _stripped.append(_name)
+            for _name in sorted(_targeted_names):
+                _ns = pity_state_init.get('data', {}).get(_name)
+                if _ns is None:
+                    continue
+                _ns['selected_card'] = None
+                _stripped.append(_name)
             if _stripped:
                 logger.warning(
                     "worst_impact：合成池无法表达「每池切换定轨目标」，已把 %s 的 selected_card "
@@ -608,12 +610,24 @@ class WorstImpactAnalyzer:
             return None
 
         from gacha_simulator.core.config_store import PityDef as _PityDef
+        import dataclasses as _dc
+        from gacha_simulator.core.pity_primitives import TARGETED_TYPES as _TARGETED
+        _wi_keys = [f'_worst_impact_pool_{k}.main' for k in range(MAX_POOLS)]
         pity_defs_list = []
         for pd in self.store.pity.pities:
             if not isinstance(pd, _PityDef):
                 continue
-            # shallow copy via dataclass fields
-            pity_defs_list.append(pd)
+            _kw = {f.name: getattr(pd, f.name) for f in _dc.fields(pd)}
+            # 2026-10-27：per-banner 的 pools 是真实 banner 键，与合成池键全部不匹配；
+            # 未绑定会让 PityEngine 抛 ConfigError。合成池语义上「每个池一个」，退化为全池。
+            _pats = _kw.get('pools') or ('*',)
+            if _pats and not any(fnmatch.fnmatch(k, p) for p in _pats for k in _wi_keys):
+                _kw['pools'] = ('*',)
+            # targeted 的定轨目标在合成池里已被改名，与状态快照同步置 None（见
+            # prepare_simulation_config）；否则构造期 featured 校验会拒。
+            if _kw.get('btype') in _TARGETED:
+                _kw['selected_card_init'] = None
+            pity_defs_list.append(_PityDef(**_kw))
 
         state = PityState()
         from gacha_simulator.core.pity import _build_pity_state_init

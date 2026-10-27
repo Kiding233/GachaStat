@@ -851,7 +851,7 @@ class TestDeltaLayer:
 #: 每个 registry 类型一份最小合法 `PityDef` 的公共取值。
 _PRESET_COMMON = dict(soft_start=1, soft_end=3, soft_increment=10.0, threshold=2,
                       counter_init=1, guaranteed_init=False, fate_points_init=1,
-                      selected_card_init='sr_up', fate_threshold=2,
+                      selected_card_init='ssr_up', fate_threshold=2,
                       cr_counter_threshold=3, cr_base_rate=0.0, max_triggers=0)
 
 def _preset_btype_list():
@@ -872,7 +872,8 @@ def test_every_registry_type_runs_without_false_alarm(btype):
     """
     kw = dict(_PRESET_COMMON)
     # `targeted` / `rotating_inverse` 的 scope 取 ssr（前者靠 UP 卡触发，后者方向相反）
-    kw['scope'] = 'ssr' if btype in ('targeted', 'rotating_inverse') else 'sr'
+    kw['scope'] = ('ssr' if btype in ('targeted', 'targeted_soft', 'rotating_inverse')
+                  else 'sr')
     defs = [PityDef(name='p', btype=btype, **kw)]
     engine, state = _engine(invariants=InvariantChecker(enabled=True), pities=defs,
                             spec=_wide_spec(['p']))

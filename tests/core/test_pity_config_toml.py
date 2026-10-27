@@ -1210,3 +1210,33 @@ def test_priority_accepts_range_bounds(good):
         _BASE_TOML + _pity_section('soft_interval', 'p1', priority=good))
     os.unlink(path)
     assert store.pity.pities[0].priority == good
+
+
+# ══════════════════════════════════════════════════════════════════
+# 2026-10-27：定轨目标合法性（selected_card_init ∈ 绑定池 scope featured）
+# ══════════════════════════════════════════════════════════════════
+
+
+def test_targeted_selected_card_init_accepts_featured_card():
+    """目标是该池该 scope 的 featured 卡 → 通过。"""
+    store, path = _write_and_load(
+        _BASE_TOML + _pity_section('targeted', 'p', selected_card_init='c1'))
+    os.unlink(path)
+    assert store.pity.pities[0].selected_card_init == 'c1'
+
+
+@pytest.mark.parametrize('bad', ['c2', 'zzz', '_no_card'])
+def test_targeted_selected_card_init_rejects_illegal_target(bad):
+    """非 featured / 池外卡 / `_no_card` → 加载期 ConfigError（严格口径）。"""
+    toml = _BASE_TOML + _pity_section('targeted', 'p', selected_card_init=bad)
+    with pytest.raises(ConfigError):
+        _write_and_load(toml)
+
+
+def test_targeted_selected_card_init_warns_when_no_pool_matches():
+    """pools 匹配不到任何池 → 只 warning，不硬拒（retreat 截断等场景）。"""
+    toml = _BASE_TOML + _pity_section('targeted', 'p', selected_card_init='c1',
+                                      pools=['nope.*'])
+    store, path = _write_and_load(toml)
+    os.unlink(path)
+    assert any('未匹配到任何池' in w for w in store.load_warnings), store.load_warnings

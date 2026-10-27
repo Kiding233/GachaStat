@@ -290,10 +290,21 @@ class GachaService:
             card_id = action.params.get('card_id')
             if not card_id:
                 raise InvalidActionError("switch_epitomized_target 缺少 'card_id'")
-            epi_cards = getattr(pool, 'epitomizable_cards', [])
+            pity_def = pity_engine.get_pity_def(targeted_name)
+            epi_cards = getattr(pool, 'epitomizable_cards', []) or []
+            # 2026-10-27：定轨目标必须 ∈ 该池 scope 的 featured（官方只能定轨 UP 卡）；
+            # 非空 `epitomizable_cards` 再作收窄（候选集通常 ⊆ featured）。
+            _spec = pity_engine.get_spec(qualified_key)
+            _scope = getattr(pity_def, 'scope', 'ssr') if pity_def else 'ssr'
+            _featured = set()
+            if _spec is not None:
+                _featured = set((_spec.featured_cards or {}).get(_scope, ()) or ())
+            if card_id not in _featured:
+                raise InvalidActionError(
+                    f"卡牌 '{card_id}' 不是池 '{qualified_key}' 的 scope='{_scope}' featured 卡；"
+                    f"定轨目标必须选该池该稀有度的 UP 卡")
             if epi_cards and card_id not in epi_cards:
                 raise InvalidActionError(f"卡牌 '{card_id}' 不在 epitomizable_cards 中")
-            pity_def = pity_engine.get_pity_def(targeted_name)
             if pity_def and not getattr(pity_def, 'switch_allowed', True):
                 raise InvalidActionError(f"保底 '{targeted_name}' 不允许切换目标")
             if pity_def and getattr(pity_def, 'switch_resets_progress', True):

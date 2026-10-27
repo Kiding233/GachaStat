@@ -280,6 +280,24 @@ class WorstImpactAnalyzer:
             if _ps_snapshot is not None:
                 pity_state_init = _ps_snapshot.to_dict()
 
+        # 2026-10-27：合成池把 featured 卡改名成 `_wi_featured_{i}`，原 `selected_card` 必成池外卡；
+        # 且 `PityState` 只有一个 `selected_card`、没有「每池切换目标」机制，改名无法表达 99 池各自
+        # 的定轨目标。故一律置 None：targeted 在本分析中**不生效**（少一层保底 → 需要更多抽），
+        # 与「最差影响」语义一致（保守下界），并登记缺口（P91 / P92 池分模型）。
+        if pity_state_init:
+            _targeted_names = {
+                pd.name for pd in (getattr(getattr(self.store, 'pity', None), 'pities', None) or [])
+                if getattr(pd, 'btype', '') in ('targeted', 'targeted_soft')}
+            _stripped = []
+            for _name, _ns in pity_state_init.get('data', {}).items():
+                if _name in _targeted_names and _ns.get('selected_card') is not None:
+                    _ns['selected_card'] = None
+                    _stripped.append(_name)
+            if _stripped:
+                logger.warning(
+                    "worst_impact：合成池无法表达「每池切换定轨目标」，已把 %s 的 selected_card "
+                    "置 None；targeted 在最差影响分析中不生效（保守下界，缺口已登记）", _stripped)
+
         return {
             'pools': pools,
             'schedule_mgr': schedule_mgr,

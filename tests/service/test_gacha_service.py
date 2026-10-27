@@ -323,7 +323,7 @@ featured = true
 card_id = "c2"
 probability = 0.5
 rarity = "SSR"
-featured = false
+featured = true
 
 [[pity]]
 name = "epi"
@@ -774,7 +774,9 @@ def test_same_rank_cross_scope_targeted_priority_flips_target():
     toml = (_TARGETED_MULTI_TOML
             .replace('    ["SSR"],\n', '    ["UR", "SSR"],\n', 1)
             .replace('name = "epi_sr"', 'name = "epi_ur"', 1)
-            .replace('scope = "sr"', 'scope = "ur"', 1))
+            .replace('scope = "sr"', 'scope = "ur"', 1)
+            # 2026-10-27：目标必须 ∈ scope featured；把 c1 改为 UR featured 使 epi_ur 的定轨合法
+            .replace('rarity = "SSR"', 'rarity = "UR"', 1))
     assert '["UR", "SSR"]' in toml and 'epi_ur' in toml, '前置：改写未生效'
 
     fd, path = tempfile.mkstemp(suffix='.toml')

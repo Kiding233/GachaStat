@@ -1068,3 +1068,32 @@ def test_store_path_narrows_multi_featured_to_single():
     assert len(ids) == len(set(ids)), f'池内出现重复 reward id：{ids}'
     assert ids.count('_wi_featured_0') == 1, ids
     assert len(cfg['target_specs']) == 99, cfg['target_specs']
+
+
+def test_synthetic_pool_targeted_selected_card_stripped(caplog):
+    """2026-10-27：合成池把 featured 改名，targeted 的 `selected_card` 必须置 None。
+
+    99 个合成池各自改名 `_wi_featured_{i}`，改名无法覆盖全部池；`PityState` 只有一个
+    `selected_card`、无「每池切换目标」机制，故一律置 None（targeted 在该分析中不生效
+    = 保守下界），并打一次性 warning。
+    """
+    import logging
+    from pathlib import Path
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.config_toml import load_toml
+    from gacha_simulator.core.worst_impact import WorstImpactAnalyzer
+
+    cfg_path = (Path(__file__).resolve().parents[2]
+                / 'gacha_simulator' / 'config' / 'config.toml')
+    store = load_toml(str(cfg_path))
+    store.pity.pities.append(PityDef(
+        name='epi_w', btype='targeted', scope='ssr', fate_threshold=1,
+        pools=('*',), selected_card_init='limited_ssr'))
+    with caplog.at_level(logging.WARNING):
+        cfg = WorstImpactAnalyzer([], {}, store).prepare_simulation_config(
+            50000.0, require_target=False)
+    ns = cfg['pity_state_init']['data'].get('epi_w')
+    assert ns is not None, 'targeted 保底未进入初始快照'
+    assert ns.get('selected_card') is None, '合成池下 selected_card 必须置 None'
+    assert any('合成池无法表达' in r.message for r in caplog.records), \
+        '置 None 时必须有一次性 warning'

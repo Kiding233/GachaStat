@@ -1069,13 +1069,18 @@ class TestS7aSelectedCardInitBackfill:
         from gacha_simulator.gui.config_panel import ConfigPanel
 
         seeded = load_toml(_CONFIG_TOML)
-        seeded.banner.banners[0].pools[0].epitomizable_cards = [
-            'limited_ssr_1', 'standard_ssr_1']
+        # 只列 pool_c1 分布内的卡（epitomizable_cards ⊆ distribution 是既有校验）；
+        # tgt_b 绑 pool_c2，候选从该池 featured 派生。
+        seeded.banner.banners[0].pools[0].epitomizable_cards = ['limited_ssr_1']
+        # 2026-10-27：加载期校验要求定轨目标 ∈ 绑定池 scope featured；随包池里
+        # pool_c1 的 featured 是 limited_ssr_1、pool_c2 是 limited_ssr_2，故各绑各的池。
         seeded.pity.pities = [
             PityDef(name='tgt_a', btype='targeted', scope='ssr', reset='',
+                    pools=('pool_c1.main',),
                     selected_card_init='limited_ssr_1', fate_points_init=1),
             PityDef(name='tgt_b', btype='targeted', scope='ssr', reset='',
-                    selected_card_init='standard_ssr_1', fate_points_init=2),
+                    pools=('pool_c2.main',),
+                    selected_card_init='limited_ssr_2', fate_points_init=2),
         ]
         toml_in = tmp_path / 'two_targeted.toml'
         save_toml(seeded, str(toml_in))
@@ -1092,18 +1097,18 @@ class TestS7aSelectedCardInitBackfill:
 
         panel = self._panel(tmp_path)
         assert [d['selected_card_init'] for d in panel._pity_defs] == [
-            'limited_ssr_1', 'standard_ssr_1'], (
+            'limited_ssr_1', 'limited_ssr_2'], (
             '首个被选中的 targeted 条目把 selected_card_init 丢成了 None'
             '（combo 尚未填充时 findData 返回 -1，回填未改选）')
 
         panel.apply_to_store()
         assert [p.selected_card_init for p in panel._store.pity.pities] == [
-            'limited_ssr_1', 'standard_ssr_1'], 'apply_to_store 未透传'
+            'limited_ssr_1', 'limited_ssr_2'], 'apply_to_store 未透传'
         toml_out = tmp_path / 'two_targeted_out.toml'
         save_toml(panel._store, str(toml_out))
         assert [p.selected_card_init
                 for p in load_toml(str(toml_out)).pity.pities] == [
-            'limited_ssr_1', 'standard_ssr_1'], 'selected_card_init 未落盘'
+            'limited_ssr_1', 'limited_ssr_2'], 'selected_card_init 未落盘'
 
 
 class TestS7aMaxTriggersRange:

@@ -3223,20 +3223,58 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
         if label:
             label.setVisible(visible)
 
-    def _populate_selected_card_combo(self):
-        """从池子 epitomizable_cards 填充初始定轨下拉框。无配置时仅显示「不定轨」。"""
+    def _current_pity_def(self):
+        """当前选中行的 PityDef dict（无选中时返回 None）。"""
+        row = self.pity_list.currentRow()
+        if 0 <= row < len(self._pity_defs):
+            return self._pity_defs[row]
+        return None
+
+    def _populate_selected_card_combo(self, pd=None, keep=None):
+        """按「该 pity 的绑定池 ∩ scope featured」填充定轨下拉（2026-10-27）。
+
+        旧实现汇总全部池的 `epitomizable_cards`，不按绑定池与 scope 过滤，GUI 能选出
+        该 pity 不该有的卡、保存后被加载期校验拒。无 `pd` 时只显示「不定轨」+ keep。
+        `keep` 落空时原样保留（避免加载时把未列出的取值静默丢成 None）。
+        """
         combo = self.pity_selected_card_combo
-        current_data = combo.currentData()
         combo.blockSignals(True)
         combo.clear()
         combo.addItem("(不定轨)", "")
-        if self._store:
-            for pool in self._store.pools:
-                for cid in getattr(pool, 'epitomizable_cards', []):
-                    combo.addItem(cid, cid)
-        idx = combo.findData(current_data)
-        if idx >= 0:
-            combo.setCurrentIndex(idx)
+        keep_val = keep if keep is not None else (pd or {}).get('selected_card_init')
+        if self._store and pd is not None:
+            import fnmatch
+            scope = str(pd.get('scope') or 'ssr').lower()
+            pats = pd.get('pools') or ('*',)
+            if isinstance(pats, str):
+                pats = (pats,)
+            seen = []
+            for b in getattr(getattr(self._store, 'banner', None), 'banners', []) or []:
+                for bp in getattr(b, 'pools', []) or []:
+                    key = f"{b.id}.{bp.id}"
+                    if not any(fnmatch.fnmatch(key, p) for p in pats):
+                        continue
+                    epi = set(getattr(bp, 'epitomizable_cards', []) or [])
+                    for r in (bp.rewards or []):
+                        if not r.get('featured'):
+                            continue
+                        if str(r.get('rarity', '')).lower() != scope:
+                            continue
+                        cid = r.get('card_id')
+                        if not cid or cid in seen:
+                            continue
+                        if epi and cid not in epi:
+                            continue
+                        seen.append(cid)
+            for cid in seen:
+                combo.addItem(cid, cid)
+        if keep_val:
+            idx = combo.findData(keep_val)
+            if idx >= 0:
+                combo.setCurrentIndex(idx)
+            else:
+                combo.addItem(f"{keep_val}（未列出的取值，原样保留）", keep_val)
+                combo.setCurrentIndex(combo.count() - 1)
         combo.blockSignals(False)
 
     # ── CRUD 操作 ──
@@ -3397,10 +3435,7 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
         # `findData` 返回 -1（不改选），随后统一 flush 把 `currentData() or None`
         # （即空）写进条目，`selected_card_init` 静默丢成 None 并落盘。同类的
         # `pity_depends_combo` / `pity_reset_combo` 都在 findData 前先填充，本处照齐。
-        self._populate_selected_card_combo()
-        idx = self.pity_selected_card_combo.findData(sc)
-        if idx >= 0:
-            self.pity_selected_card_combo.setCurrentIndex(idx)
+        self._populate_selected_card_combo(pd=pd, keep=sc)
 
         self.pity_name_edit.blockSignals(False)
         self.pity_type_combo.blockSignals(False)
@@ -3833,7 +3868,7 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
         self._set_form_row_visible(self.pity_fate_points_spin, is_targeted)
         self._set_form_row_visible(self.pity_selected_card_combo, is_targeted)
         if is_targeted:
-            self._populate_selected_card_combo()
+            self._populate_selected_card_combo(pd=self._current_pity_def())
 
         # 联动校验（§五 5.19 / §一 1.7.2）：`reset='on_effective'` 只在阈值触发型
         # （hard 族）可用，其余 type 配它在 create_behavior 抛 ConfigError。切到非

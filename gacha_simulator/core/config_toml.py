@@ -130,6 +130,9 @@ def _fill_store_from_toml(path: str, store: ConfigStore) -> None:
     # 回填 card_defs.pools：从池子分布逆向推导每张卡属于哪些池子
     _backfill_card_pools(store)
 
+    # 2026-10-27：定轨目标合法性（selected_card_init 必须是绑定池 scope 内的 featured 卡）
+    _validate_selected_card_init(store)
+
     # 2026-10-27：定轨保底跨多 banner 的配置纪律提示（命定值跨期不继承，官方 :206）
     _warn_targeted_cross_banner(store)
 
@@ -2472,6 +2475,48 @@ def _build_card_overflow_map(store: ConfigStore) -> None:
             default_bands = rd.get('overflow_bands', [])
             if default_bands:
                 store.card_overflow_map[card_def.card_id] = list(default_bands)
+
+
+def _validate_selected_card_init(store) -> None:
+    """定轨目标必须是绑定池 `scope` 内的 featured 卡（2026-10-27，严格口径）。
+
+    官方「神铸定轨」只能选当期 UP 卡为目标（手册 :205）。若目标是非 featured 卡或池外卡，
+    运行期 `SelectedModifier` 会「本抽不生效」（不再静默退化为全部 featured），但配置本身
+    就是错的，故在加载期硬拒。`pools` 通配匹配到的**每个**池都必须含该目标（严格）。
+    排除 `_no_card`（资源池/兑换池的占位卡）。匹配不到任何池时只记 warning（retreat 截断
+    等场景可能合法）。
+    """
+    import fnmatch
+    from .config_store import ConfigError
+    banners = getattr(getattr(store, 'banner', None), 'banners', None) or []
+    for pdef in (getattr(getattr(store, 'pity', None), 'pities', None) or []):
+        if getattr(pdef, 'btype', '') not in ('targeted', 'targeted_soft'):
+            continue
+        sel = getattr(pdef, 'selected_card_init', None)
+        if not sel:
+            continue
+        if sel == '_no_card':
+            raise ConfigError(
+                f"保底 '{pdef.name}' 的 selected_card_init='_no_card' 非法：_no_card 是资源池/兑换池占位卡")
+        pats = getattr(pdef, 'pools', ('*',)) or ('*',)
+        scope = getattr(pdef, 'scope', 'ssr')
+        matched = 0
+        for b in banners:
+            for bp in getattr(b, 'pools', []) or []:
+                key = f"{b.id}.{bp.id}"
+                if not any(fnmatch.fnmatch(key, p) for p in pats):
+                    continue
+                matched += 1
+                featured = {r.get('card_id') for r in (bp.rewards or [])
+                            if r.get('featured')
+                            and str(r.get('rarity', '')).lower() == scope}
+                if sel not in featured:
+                    raise ConfigError(
+                        f"保底 '{pdef.name}' 的 selected_card_init='{sel}' 不是池 '{key}' 的 "
+                        f"scope='{scope}' featured 卡；定轨目标必须选该池该稀有度的 UP 卡")
+        if matched == 0:
+            store.load_warnings.append(
+                f"保底 '{pdef.name}' 的 pools={pats!r} 未匹配到任何池；定轨目标 '{sel}' 不会生效")
 
 
 def _warn_targeted_cross_banner(store) -> None:

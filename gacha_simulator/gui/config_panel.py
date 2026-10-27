@@ -7542,6 +7542,18 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
             expr=getattr(self, '_stop_condition_expr', '') or '',
             conditions=getattr(self, '_stop_condition_conditions', None) or [],
         ))
+        # 2026-10-27（B 面 F8）：保底必须绑定至少一个池——pools 全不选或写错的通配会让
+        # PityEngine 抛「未匹配任何池」，而保存侧此前零拦截（保存能过、启动才报）。
+        _pool_keys = [f"{b.get('id', '')}.{p.get('id', '')}"
+                      for b in self._banner_defs for p in b.get('pools', [])]
+        for _pd in self._pity_defs:
+            _pats = _pd.get('pools') or ('*',)
+            if isinstance(_pats, str):
+                _pats = (_pats,)
+            if _pats and not any(fnmatch.fnmatch(k, pat) for k in _pool_keys for pat in _pats):
+                errors.append(
+                    f"保底「{_pd.get('name')}」未绑定任何池（pools={_pats}），引擎会拒绝该配置")
+
         # 2026-10-27：定轨目标合法性（保存 / 启动模拟前拦截，与 config 层同源）。
         # 口径：目标 ∈ 该池 scope 卡集；若池声明 epitomizable_cards 则须 ∈ 该集合；不要求 featured。
         from ..core.pity_primitives import TARGETED_TYPES

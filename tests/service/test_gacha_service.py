@@ -1115,3 +1115,28 @@ def test_non_draw_applies_to_pool_named_in_action():
                 banners, env.pity_engine, ps)
     finally:
         os.unlink(path)
+
+
+def test_cancel_keeps_fate_points_when_switch_does_not_reset():
+    """2026-10-27（C 面 F3）：switch_resets_progress=false 时 cancel 不得清零命定值。"""
+    path = _write_targeted_config()
+    try:
+        # 关闭「切换清进度」：cancel + 重新定轨等价于一次无进度损失的切换
+        store = load_toml(path)
+        store.pity.pities[0].switch_resets_progress = False
+        env = SimulationEnvBuilder.from_config_store(store)
+        banners = {b.id: b for b in env.pools}
+        svc = GachaService(
+            copy.deepcopy(env.pools), _ZeroWaitStrategy(), AllPoolsEndCondition(1.0),
+            TargetCardSet([TargetCard(card_id='c1', pool_ids=['test_pool'],
+                                      quantity_needed=1)]),
+            pity_engine=env.pity_engine)
+        ps = PityState.from_dict(env.pity_state_init)
+        ps.set('epi', 'fate_points', 1)
+        svc._apply_non_draw(
+            NonDrawAction(action_id='cancel_epitomized_path',
+                          params={'pool_id': 'test_pool.main'}),
+            banners, env.pity_engine, ps)
+        assert ps.get('epi', 'fate_points') == 1, 'switch_resets_progress=false 时不得清零'
+    finally:
+        os.unlink(path)

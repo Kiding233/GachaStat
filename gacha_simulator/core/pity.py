@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional, Set
 from .pity_primitives import (  # noqa: F401
     Counter, Flag, DrawInfo, PityContext, LifecycleConfig, PityState,
     _SOFT_TYPES, _HARD_TYPES, _EVENT_DRIVEN_TYPES, _EXTERNAL_STATE_KEYS,
-    ROTATING_FAMILY, TARGETED_TYPES,
+    ROTATING_FAMILY, TARGETED_TYPES, _COUNTER_CONSUMER_TYPES,
     # 2026-10-15（`reset = "on_effective"`）：本抽「是否真的改动了分布」的账本键。
     # 骨架是它唯一的写入方（Modifier 链内），`CounterTracker` 是唯一读取方，
     # 故两处从叶子层取同一对象（与 `_EXTERNAL_STATE_KEYS` 同形）。
@@ -352,7 +352,7 @@ def _preset_rotating_soft(pdef):
         trackers=[
             FlagTracker(scope=_scope, judge="featured",
                         hit="clear", miss="set", flag="guaranteed"),
-            CounterTracker(scope=_scope, reset_on=_scope,
+            CounterTracker(scope=_scope, reset_on=(pdef.reset or _scope),
                            init=pdef.counter_init),
             # ISSUE-407：`X_soft` 命名空间的**唯一产出者**（缺它则 `Lifecycle.
             # initialize` 的推广写入无处落）
@@ -387,7 +387,7 @@ def _preset_rotating_cr_soft(pdef):
                           guard_flag="guaranteed"),
             FlagTracker(scope=_scope, judge="featured",
                         hit="clear", miss="set", flag="guaranteed"),
-            CounterTracker(scope=_scope, reset_on=_scope,
+            CounterTracker(scope=_scope, reset_on=(pdef.reset or _scope),
                            init=pdef.counter_init),
             NamespaceTracker(namespace=f'{pdef.name}_soft'),           # ISSUE-407
         ],
@@ -441,7 +441,7 @@ def _preset_targeted_soft(pdef):
             FateTracker(scope=_scope, judge="selected",
                         hit="clear", miss="accumulate",
                         keys=("fate_points", "losses", "lost_rotating")),
-            CounterTracker(scope=_scope, reset_on=_scope,
+            CounterTracker(scope=_scope, reset_on=(pdef.reset or _scope),
                            init=pdef.counter_init),
             NamespaceTracker(namespace=f'{pdef.name}_soft'),           # ISSUE-407
         ],
@@ -1371,7 +1371,9 @@ def _build_pity_state_init(pity_defs, counter_init_overrides=None):
             cv = counter_init_overrides[pdef.name]
         elif hasattr(pdef, 'counter_init') and pdef.counter_init:
             cv = pdef.counter_init
-        if cv:
+        # 2026-10-27（A 面发现 5）：只有真正消费 counter 的类型才注入，否则会写出三族声明面
+        # 之外的键（targeted + counter_init 时 InvariantChecker 会误报「未声明键」）。
+        if cv and getattr(pdef, 'btype', '') in _COUNTER_CONSUMER_TYPES:
             state.set(pdef.name, "counter", cv)
 
         # guaranteed_init（**仅 rotating 族**初始大保底状态）：2026-10-27 起 targeted 族不再消费
@@ -1381,7 +1383,7 @@ def _build_pity_state_init(pity_defs, counter_init_overrides=None):
             state.set(pdef.name, "guaranteed", True)
         # fate_points_init（targeted 家族初始命定值）
         fp = getattr(pdef, 'fate_points_init', 0)
-        if fp:
+        if fp and getattr(pdef, 'btype', '') in TARGETED_TYPES:
             state.set(pdef.name, "fate_points", fp)
 
         # P56：targeted 家族显式注入 selected_card（初始定轨卡片）
@@ -1846,6 +1848,11 @@ class PityEngine:
         # 按池过滤调度 + P56 声明式依赖传播
         for pname, bh in self._behaviors_for_pool(pool_id):
             bh.after_draw(ctx)
+            # 2026-10-27（A 面发现 4）：未激活的行为不得用 did_fire 传播激活下游——
+            # did_fire 只看本次抽取事实（如「出了 scope」，不看 reset 是否生效），
+            # 不检查本保底是否处于激活态，会把从未激活过的中间节点当成 fired。
+            if not bh._lifecycle.is_active(bh._state, bh._name):
+                continue
             if bh.did_fire(ctx):
                 for dep_name in self._activation_graph.get(bh._name, []):
                     state.set(dep_name, "_active", True)

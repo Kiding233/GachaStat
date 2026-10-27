@@ -216,6 +216,13 @@ _EVENT_DRIVEN_TYPES = frozenset({'rotating', 'targeted', 'targeted_soft',
 ROTATING_FAMILY = frozenset({'rotating', 'rotating_soft', 'rotating_cr', 'rotating_cr_soft'})
 TARGETED_TYPES = frozenset({'targeted', 'targeted_soft'})
 
+# 2026-10-27（A 面发现 5）：真正声明 `counter` 键的类型（`_build_pity_state_init` 的注入白名单）。
+_COUNTER_CONSUMER_TYPES = frozenset({
+    'soft_interval', 'soft_additive', 'soft_step',
+    'hard', 'hard_exclude_owned_skip', 'hard_exclude_owned_any',
+    'rotating_soft', 'rotating_cr_soft', 'targeted_soft',
+})
+
 # ── 外部写入键白名单（S11 审查收口 F3：自编排层下沉，一处声明）──
 #: 三族声明集之外的**外部写入键**白名单。消费面两处：`Pity._check_declared_keys`
 #: 的判据 2（§3.12.2 构造期）与 `InvariantChecker._check_declared_state` 的状态层

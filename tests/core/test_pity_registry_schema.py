@@ -1192,3 +1192,19 @@ def test_engine_accepts_scope_card_not_featured():
                         scope_cards={'ssr': ('up1', 'std1')})
     pdef = PityDef(name='p', btype='targeted', scope='ssr', selected_card_init='std1')
     PityEngine({'k.main': spec}, [pdef], state=PityState())   # 不抛即通过
+
+
+def test_soft_suffix_presets_honor_reset_config():
+    """2026-10-27（A 面）：三个 _soft 后缀 preset 的 reset 不得被 scope 写死覆盖。"""
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.pity import create_behavior
+    from gacha_simulator.core.pity_primitives import PityState
+
+    for btype in ('rotating_soft', 'rotating_cr_soft', 'targeted_soft'):
+        st = PityState()
+        create_behavior(PityDef(name='p', btype=btype, scope='ssr', reset='never'), st)
+        # 直接断言 CounterTracker 的 reset_on 已按配置取 'never'
+        pity = create_behavior(PityDef(name='p', btype=btype, scope='ssr', reset='never'), st)
+        trackers = [tr for tr in pity._trackers if tr.__class__.__name__ == 'CounterTracker']
+        assert trackers, f'{btype} 无 CounterTracker'
+        assert trackers[0]._reset_on == 'never', (btype, trackers[0]._reset_on)

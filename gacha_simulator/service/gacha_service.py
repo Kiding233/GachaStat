@@ -328,8 +328,11 @@ class GachaService:
             pity_state.set(targeted_name, "selected_card", card_id)
         elif action.action_id == 'cancel_epitomized_path':
             pity_state.set(targeted_name, "selected_card", None)
-            # 2026-10-27（官方 :207）：取消定轨后命定值清零（原实现只清 selected/lost_rotating/losses）。
-            pity_state.set(targeted_name, "fate_points", 0)
+            # 2026-10-27（C 面 F3）：原神口径「取消即清零」只适用于 switch_resets_progress=true；
+            # 绝区零音擎回响等「切换不清进度」的机制，cancel + 重新定轨等价于一次切换，不得清进度。
+            _pdef_c = pity_engine.get_pity_def(targeted_name)
+            if _pdef_c is None or getattr(_pdef_c, 'switch_resets_progress', True):
+                pity_state.set(targeted_name, "fate_points", 0)
             pity_state.set(targeted_name, "lost_rotating", False)
             pity_state.set(targeted_name, "losses", 0)
 

@@ -1279,3 +1279,21 @@ class TestResetOnEffectiveTypeLinkage:
             '加载即应回落全部行，否则未选中行会把引擎拒收的配置保存出去')
         assert all(p.get('reset') == ''
                    for p in panel.get_config()['pity']['pities'])
+
+
+class TestGuaranteedInitSanitize:
+    """2026-10-27：targeted 族的 `guaranteed_init` 在加载时全行回落（软保底行保留）。"""
+
+    def test_load_clears_guaranteed_init_for_targeted_rows(self, qapp):
+        panel = _make_panel()
+        config = panel.get_config()
+        base = dict(config['pity']['pities'][0])
+        tgt = dict(base)
+        tgt.update({'name': 'p_tgt', 'btype': 'targeted', 'guaranteed_init': True,
+                    'selected_card_init': None, 'fate_threshold': 1})
+        soft = dict(base)
+        soft.update({'name': 'p_soft', 'btype': 'soft_interval', 'guaranteed_init': True})
+        config['pity']['pities'] = [tgt, soft]
+        panel.set_config(config)
+        assert panel._pity_defs[0]['guaranteed_init'] is False, 'targeted 行须被清'
+        assert panel._pity_defs[1]['guaranteed_init'] is True, '软保底行须保留'

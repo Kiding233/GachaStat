@@ -7760,21 +7760,25 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
         self._update_preview()  # 刷新完成后启动去抖预览（_refreshing=True 期间被跳过）
 
     def _sanitize_pity_defs(self) -> int:
-        """按类型联动规则回退全部行的非法取值（§五 5.19 的多行面）。
+        """按类型联动规则回退全部行的非法取值（§五 5.19 / 2026-10-27 定轨修复的多行面）。
 
-        单行联动只在「选中该行」时触发；未选中行若带非法组合（如非 hard 类型 +
-        `reset='on_effective'`），保存后引擎构造期会拒收。加载即对全部行回落，
-        保证结果不依赖用户是否点过该行。返回被改写的行数。
+        单行联动只在「选中该行」时触发；未选中行若带非法组合（非 hard 类型 +
+        `reset='on_effective'`，或 targeted 族 + `guaranteed_init`），保存后引擎构造期会
+        拒收。加载即对全部行回落，保证结果不依赖用户是否点过该行。返回被改写的行数。
         """
-        from ..core.pity_primitives import _HARD_TYPES
+        from ..core.pity_primitives import _HARD_TYPES, TARGETED_TYPES
         changed = 0
         for pd in self._pity_defs:
             if (pd.get('reset') == 'on_effective'
                     and pd.get('btype') not in _HARD_TYPES):
                 pd['reset'] = ''
                 changed += 1
+            # 2026-10-27：targeted 族不再消费 `guaranteed`，配置该字段会被 create_behavior 硬拒。
+            if (pd.get('guaranteed_init')
+                    and pd.get('btype') in TARGETED_TYPES):
+                pd['guaranteed_init'] = False
+                changed += 1
         return changed
-
     def _refresh_from_store_impl(self):
         store = self._store
 

@@ -404,7 +404,7 @@ class RotatingModifier(Modifier):
 
 
 class NonFeaturedModifier(Modifier):
-    r"""反向轮换保底（G1，`rotating_inverse`）——`forced_loss` 时把 featured 的概率整组搬给非 featured。
+    r"""反向轮换保底（**通用机制补充**，`rotating_inverse`，不对应任何游戏）——`forced_loss` 时把 featured 的概率整组搬给非 featured。
 
     | 项 | 取值（§3.1.2 机制表第 5 行） |
     |----|------------------------------|
@@ -416,7 +416,7 @@ class NonFeaturedModifier(Modifier):
 
     与 `RotatingModifier` 是**同一算子的反向调用**（§3.3 定稿语：「`NonFeaturedModifier`
     复用 `_redistribute_scope` 反向调用」）：A / Q 互换，其余（scope 内重分配、scope 外
-    不动）完全相同。手册场景为幻塔「连中必歪」——出 UP 后下一次 SSR 必非 UP。
+    **2026-10-27 用户裁定**：本算子对应的 `rotating_inverse` 是通用机制补充，**不对应任何游戏的官方实现**，也不作为任何游戏的配置推荐（原「幻塔连中必歪」的绑定已解除，幻塔 G1 维持未覆盖缺口）。
 
     **A 侧取 `declared`（§3.1.2 表的「A 侧形状」列）**：A 是 featured 的补集，会被同
     scope 的夺 UP 算子清空，`p(A) = 0` 时只有按声明权重分配才仍能转移。

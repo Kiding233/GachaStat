@@ -462,7 +462,12 @@ def _preset_targeted_soft(pdef):
 # 「出 UP → 下一次 SSR 必非 UP；出非 UP → 恢复基础比例」与三条类型注册断言。
 
 def _preset_rotating_inverse(pdef):
-    """反向轮换保底（G1，幻塔「连中必歪」）——出 UP 后下一次 SSR 必非 UP。
+    """反向轮换保底（**通用机制补充，不对应任何游戏**）——出 UP 后下一次 SSR 必非 UP。
+
+    **定位（2026-10-27 用户裁定）**：本类型是合理机制的补充，**不对应任何游戏的官方实现**，
+    不作为任何游戏的配置推荐。它此前被误登记为幻塔 G1「连中必歪」的实现；查证后该游戏
+    该机制无官方信源，本类与其解绑（幻塔 G1 维持未覆盖缺口，见手册 §5.4 / §21）。
+    本类的「连 1 次」语义同样无游戏信源，仅为机制库的通用能力。
 
     与 `_preset_rotating` 是**对偶**：`RotatingModifier` 把非 featured 的概率搬给
     featured，本类经 `NonFeaturedModifier` 反向搬运（A / Q 互换，见 §3.1.2 机制表
@@ -1094,7 +1099,7 @@ _BTYPE_ORDER = {
     'hard_exclude_owned_skip': 1, 'hard_exclude_owned_any': 1,
     'rotating_soft': 2, 'rotating_cr': 2, 'rotating_cr_soft': 2,
     'rotating': 3, 'targeted': 3, 'targeted_soft': 3,
-    'rotating_inverse': 3,   # G1 幻塔连中后必歪（ISSUE-105，随 S1a 的集合内容同批）
+    'rotating_inverse': 3,   # 通用机制补充（不对应游戏；ISSUE-105，随 S1a 的集合内容同批）
 }
 
 

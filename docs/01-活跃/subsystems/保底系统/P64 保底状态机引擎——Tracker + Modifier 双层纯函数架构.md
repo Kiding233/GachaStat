@@ -51,7 +51,7 @@ targeted × soft = TargetedSoftBehavior           （mixin 拼）
 
 | 缺口 | 现状核实 | P64 角色 |
 |------|---------|---------|
-| G1 幻塔连中后必歪 | 真缺口——rotating 只支持「歪→必中」，不支持「中→必歪」 | 新增 `ForceNonFeatured` Modifier + inverse preset |
+| G1 幻塔连中后必歪 | 真缺口——rotating 只支持「歪→必中」，不支持「中→必歪」 | 新增 `ForceNonFeatured` Modifier + inverse preset（**2026-10-27 注**：`rotating_inverse` 已解绑为通用机制补充、不对应任何游戏；本行 G1 缺口保留） |
 | G16 幻塔完全不重置 | 单行——[`_should_reset`](gacha_simulator/core/pity.py#L205-L212) 加 `reset="never"` 分支 | **独立先行**（独立 commit，不并 P64） | <!-- REVIEW-R1-FIX: ISSUE-001 -->
 | G19 尘白禁区不歪池 | **✅ 矛盾已解决（2026-09-18 独立调研）**：确认真实机制为「每次出金 100% 为当期 UP」。依据：三个相互独立信源直述同一规则（snowbreak.gg / Steam 社区 / Stage1st）+ 期望值数学自洽（不歪池综合出金率 1.24% 时拿 UP 期望约 80.6 抽，与米池的 80.65 抽相等；若提前出金仅 50% 为 UP，期望应约 121 抽，与三方实测数据冲突）+ 官方对米池必写「占出率 50%」而对特选池从不写该条款的对比。手册已据此修正：§15.3 配置由 `hard(target_featured=true)` 改为 `targeted(fate_threshold=0)` 加 `selected_card_init`；§15.4「165 箱当前无此机制」改为「P58 已覆盖」；§21 G19 行同步 | **已处置**；顺带发现手册全部 `targeted` 配置均缺 `selected_card`（见下方注） |
 
@@ -1392,7 +1392,7 @@ class RotatingModifier(Modifier):
 
 ### 3.3 G1 inverse preset（新增）
 
-幻塔连中必歪：出 UP 后下一次 SSR 必非 UP。与 rotating 对偶：
+（**2026-10-27 注：`rotating_inverse` 是通用机制补充，不对应任何游戏**）幻塔连中必歪：出 UP 后下一次 SSR 必非 UP。与 rotating 对偶：
 
 ```python
 def _preset_rotating_inverse(pdef):          # ISSUE-030：形参 pdef；ISSUE-031：条件外置形态
@@ -1411,7 +1411,7 @@ def _preset_rotating_inverse(pdef):          # ISSUE-030：形参 pdef；ISSUE-0
 <!-- REVIEW-FIX-PREV: ISSUE-031 -->
 <!-- REVIEW-FIX-PREV: ISSUE-301 -->
 
-注册为 `rotating_inverse`（display_name「反向轮换保底（连中必歪）」）。`NonFeaturedModifier` 复用 `_redistribute_scope` 反向调用。**条件内联（2026-10-06 随 §3.14 改判，2026-10-08 同步）**——`NonFeaturedModifier` 本身**无 `flag` 形参**，触发条件写在其 `compute_delta()` 开头（原写「由外层 `ConditionalModifier` 承载，见 §3.14.6」，该包装器与那个小节均已随改判删除）。
+注册为 `rotating_inverse`（display_name「反向轮换保底（连中必歪）」；**2026-10-27 注：通用机制补充，不对应任何游戏**）。`NonFeaturedModifier` 复用 `_redistribute_scope` 反向调用。**条件内联（2026-10-06 随 §3.14 改判，2026-10-08 同步）**——`NonFeaturedModifier` 本身**无 `flag` 形参**，触发条件写在其 `compute_delta()` 开头（原写「由外层 `ConditionalModifier` 承载，见 §3.14.6」，该包装器与那个小节均已随改判删除）。
 
 <!-- REVIEW-FIX-PREV: ISSUE-105 -->
 **三处类型注册（ISSUE-105，强制，2026-09-22 补）**：`rotating_inverse` 不只是「多一个 registry 条目」，它必须同时进入**两个类型集合**与**一个排序表**，缺任一处即静默失效：

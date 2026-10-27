@@ -323,7 +323,7 @@ featured = true
 card_id = "c2"
 probability = 0.5
 rarity = "SSR"
-featured = true
+featured = false
 
 [[pity]]
 name = "epi"
@@ -990,8 +990,8 @@ def test_cancel_clears_fate_points():
         os.unlink(path)
 
 
-def test_switch_rejects_non_featured_target():
-    """策略写入的 featured 校验负例：切到池外卡必须被拒（原实现空候选时放行任意卡）。"""
+def test_switch_rejects_out_of_pool_target():
+    """策略写入的 scope 卡集校验负例：切到池外卡必须被拒（原实现空候选时放行任意卡）。"""
     path = _write_targeted_config()
     try:
         store = load_toml(path)
@@ -1009,5 +1009,109 @@ def test_switch_rejects_non_featured_target():
                               params={'pool_id': 'test_pool.main', 'card_id': 'ghost'}),
                 banners, env.pity_engine, ps)
         assert ps.get('epi', 'selected_card') is None, '非法目标不得写入状态'
+    finally:
+        os.unlink(path)
+
+
+def test_switch_accepts_scope_card_not_featured():
+    """正例：scope 内非 featured 卡可以作定轨目标（自选类机制，2026-10-27 口径）。"""
+    path = _write_targeted_config()
+    try:
+        store = load_toml(path)
+        env = SimulationEnvBuilder.from_config_store(store)
+        banners = {b.id: b for b in env.pools}
+        svc = GachaService(
+            copy.deepcopy(env.pools), _ZeroWaitStrategy(), AllPoolsEndCondition(1.0),
+            TargetCardSet([TargetCard(card_id='c2', pool_ids=['test_pool'],
+                                      quantity_needed=1)]),
+            pity_engine=env.pity_engine)
+        ps = PityState.from_dict(env.pity_state_init)
+        svc._apply_non_draw(
+            NonDrawAction(action_id='switch_epitomized_target',
+                          params={'pool_id': 'test_pool.main', 'card_id': 'c2'}),
+            banners, env.pity_engine, ps)
+        assert ps.get('epi', 'selected_card') == 'c2', ps.data.get('epi')
+    finally:
+        os.unlink(path)
+
+
+_TWO_POOL_TOML = '''[meta]
+version = "2.3.0"
+
+[rarities]
+ranks = [
+    ["SSR"],
+    ["SR"],
+    ["R"],
+]
+
+[[banner]]
+id = "b1"
+name = "两池"
+start_day = 0
+end_day = 21
+
+[[banner.pool]]
+id = "main"
+cost = "draw_resource:160"
+
+[[banner.pool.reward]]
+card_id = "up1"
+probability = 1.0
+rarity = "SSR"
+featured = true
+
+[[banner.pool]]
+id = "step2"
+cost = "draw_resource:160"
+
+[[banner.pool.reward]]
+card_id = "up1"
+probability = 1.0
+rarity = "SSR"
+featured = true
+
+[[pity]]
+name = "epi_main"
+type = "targeted"
+scope = "ssr"
+fate_threshold = 1
+pools = ["b1.main"]
+
+[[pity]]
+name = "epi_step2"
+type = "targeted"
+scope = "ssr"
+fate_threshold = 1
+pools = ["b1.step2"]
+'''
+
+
+def test_non_draw_applies_to_pool_named_in_action():
+    """2026-10-27（B 面 F2）：指定池时作用于指定池，不再静默落到 active_pool。"""
+    fd, path = tempfile.mkstemp(suffix='.toml')
+    with os.fdopen(fd, 'w', encoding='utf-8') as f:
+        f.write(_TWO_POOL_TOML)
+    try:
+        store = load_toml(path)
+        env = SimulationEnvBuilder.from_config_store(store)
+        banners = {b.id: b for b in env.pools}
+        svc = GachaService(
+            copy.deepcopy(env.pools), _ZeroWaitStrategy(), AllPoolsEndCondition(1.0),
+            TargetCardSet([TargetCard(card_id='up1', pool_ids=['b1'],
+                                      quantity_needed=1)]),
+            pity_engine=env.pity_engine)
+        ps = PityState.from_dict(env.pity_state_init)
+        svc._apply_non_draw(
+            NonDrawAction(action_id='switch_epitomized_target',
+                          params={'pool_id': 'b1.step2', 'card_id': 'up1'}),
+            banners, env.pity_engine, ps)
+        assert ps.get('epi_step2', 'selected_card') == 'up1', ps.data.get('epi_step2')
+        assert ps.data.get('epi_main', {}).get('selected_card') is None, ps.data.get('epi_main')
+        with pytest.raises(InvalidActionError):
+            svc._apply_non_draw(
+                NonDrawAction(action_id='switch_epitomized_target',
+                              params={'pool_id': 'b1.ghost', 'card_id': 'up1'}),
+                banners, env.pity_engine, ps)
     finally:
         os.unlink(path)

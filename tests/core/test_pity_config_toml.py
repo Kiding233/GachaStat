@@ -1284,3 +1284,19 @@ def test_targeted_selected_card_init_requires_every_matched_pool():
             + _pity_section('targeted', 'p', selected_card_init='c1', pools=['*']))
     with pytest.raises(ConfigError):
         _write_and_load(toml)
+
+
+def test_selected_card_init_empty_string_is_treated_as_unset():
+    """空串 selected_card_init 与直构路径同口径：视为「未定轨」，不硬拒、不写入状态。"""
+    toml = _BASE_TOML + _pity_section('targeted', 'p', selected_card_init='')
+    store, path = _write_and_load(toml)
+    os.unlink(path)
+    assert store.pity.pities[0].selected_card_init in (None, '')
+
+
+def test_targeted_selected_card_init_accepts_non_featured_scope_card():
+    """正例：scope 内非 featured 卡可以作定轨目标（自选类机制，2026-10-27 口径）。"""
+    store, path = _write_and_load(
+        _BASE_TOML + _pity_section('targeted', 'p', selected_card_init='c2'))
+    os.unlink(path)
+    assert store.pity.pities[0].selected_card_init == 'c2'

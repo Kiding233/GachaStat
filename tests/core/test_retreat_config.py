@@ -515,3 +515,23 @@ def test_truncate_drops_pity_bound_to_removed_banner():
         pity_counter_init={})
     assert [p.name for p in truncated.pity.pities] == ['soft_pity'], \
         [p.name for p in truncated.pity.pities]
+
+
+def test_truncate_drops_pity_whose_depends_on_was_cut():
+    """2026-10-27（B 面 F3）：depends_on 指向被裁保底时级联裁掉，避免引擎构造 ConfigError。"""
+    store = _make_store_with_3_pools()
+    store.pity.pities = [
+        PityDef(name='base_pity', btype='hard', scope='ssr', threshold=10,
+                pools=('pool_1.main',)),
+        PityDef(name='dep_pity', btype='soft_interval', scope='ssr',
+                soft_start=74, soft_end=90, depends_on='base_pity',
+                pools=('pool_3.main',)),
+    ]
+    truncated = RetreatConfigBuilder.build(
+        original_store=store, from_pool_id='pool_2',
+        initial_resources={'draw_resource': 5000},
+        pity_counter_init={})
+    # 依赖被裁 → 该条目自身也必须级联裁掉（否则引擎激活图构造失败）
+    assert truncated.pity.pities == [], [p.name for p in truncated.pity.pities]
+    from gacha_simulator.service.batch_simulator import SimulationEnvBuilder
+    SimulationEnvBuilder.from_config_store(truncated)

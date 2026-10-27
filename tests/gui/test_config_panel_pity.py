@@ -977,7 +977,7 @@ class TestPityDetailBackfillIsolation:
 _S7A_DYN_CASES = [
     ('targeted', {'fate_threshold': 2, 'switch_allowed': False,
                   'switch_resets_progress': False}),
-    ('rotating_cr', {'cr_counter_threshold': 4, 'cr_base_rate': 12.0}),
+    ('rotating_cr', {'cr_counter_threshold': 4, 'cr_base_rate': 0.12}),
 ]
 
 
@@ -1331,3 +1331,22 @@ def test_candidate_combo_filtered_by_bound_pool(qapp, tmp_path):
     assert 'limited_ssr_1' in items, items
     assert 'limited_ssr_2' not in items, (
         '候选混入了不在 tgt_a 绑定池 pool_c1 featured 内的卡：' + repr(items))
+
+
+def test_apply_to_store_preserves_card_level_overflow_bands(qapp):
+    """2026-10-27（B 面 F1）：GUI apply_to_store 不得丢掉卡片级 overflow_bands。"""
+    from gacha_simulator.core.config_store import OverflowBand
+    from gacha_simulator.core.config_toml import load_toml
+    from gacha_simulator.gui.config_panel import ConfigPanel
+
+    store = load_toml(_CONFIG_TOML)
+    bands = [OverflowBand(min=1, max=1, resources={'token': 2}),
+             OverflowBand(min=2, max=None, resources={'token': 1})]
+    store.card_defs[0].overflow_bands = list(bands)
+    panel = ConfigPanel()
+    panel._store = store
+    panel._refresh_from_store_impl()
+    assert panel._card_defs[0].get('overflow_bands'), '读侧丢字段'
+    panel.apply_to_store()
+    assert panel._store.card_defs[0].overflow_bands == bands, \
+        panel._store.card_defs[0].overflow_bands

@@ -2494,8 +2494,7 @@ def _validate_selected_card_init(store) -> None:
         if getattr(pdef, 'btype', '') not in TARGETED_TYPES:
             continue
         sel = getattr(pdef, 'selected_card_init', None)
-        if sel is None:  # 2026-10-27：'' / 0 等 falsy 视为「未定轨」（不写入 state，见 _build_pity_state_init）
-            continue
+        if not sel:  # 2026-10-27：'' / 0 等 falsy 视为「未定轨」（与 _build_pity_state_init / PityEngine 同口径）
             continue
         if sel == '_no_card':
             raise ConfigError(

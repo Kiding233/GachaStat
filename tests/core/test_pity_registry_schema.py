@@ -1174,7 +1174,21 @@ def test_engine_rejects_selected_card_not_featured():
     from gacha_simulator.core.config_store import ConfigError, PityDef
     from gacha_simulator.core.pity import PityEngine, PoolPitySpec
 
-    spec = PoolPitySpec(pity_names=['p'], featured_cards={'ssr': ('up1',)})
+    # 2026-10-27（D 面复核）：必须同时给 scope_cards——只给 featured_cards 时空集让
+    # 「任何目标都被拒」，用例退化为「抛了 ConfigError 就算过」的假阳性。
+    spec = PoolPitySpec(pity_names=['p'], featured_cards={'ssr': ('up1',)},
+                        scope_cards={'ssr': ('up1', 'std1')})
     pdef = PityDef(name='p', btype='targeted', scope='ssr', selected_card_init='ghost')
     with pytest.raises(ConfigError):
         PityEngine({'k.main': spec}, [pdef])
+
+
+def test_engine_accepts_scope_card_not_featured():
+    """正例：scope 内非 featured 卡可以作定轨目标（自选类机制，D 面发现 1）。"""
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.pity import PityEngine, PoolPitySpec
+
+    spec = PoolPitySpec(pity_names=['p'], featured_cards={'ssr': ('up1',)},
+                        scope_cards={'ssr': ('up1', 'std1')})
+    pdef = PityDef(name='p', btype='targeted', scope='ssr', selected_card_init='std1')
+    PityEngine({'k.main': spec}, [pdef], state=PityState())   # 不抛即通过

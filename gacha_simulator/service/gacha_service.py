@@ -268,8 +268,23 @@ class GachaService:
             banner = self._pool_id_to_banner.get(pool_id)
         if banner is None:
             raise InvalidActionError(f"NonDrawAction 引用了不存在的池子 '{pool_id}'")
-        pool = banner.active_pool
-        qualified_key = f"{banner.id}.{banner.active_pool_id}"
+        # 2026-10-27（B 面 F2）：pool_id 的池段必须落在本 banner 内；指定池则作用于**指定池**，
+        # 不再静默落到 active_pool（多池 banner 下会把保底状态写进错误的命名空间）。
+        pool_key = None
+        if banner_id:
+            _pid = action.params.get('pool_id') or ''
+            pool_key = _pid.split('.', 1)[1] if '.' in _pid else _pid
+        elif '.' in pool_id:
+            pool_key = pool_id.split('.', 1)[1]
+        if pool_key:
+            if pool_key not in banner.pools:
+                raise InvalidActionError(
+                    f"NonDrawAction 的 pool_id='{pool_id}' 中池段 '{pool_key}' 不属于 banner '{banner.id}'")
+            pool = banner.pools[pool_key]
+            qualified_key = f"{banner.id}.{pool_key}"
+        else:
+            pool = banner.active_pool
+            qualified_key = f"{banner.id}.{banner.active_pool_id}"
         targeted_name = None
         for pname, _bh in pity_engine.get_behaviors_for_pool(qualified_key):
             # P64 S4-3：判据由旧类 `isinstance(bh, TargetedBehavior)` 改为按 `btype`

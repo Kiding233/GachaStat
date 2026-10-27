@@ -3055,12 +3055,24 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
                     w.setCurrentIndex(idx)
             elif widget_cls is QSpinBox:
                 w = QSpinBox()
-                w.setRange(*kwargs.get('range', (1, 999)))
+                # 2026-10-27（A 面）：量程以 registry 声明的 min/max 为准——固定 range 会把
+                # `fate_threshold=0`（G19「定轨即必出」）钳成 1，改变概率语义。
+                _lo, _hi = kwargs.get('range', (1, 999))
+                if pmeta.get('min') is not None:
+                    _lo = int(pmeta['min'])
+                if pmeta.get('max') is not None:
+                    _hi = int(pmeta['max'])
+                w.setRange(_lo, _hi)
                 default = pmeta.get('default', kwargs.get('value', 0))
                 w.setValue(int(default) if default else 0)
             elif widget_cls is QDoubleSpinBox:
                 w = QDoubleSpinBox()
-                w.setRange(*kwargs.get('range', (0.1, 1000.0)))
+                _lo, _hi = kwargs.get('range', (0.1, 1000.0))
+                if pmeta.get('min') is not None:
+                    _lo = float(pmeta['min'])
+                if pmeta.get('max') is not None:
+                    _hi = float(pmeta['max'])
+                w.setRange(_lo, _hi)
                 w.setDecimals(kwargs.get('decimals', 2))
                 w.setSingleStep(kwargs.get('singleStep', 1.0))
                 default = pmeta.get('default', kwargs.get('value', 1.0))
@@ -6778,7 +6790,10 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
         card_defs = [{'card_id': cd.card_id, 'name': cd.name, 'rarity': cd.rarity, 'pools': cd.pools,
                       'initial_count': getattr(cd, 'initial_count', 0),
                       'tags': getattr(cd, 'tags', {}),
-                      'list_tags': getattr(cd, 'list_tags', {})}
+                      'list_tags': getattr(cd, 'list_tags', {}),
+                      # 2026-10-27（B 面 F1）：卡片级溢出分段表无 GUI 编辑器，但必须原样透传，
+                      # 否则 apply_to_store 会把它清成 None、页签编辑再按稀有度默认覆盖。
+                      'overflow_bands': getattr(cd, 'overflow_bands', None)}
                      for cd in store.card_defs]
 
         resource_defs = [{'resource_id': rid, 'display_name': name,
@@ -7068,6 +7083,8 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
                 initial_count=cd.get('initial_count', 0),
                 tags=cd.get('tags', {}),
                 list_tags=cd.get('list_tags', {}),
+                # 2026-10-27（B 面 F1）：透传卡片级溢出分段表（见读侧注释）。
+                overflow_bands=cd.get('overflow_bands'),
             ))
 
         for rd in config.get('resource_defs', []):
@@ -7659,6 +7676,8 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
                 initial_count=cd.get('initial_count', 0),
                 tags=cd.get('tags', {}),
                 list_tags=cd.get('list_tags', {}),
+                # 2026-10-27（B 面 F1）：透传卡片级溢出分段表（见读侧注释）。
+                overflow_bands=cd.get('overflow_bands'),
             ))
 
         store.resource_defs = {}
@@ -7940,7 +7959,8 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
         card_data = [{'card_id': cd.card_id, 'name': cd.name, 'rarity': cd.rarity, 'pools': cd.pools,
                       'initial_count': getattr(cd, 'initial_count', 0),
                       'tags': getattr(cd, 'tags', {}),
-                      'list_tags': getattr(cd, 'list_tags', {})}
+                      'list_tags': getattr(cd, 'list_tags', {}),
+                      'overflow_bands': getattr(cd, 'overflow_bands', None)}
                      for cd in store.card_defs]
         self.set_card_defs(card_data)
 

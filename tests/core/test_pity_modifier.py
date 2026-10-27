@@ -646,6 +646,13 @@ class TestSelectedModifier:
                       _view(selected_card='ssr_up')) is not None, 'tau=0 定轨即必出'
         assert _delta(SelectedModifier(SCOPE, tau=0), _View()) is None, '未定轨时 tau=0 不得触发'
 
+    def test_selected_scope_card_not_featured_triggers(self):
+        """正例：scope 内非 featured 卡作目标也要生效（自选类机制，2026-10-27 口径）。"""
+        ctx = self._two_up_ctx()
+        out = _applied(SelectedModifier(SCOPE, tau=1),
+                       _view(selected_card='s1', fate_points=1), ctx=ctx)
+        assert out['s1'] == pytest.approx(1.0), '非 featured 但 scope 内的目标应生效'
+
     def test_state_keys_declare_selected_card(self):
         """`state_keys()` 须含读键 `selected_card`（§3.1.1 的 Modifier 行：读键就申报）。"""
         assert SelectedModifier(SCOPE).state_keys() == \

@@ -141,6 +141,25 @@ class RetreatConfigBuilder:
                 _kept.append(pd)
         pities = _kept
 
+        # 2026-10-27（B 面 F3）：级联裁掉 depends_on 指向已裁保底的条目——否则 PityEngine
+        # 的激活图构造会因「引用了不存在的 behavior」直接 ConfigError，退路搜索不可用。
+        # 只对「原本存在但被裁掉」的依赖级联裁剪；指向从未存在的名字保持原样（由引擎报错，
+        # 与原行为一致，避免把非法配置静默修好）。
+        _original_names = {pd.name for pd in original_store.pity.pities}
+        _names = {pd.name for pd in pities}
+        _changed = True
+        while _changed:
+            _changed = False
+            _keep2 = []
+            for pd in pities:
+                _dep = getattr(pd, 'depends_on', None)
+                if _dep and _dep in _original_names and _dep not in _names:
+                    _changed = True
+                    continue
+                _keep2.append(pd)
+            pities = _keep2
+            _names = {p.name for p in pities}
+
         truncated.pity = PityConfig(
             enabled=original_store.pity.enabled,
             pities=pities,

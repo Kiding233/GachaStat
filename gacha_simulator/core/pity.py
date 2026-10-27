@@ -613,7 +613,7 @@ BEHAVIOR_REGISTRY: Dict[str, dict] = {
         "default_scope": "ssr",
         "params": {
             "cr_counter_threshold": {"type": "int",   "display_name": "CR 计数器阈值", "default": 3,  "min": 1},
-            "cr_base_rate":         {"type": "float", "display_name": "基础递增率(%)",  "default": 5.0, "min": 0.0},
+            "cr_base_rate":         {"type": "float", "display_name": "基础触发率(0-1 分数)", "default": 0.018, "min": 0.0, "max": 1.0},
         },
     },
     "rotating_cr_soft": {
@@ -623,7 +623,7 @@ BEHAVIOR_REGISTRY: Dict[str, dict] = {
         "default_scope": "ssr",
         "params": {
             "cr_counter_threshold": {"type": "int",   "display_name": "CR 计数器阈值", "default": 3,  "min": 1},
-            "cr_base_rate":         {"type": "float", "display_name": "基础递增率(%)",  "default": 5.0, "min": 0.0},
+            "cr_base_rate":         {"type": "float", "display_name": "基础触发率(0-1 分数)", "default": 0.018, "min": 0.0, "max": 1.0},
             "start":                {"type": "int",   "display_name": "起始抽数",      "default": 50, "min": 1},
             "increment":            {"type": "float", "display_name": "每抽增量(%)",    "default": 5.0, "min": 0.1},
         },

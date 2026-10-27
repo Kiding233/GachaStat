@@ -204,11 +204,17 @@ _SOFT_TYPES = frozenset({'soft_interval', 'soft_additive', 'soft_step'})
 # 而它们本是互斥的一对并列假设（不该同池共存）。
 _HARD_TYPES = frozenset({'hard', 'hard_exclude_owned_skip',
                          'hard_exclude_owned_any'})
-# ISSUE-105：`rotating_inverse`（G1 幻塔连中后必歪）是**事件驱动型**，故本集合的
+# ISSUE-105：`rotating_inverse`（通用机制补充，不对应任何游戏）是**事件驱动型**，故本集合的
 # 内容须追加它，不是原样迁移。落地先于该类型的注册（S6a），提前列出无副作用。
 _EVENT_DRIVEN_TYPES = frozenset({'rotating', 'targeted', 'targeted_soft',
                                  'rotating_cr', 'rotating_cr_soft', 'rotating_soft',
                                  'rotating_inverse'})
+
+# 2026-10-27：rotating 族（4 成员）与 targeted 族的显式集合，供 `_build_pity_state_init`、
+# GUI 类型联动等多处共用；**不要**用 `_EVENT_DRIVEN_TYPES` 代替 rotating 族——后者含
+# `rotating_inverse`，而它的 preset 只声明 `forced_loss`、不消费 `guaranteed`。
+ROTATING_FAMILY = frozenset({'rotating', 'rotating_soft', 'rotating_cr', 'rotating_cr_soft'})
+TARGETED_TYPES = frozenset({'targeted', 'targeted_soft'})
 
 # ── 外部写入键白名单（S11 审查收口 F3：自编排层下沉，一处声明）──
 #: 三族声明集之外的**外部写入键**白名单。消费面两处：`Pity._check_declared_keys`

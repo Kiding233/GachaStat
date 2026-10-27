@@ -93,14 +93,14 @@ class TestTargetedPity:
     """定轨：selected_card 锁定目标 + fate_points 累积。"""
 
     def test_hit_selected_card_resets_all(self, state):
-        """命中 selected_card → fate_points 清零 + guaranteed 清除 + losses 重置。"""
+        """命中 selected_card → fate_points 清零 + losses 重置（2026-10-27 起无 guaranteed）。"""
         pity = _make(state, 'targeted', 'test_tgt', fate_threshold=1)
         state.set('test_tgt', 'selected_card', 'f1')
 
         # 先歪一次
         pity.after_draw(_make_ctx(state, 's1', is_featured=False))
         assert state.get('test_tgt', 'fate_points', 0) == 1
-        assert state.get('test_tgt', 'guaranteed', False) is True
+        assert state.get('test_tgt', 'guaranteed', False) is False, 'targeted 不再有 guaranteed'
 
         # 命中目标
         pity.after_draw(_make_ctx(state, 'f1', is_featured=True))
@@ -109,13 +109,13 @@ class TestTargetedPity:
         assert state.get('test_tgt', 'losses', 0) == 0
 
     def test_miss_accumulates_fate_points(self, state):
-        """歪非目标 SSR → fate_points++ + guaranteed 翻转 + losses++。"""
+        """歪非目标 SSR → fate_points++ + lost_rotating 置位 + losses++（不再翻 guaranteed）。"""
         pity = _make(state, 'targeted', 'test_tgt', fate_threshold=1)
         state.set('test_tgt', 'selected_card', 'f1')
 
         pity.after_draw(_make_ctx(state, 's1', is_featured=False))
         assert state.get('test_tgt', 'fate_points', 0) == 1
-        assert state.get('test_tgt', 'guaranteed', False) is True
+        assert state.get('test_tgt', 'guaranteed', False) is False, 'targeted 不再有 guaranteed'
         assert state.get('test_tgt', 'lost_rotating', False) is True
         assert state.get('test_tgt', 'losses', 0) == 1
 
@@ -156,11 +156,11 @@ class TestTargetedPity:
         result = pity.before_draw(ctx)
         assert result == {'f1': 0.25, 'f2': 0.25, 's1': 0.25, 's2': 0.25}
 
-    def test_guaranteed_targets_selected_card_slot(self, state):
-        """大保底状态：全部概率收窄到 `selected_card`（单卡定向）。"""
+    def test_fate_full_targets_selected_card_slot(self, state):
+        """命定值达阈值：全部概率收窄到 `selected_card`（单卡定向）。"""
         pity = _make(state, 'targeted', 'test_tgt', fate_threshold=1)
         state.set('test_tgt', 'selected_card', 'f1')
-        state.set('test_tgt', 'guaranteed', True)
+        state.set('test_tgt', 'fate_points', 1)   # 2026-10-27：不再用 guaranteed 触发
 
         ctx = _make_ctx(state, '', rarity='')
         result = pity.before_draw(ctx)
@@ -263,4 +263,30 @@ class TestTargetedSoftPity:
         # 歪一次
         pity.after_draw(_make_ctx(state, 's1', is_featured=False))
         assert state.get('test_ts', 'fate_points', 0) == 1
-        assert state.get('test_ts', 'guaranteed', False) is True
+        assert state.get('test_ts', 'guaranteed', False) is False, 'targeted_soft 不再有 guaranteed'
+
+
+def test_tau2_requires_two_misses():
+    """2026-10-27：tau=2 时一歪不触发、两歪才触发（原实现被 guaranteed 短路）。"""
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.pity import create_behavior
+    from gacha_simulator.core.pity_primitives import PityState
+
+    st = PityState()
+    pity = create_behavior(PityDef(name='t2', btype='targeted', scope='ssr',
+                                   fate_threshold=2), st)
+    pity._rebind_state(st)          # 骨架不在构造期绑定零件 Counter/Flag
+    st.set('t2', 'selected_card', 'f1')
+
+    # 第一歪：命定值 1 < 2，分布不变
+    ctx0 = _make_ctx(st, '', rarity='')
+    before = pity.before_draw(ctx0)
+    assert before['f1'] == pytest.approx(0.25), 'tau=2 时一歪不触发'
+    pity.after_draw(_make_ctx(st, 's1', is_featured=False))
+    assert st.get('t2', 'fate_points', 0) == 1
+
+    # 第二歪：命定值 2 >= 2，下一抽必出定轨卡
+    pity.after_draw(_make_ctx(st, 's1', is_featured=False))
+    assert st.get('t2', 'fate_points', 0) == 2
+    out = pity.before_draw(_make_ctx(st, '', rarity=''))
+    assert out['f1'] == pytest.approx(1.0), '命定值满后必出定轨卡'

@@ -371,10 +371,10 @@ _TRACKER_SPECS: Dict[str, _TrackerSpec] = {
             state_probs=[0.0, 0.0, 0.5, 1.0],
             flag='cr_intercepted', guard_flag='guaranteed')),
     'fate': _TrackerSpec(
-        ('fate_points', 'losses', 'guaranteed', 'lost_rotating'),
+        ('fate_points', 'losses', 'lost_rotating'),
         lambda rng, scope, name: FateTracker(
             scope=scope, judge='selected', hit='clear', miss='accumulate',
-            keys=('fate_points', 'losses', 'guaranteed', 'lost_rotating'))),
+            keys=('fate_points', 'losses', 'lost_rotating'))),
     'namespace': _TrackerSpec(
         (), lambda rng, scope, name: NamespaceTracker(namespace=f'{name}_soft')),
 }
@@ -401,8 +401,8 @@ _MODIFIER_SPECS: Dict[str, _ModifierSpec] = {
         ('forced_loss',), ('forced_loss',),
         lambda rng, scope: (NonFeaturedModifier(scope), 'transfer', False)),
     'selected': _ModifierSpec(
-        ('guaranteed', 'fate_points', 'selected_card'),
-        ('guaranteed', 'fate_points', 'selected_card'),
+        ('fate_points', 'selected_card'),
+        ('fate_points', 'selected_card'),
         lambda rng, scope: (SelectedModifier(scope, tau=rng.choice((1, 2))),
                             'transfer', True)),
     'not_owned': _ModifierSpec(
@@ -434,7 +434,7 @@ _LIFECYCLE_SPECS: Dict[str, _LifecycleSpec] = {
 #: 是 §3.12.2 明列的**白名单**键（`_SELECTED_CARD_WHITELIST`）。
 _READ_KEY_SUPPLIERS: Dict[str, Tuple[str, ...]] = {
     'counter': ('counter',),
-    'guaranteed': ('flag_guaranteed', 'fate'),
+    'guaranteed': ('flag_guaranteed',),
     'forced_loss': ('flag_forced_loss',),
     'cr_intercepted': ('streak',),
     'fate_points': ('fate',),
@@ -563,13 +563,19 @@ def _random_combo(seed: int) -> _Combo:
     # ── 初值（一律取已声明键；`selected_card` 走白名单）──
     flags: Dict = {}
     counters: Dict = {}
-    if any(p.key in ('rotating', 'rotating_cr', 'selected') for p in modifiers):
+    if any(p.key in ('rotating', 'rotating_cr') for p in modifiers):
         flags['guaranteed'] = rng.choice((True, False))
     if 'fate' in chosen:
         counters['fate_points'] = rng.choice((0, 2))
     selected_card = None
     featured_cards = [c for cards in shape.featured_cards.values() for c in cards]
-    if any(p.key == 'selected' for p in modifiers) or 'fate' in chosen:
+    if any(p.key == 'selected' for p in modifiers):
+        # 2026-10-27：selected 的触发条件是「已定轨 ∧ 命定值达阈值」（删 guaranteed 后无第二条
+        # 路径）。组合面须让它至少触发一次：目标卡非空 + 命定值取满（tau 取 1/2）。
+        selected_card = rng.choice(featured_cards) if featured_cards else None
+        if selected_card is not None:
+            counters['fate_points'] = 2
+    elif 'fate' in chosen:
         selected_card = rng.choice([None] + featured_cards)
     owned = tuple(rng.sample(featured_cards,
                              rng.randint(0, len(shape.featured_cards))))
@@ -720,6 +726,11 @@ def _open_pity(combo: _Combo, log: _StepLog):
     """
     state = _RecordingState()
     pity = _build_pity(combo, state, log)
+    # 2026-10-27：selected 的触发条件改为「已定轨 ∧ 命定值达阈值」，`selected_card` 必须
+    # 显式写入账本（旧组合面靠 `guaranteed` 分支触发，未依赖它）。
+    if (combo.selected_card is not None
+            and any(p.key == 'selected' for p in combo.modifiers)):
+        state.set(_PITY_NAME, 'selected_card', combo.selected_card)
     if combo.needs_activation:
         state.set(_PITY_NAME, '_active', True)
     pity._rebind_state(state)

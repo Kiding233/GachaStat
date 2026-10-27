@@ -687,10 +687,10 @@ class TestEventPresetsS43:
         _, st = _fx_build('rotating', guaranteed_init=True)
         assert st.get('fx', 'guaranteed') is True
 
-        _, st = _fx_build('targeted', guaranteed_init=True, fate_points_init=3)
-        assert st.get('fx', 'guaranteed') is True
+        # 2026-10-27：targeted 族不再消费 guaranteed（官方定轨只有命定值），
+        # 配置 `guaranteed_init` 会被 create_behavior 硬拒；此处只验证 fate_points 初值。
+        _, st = _fx_build('targeted', fate_points_init=3)
         assert st.get('fx', 'fate_points') == 3
-
         _, st = _fx_build('targeted_soft', counter_init=7, fate_points_init=2)
         assert st.get('fx', 'counter') == 7
         assert st.get('fx', 'fate_points') == 2
@@ -725,8 +725,7 @@ class TestEventPresetsS43:
             tr = factory(PityDef(name='t', btype=t))['trackers'][0]
             assert isinstance(tr, FateTracker)
             assert tr._judge == 'selected'
-            assert tr.state_keys() == ('fate_points', 'losses',
-                                       'guaranteed', 'lost_rotating')
+            assert tr.state_keys() == ('fate_points', 'losses', 'lost_rotating')
 
     def test_cr_params_reach_streak_tracker(self):
         """`cr_counter_threshold` / `cr_base_rate` / `cr_state_probs` 逐条取自 `pdef`。
@@ -1125,3 +1124,21 @@ def test_preset_lifecycle_carries_retire_on_scope_draw(btype):
         PityState())
     assert off._lifecycle.retire_on_scope_draw is False
     assert on._lifecycle.retire_on_scope_draw is True
+
+
+def test_targeted_rejects_guaranteed_init():
+    """2026-10-27：`targeted` / `targeted_soft` 不再消费 `guaranteed`，配置即硬拒。
+
+    官方「神铸定轨」只有命定值路径；保留该字段会造出「配置里写了、运行期无效果」的静默面。
+    """
+    from gacha_simulator.core.config_store import ConfigError, PityDef
+    from gacha_simulator.core.pity import _preset_targeted, _preset_targeted_soft
+    from gacha_simulator.core.pity import create_behavior
+
+    for btype, preset in (('targeted', _preset_targeted),
+                          ('targeted_soft', _preset_targeted_soft)):
+        pdef = PityDef(name='p', btype=btype, guaranteed_init=True)
+        with pytest.raises(ConfigError, match='guaranteed_init'):
+            create_behavior(pdef, PityState())
+        # 不带该字段可正常构造（preset 本身仍可调用）
+        assert preset(PityDef(name='p', btype=btype))['trackers']

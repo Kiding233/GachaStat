@@ -130,6 +130,9 @@ def _fill_store_from_toml(path: str, store: ConfigStore) -> None:
     # 回填 card_defs.pools：从池子分布逆向推导每张卡属于哪些池子
     _backfill_card_pools(store)
 
+    # 2026-10-27：定轨保底跨多 banner 的配置纪律提示（命定值跨期不继承，官方 :206）
+    _warn_targeted_cross_banner(store)
+
     # P63：解析稀有度默认溢出规则（键名统一 .lower()）
     _build_rarity_defaults(data, store)
 
@@ -2469,6 +2472,35 @@ def _build_card_overflow_map(store: ConfigStore) -> None:
             default_bands = rd.get('overflow_bands', [])
             if default_bands:
                 store.card_overflow_map[card_def.card_id] = list(default_bands)
+
+
+def _warn_targeted_cross_banner(store) -> None:
+    """定轨保底绑定到多个 banner 时提示「每期一个独立保底名」。
+
+    官方「神铸定轨」的命定值**不跨期继承**（手册 :206）。本引擎的保底状态按 pity 名
+    存放、默认无条件继承，故跨期隔离由**配置纪律**表达：每个 banner 配一个独立保底名。
+    一个 targeted 保底的 `pools` 匹配到多个 banner 时，命定值会跨期继承，与官方口径不符，
+    故在加载期给出可执行的提示（不硬拒——共享命定值在某些建模下可能是有意的）。
+    """
+    import fnmatch
+    banners = getattr(getattr(store, 'banner', None), 'banners', None) or []
+    if len(banners) <= 1:
+        return
+    for pdef in (getattr(getattr(store, 'pity', None), 'pities', None) or []):
+        if getattr(pdef, 'btype', '') not in ('targeted', 'targeted_soft'):
+            continue
+        pats = getattr(pdef, 'pools', ('*',)) or ('*',)
+        hit = set()
+        for b in banners:
+            for bp in getattr(b, 'pools', []) or []:
+                key = f"{b.id}.{bp.id}"
+                if any(fnmatch.fnmatch(key, p) for p in pats):
+                    hit.add(b.id)
+        if len(hit) > 1:
+            store.load_warnings.append(
+                f"保底 '{pdef.name}'（{pdef.btype}）绑定到 {len(hit)} 个 banner（{sorted(hit)}）；"
+                "定轨命定值不跨期继承，建议每个 banner 配置一个独立保底名，"
+                "否则命定值会继承到下一期。")
 
 
 def _backfill_card_pools(store: ConfigStore) -> None:

@@ -112,38 +112,25 @@ class TestSelectedTargetResolution:
         assert out['f2'] == pytest.approx(0.0)     # 兄弟 featured 卡被搬空
         assert out['s1'] == pytest.approx(0.0)
 
-    def test_unresolvable_selection_falls_back_to_all_featured(self):
-        """selected 的投影不在 featured 投影内 → A 列回退全部 featured 槽。
+    def test_unresolvable_selection_does_not_trigger(self):
+        """selected 的投影不在 featured 投影内 → **不触发**（2026-10-27：不再回退全部 featured）。
 
-        旧用例的触发条件是「selected 不在 `card_to_slot` 里」（走槽位名反查回退）；
-        新架构以 `card_to_slot` 为唯一通道，该回退不复刻，**等价语义**由「A 列落空 →
-        回退全部 featured」承担（`selected_keys or featured`）。本用例把触发条件
-        换成「selected 投影与 featured 投影不相交」，效果同档（目标集 = 全部 featured），
-        且断言可判：A 若真的为空，`SelectedModifier` 直接返 `None`、分布保持原值。
+        目标合法性由 config 层校验兜住；运行期遇到非法目标按「本抽不生效」处理。
         """
         state = PityState()
         pity = _make_pity(state, 'targeted', 'tgt', fate_threshold=0)
         state.set('tgt', 'selected_card', 's1')   # 非 featured 卡
 
         out = pity.before_draw(self._ctx(state))
-        assert out['f1'] == pytest.approx(0.5)   # 回退到全部 featured → 两卡按声明权重均分
-        assert out['f2'] == pytest.approx(0.5)
-        assert out['s1'] == pytest.approx(0.0)
+        assert out == {'f1': 0.2, 'f2': 0.2, 's1': 0.6}, '非法目标不生效，分布保持原值'
 
-    def test_selected_none_returns_all_featured(self):
-        """selected=None → A 列 = 全部 featured 槽（经 `guaranteed` 分支触发）。
-
-        **两个 featured 槽都分到概率**，即「复数语义」的判别面（旧夹具
-        `featured_slots={'ssr': ('ssr_featured', 'ssr_featured2')}` 的等价恢复）。
-        """
+    def test_selected_none_does_not_trigger(self):
+        """selected=None → **不触发**（2026-10-27 删 guaranteed 后无第二条触发路径）。"""
         state = PityState()
         pity = _make_pity(state, 'targeted', 'tgt', fate_threshold=1)
-        state.set('tgt', 'guaranteed', True)      # selected_card 保持未设置
 
         out = pity.before_draw(self._ctx(state))
-        assert out['f1'] == pytest.approx(0.5)
-        assert out['f2'] == pytest.approx(0.5)
-        assert out['s1'] == pytest.approx(0.0)
+        assert out == {'f1': 0.2, 'f2': 0.2, 's1': 0.6}
 
 
 # ══════════════════════════════════════════════════════════════════

@@ -301,6 +301,8 @@ class GachaService:
             pity_state.set(targeted_name, "selected_card", card_id)
         elif action.action_id == 'cancel_epitomized_path':
             pity_state.set(targeted_name, "selected_card", None)
+            # 2026-10-27（官方 :207）：取消定轨后命定值清零（原实现只清 selected/lost_rotating/losses）。
+            pity_state.set(targeted_name, "fate_points", 0)
             pity_state.set(targeted_name, "lost_rotating", False)
             pity_state.set(targeted_name, "losses", 0)
 

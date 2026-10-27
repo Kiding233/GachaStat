@@ -495,22 +495,24 @@ class SelectedModifier(Modifier):
         self._tau = tau
 
     def state_keys(self) -> tuple:
-        return ('guaranteed', 'fate_points', 'selected_card')
+        # 2026-10-27：官方定轨机制只有命定值，`guaranteed` 不再属本族的读键。
+        return ('fate_points', 'selected_card')
 
     def compute_delta(self, view, dist: Dict[str, float],
                       ctx: PityContext) -> Optional[Dict[str, float]]:
         sel = view.get('selected_card')
-        # ── 条件内联：guaranteed ∨（已定轨 ∧ fate_points >= tau）（§3.1.2 第 6 行）──
-        if not (view.get('guaranteed')
-                or (sel is not None and view.get('fate_points', 0) >= self._tau)):
+        # ── 条件内联：已定轨 ∧ fate_points >= tau（§3.1.2 第 6 行；2026-10-27 删除 guaranteed）──
+        # 官方「神铸定轨」只有命定值一条路径；此前的 `guaranteed ∨` 会让 tau>=2 全部被短路。
+        if not (sel is not None and view.get('fate_points', 0) >= self._tau):
             return None
-
         # ── A / Q 就地解析：A = 定轨选中卡（**须落在 featured 集内**，对齐旧
         #    `_resolve_selected_slots` 的判据）；未定轨或选中卡不在 featured 内时
         #    退化为全部 featured ──
         scope = ctx.draw.scope_cards.get(self._scope, ())
         featured = _cards(ctx.draw.featured_cards.get(self._scope, ()))
-        A = (sel,) if sel in set(featured) else featured
+        # 2026-10-27：目标不在 featured 内时**不生效**（不再退化为全部 featured；那会造出
+        # 「定轨了非 UP 卡却出任意 UP」的静默失真）。目标合法性由 config 层校验兜住。
+        A = (sel,) if sel in set(featured) else ()
         if not A:
             return None
         Q = _cards(tuple(c for c in scope if c not in set(A)))

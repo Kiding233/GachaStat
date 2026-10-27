@@ -587,7 +587,7 @@ class TestNonFeaturedModifier:
 # ══════════════════════════════════════════════════════════════════
 
 class TestSelectedModifier:
-    """`guaranteed` 或定轨就绪时把 scope 的概率整组搬给**定轨选中卡**。"""
+    """已定轨且命定值达阈值时，把 scope 的概率整组搬给**定轨选中卡**（2026-10-27 删 guaranteed）。"""
 
     @staticmethod
     def _two_up_ctx(dist=None):
@@ -603,35 +603,31 @@ class TestSelectedModifier:
         """
         ctx = self._two_up_ctx()
         out = _applied(SelectedModifier(SCOPE, tau=1),
-                       _view(selected_card='f1', guaranteed=True), ctx=ctx)
+                       _view(selected_card='f1', fate_points=1), ctx=ctx)
         assert out['f1'] == pytest.approx(1.0), '定轨卡独得整个 scope'
         assert out['f2'] == pytest.approx(0.0), '兄弟 UP 卡不在 A 内'
         assert out['s1'] == pytest.approx(0.0)
 
-    def test_unset_selected_card_falls_back_to_all_featured(self):
-        """未定轨（`selected_card` 缺失）→ 目标集退化为**全部 featured 卡**。
+    def test_unset_selected_card_does_not_trigger(self):
+        """未定轨（`selected_card` 缺失）→ **不触发**（2026-10-27：不再退化为全部 featured）。
 
-        依据：手册明写「不填卡 ID 时可改用 `guaranteed_init = true` 等效」，该组合正是
-        「出金必是 UP、UP 内按声明权重分配」；旧 `_resolve_selected_slots(None, …)`
-        首行即返回 `featured_slots`。反向断言：若此处返回 `None`，本用例必红。
+        删 guaranteed 后条件首项即 `sel is not None`，未定轨直接返回 None；
+        手册「不填卡 ID 可用 guaranteed_init 等效」的旧口径已作废（该字段对 targeted 被硬拒）。
         """
         ctx = self._two_up_ctx()
-        out = _applied(SelectedModifier(SCOPE, tau=1), _view(guaranteed=True), ctx=ctx)
-        assert out['f1'] == pytest.approx(0.5) and out['f2'] == pytest.approx(0.5)
-        assert out['s1'] == pytest.approx(0.0)
+        out = _applied(SelectedModifier(SCOPE, tau=1), _view(fate_points=1), ctx=ctx)
+        assert out == TWO_UP_BASE, '未定轨时条件不成立，分布保持原值'
 
-    def test_selected_card_outside_featured_falls_back_to_all_featured(self):
-        """定轨卡不在 featured 集内（如写了张标准卡）→ 回退全部 featured 卡。
+    def test_selected_card_outside_featured_does_not_trigger(self):
+        """定轨卡不在 featured 集内（如写了张标准卡）→ **不触发**（不再回退全部 featured）。
 
-        判据与旧 `_resolve_selected_slots` 对齐：它只在 featured 槽里认目标，
-        故「选中一张 scope 内的非 featured 卡」得到的是全部 featured，而不是把那张
-        标准卡当目标（**不得**写成 `sel in scope`）。
+        目标合法性由 config 层校验兜住；运行期遇到非法目标按「本抽不生效」处理，
+        而不是静默退化为「出任意 UP」。
         """
         ctx = self._two_up_ctx()
         out = _applied(SelectedModifier(SCOPE, tau=1),
-                       _view(selected_card='s1', guaranteed=True), ctx=ctx)
-        assert out['f1'] == pytest.approx(0.5) and out['f2'] == pytest.approx(0.5)
-        assert out['s1'] == pytest.approx(0.0)
+                       _view(selected_card='s1', fate_points=1), ctx=ctx)
+        assert out == TWO_UP_BASE, '目标不在 featured 内时不生效'
 
     def test_fate_ready_triggers_without_guaranteed(self):
         """条件内联的第二析取项：已定轨 ∧ `fate_points >= tau`（`fate_ready`）。"""
@@ -653,7 +649,7 @@ class TestSelectedModifier:
     def test_state_keys_declare_selected_card(self):
         """`state_keys()` 须含读键 `selected_card`（§3.1.1 的 Modifier 行：读键就申报）。"""
         assert SelectedModifier(SCOPE).state_keys() == \
-            ('guaranteed', 'fate_points', 'selected_card')
+            ('fate_points', 'selected_card')
 
 
 # ══════════════════════════════════════════════════════════════════
@@ -849,7 +845,7 @@ class TestTransferFamilyInvariants:
             ('rotating', RotatingModifier(SCOPE), _view(guaranteed=True), _ctx()),
             ('non_featured', NonFeaturedModifier(SCOPE), _view(forced_loss=True), _ctx()),
             ('selected', SelectedModifier(SCOPE, tau=1),
-             _view(selected_card='ssr_up', guaranteed=True), _ctx()),
+             _view(selected_card='ssr_up', fate_points=1), _ctx()),
             ('not_owned', NotOwnedModifier(SCOPE, threshold=1), _view(counter=1),
              _ctx_with_sim(BASE)),
         ]
@@ -927,7 +923,7 @@ def _empty_target_cases():
         ('rotating', RotatingModifier(SCOPE), _view(guaranteed=True), no_featured),
         ('non_featured', NonFeaturedModifier(SCOPE), _view(forced_loss=True),
          all_featured),
-        ('selected', SelectedModifier(SCOPE, tau=1), _view(guaranteed=True),
+        ('selected', SelectedModifier(SCOPE, tau=1), _view(fate_points=1),
          no_featured),
         ('not_owned', NotOwnedModifier(SCOPE, threshold=1), _view(counter=1),
          _ctx_with_sim(BASE, owned=('ssr_up',), featured_cards={'ssr': ('ssr_up',)})),

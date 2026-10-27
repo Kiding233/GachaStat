@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional, Set
 from .pity_primitives import (  # noqa: F401
     Counter, Flag, DrawInfo, PityContext, LifecycleConfig, PityState,
     _SOFT_TYPES, _HARD_TYPES, _EVENT_DRIVEN_TYPES, _EXTERNAL_STATE_KEYS,
+    ROTATING_FAMILY, TARGETED_TYPES,
     # 2026-10-15（`reset = "on_effective"`）：本抽「是否真的改动了分布」的账本键。
     # 骨架是它唯一的写入方（Modifier 链内），`CounterTracker` 是唯一读取方，
     # 故两处从叶子层取同一对象（与 `_EXTERNAL_STATE_KEYS` 同形）。
@@ -360,7 +361,8 @@ def _preset_rotating_soft(pdef):
         # 顺序同旧 mixin：soft 先算，母类型 Modifier 接收 soft 后的分布
         modifiers=[SoftModifier(_scope, deltas=deltas),                # deltas 经 _soft_deltas_of(pdef)
                    RotatingModifier(_scope)],
-        flags={"guaranteed": pdef.guaranteed_init},
+        # 2026-10-27：targeted 族不再有 guaranteed（官方定轨只有命定值）；create_behavior 对
+        # `targeted*` + `guaranteed_init` 直接抛 ConfigError。
         counters={"counter": pdef.counter_init},
     )
 
@@ -392,7 +394,8 @@ def _preset_rotating_cr_soft(pdef):
         ],
         modifiers=[SoftModifier(_scope, deltas=deltas),
                    RotatingModifier(_scope, extra_flag="cr_intercepted")],
-        flags={"guaranteed": pdef.guaranteed_init},
+        # 2026-10-27：targeted 族不再有 guaranteed（官方定轨只有命定值）；create_behavior 对
+        # `targeted*` + `guaranteed_init` 直接抛 ConfigError。
         counters={"counter": pdef.counter_init},
     )
 
@@ -415,13 +418,12 @@ def _preset_targeted(pdef):
         lifecycle=build_lifecycle(pdef),                               # ISSUE-301
         trackers=[FateTracker(scope=_scope, judge="selected",
                               hit="clear", miss="accumulate",
-                              keys=("fate_points", "losses",
-                                    "guaranteed", "lost_rotating"))],
+                                keys=("fate_points", "losses", "lost_rotating"))],
         modifiers=[SelectedModifier(_scope, tau=tau)],
-        # 两个初值各按 truthy 规则写（对齐 `_build_pity_state_init` 的 `if v:`）：
-        # `guaranteed_init` 走 flags、`fate_points_init` 走 counters，与旧
-        # `TargetedBehavior.__init__` 的两处条件写入同源。
-        flags={"guaranteed": pdef.guaranteed_init},
+        # `fate_points_init` 走 counters；2026-10-27 起 targeted 族不再有 `guaranteed`
+        # （官方定轨机制只有命定值；`create_behavior` 对 `targeted*` + `guaranteed_init` 抛 ConfigError）。
+        # 2026-10-27：targeted 族不再有 guaranteed（官方定轨只有命定值）；create_behavior 对
+        # `targeted*` + `guaranteed_init` 直接抛 ConfigError。
         counters={"fate_points": pdef.fate_points_init},
     )
 
@@ -440,15 +442,15 @@ def _preset_targeted_soft(pdef):
         trackers=[
             FateTracker(scope=_scope, judge="selected",
                         hit="clear", miss="accumulate",
-                        keys=("fate_points", "losses",
-                              "guaranteed", "lost_rotating")),
+                        keys=("fate_points", "losses", "lost_rotating")),
             CounterTracker(scope=_scope, reset_on=_scope,
                            init=pdef.counter_init),
             NamespaceTracker(namespace=f'{pdef.name}_soft'),           # ISSUE-407
         ],
         modifiers=[SoftModifier(_scope, deltas=deltas),
                    SelectedModifier(_scope, tau=tau)],
-        flags={"guaranteed": pdef.guaranteed_init},
+        # 2026-10-27：targeted 族不再有 guaranteed（官方定轨只有命定值）；create_behavior 对
+        # `targeted*` + `guaranteed_init` 直接抛 ConfigError。
         counters={"counter": pdef.counter_init,
                   "fate_points": pdef.fate_points_init},
     )
@@ -1049,6 +1051,20 @@ def create_behavior(pdef, state: 'PityState', **extra) -> 'PityBehavior':
             f"需要「出该稀有度即重置」用 reset='' 或 reset='{scope}'。"
         )
 
+    # ══ 2026-10-27（用户裁定）：`targeted` 族不再消费 `guaranteed` ══
+    # 官方「神铸定轨」只有命定值一条路径（歪非目标 +1，满阈值后下一件必为定轨武器），
+    # 没有「歪一次必中」的 `guaranteed` 路径。该字段对本族已无消费者（preset 不再声明），
+    # 继续接受会造出「配置里写了、运行期无效果」的静默面，故与 reset='on_effective' 同形：
+    # 类型级硬拒、不静默忽略。单 UP 场景改用 `selected_card_init` 指定目标卡。
+    if (getattr(pdef, 'guaranteed_init', False)
+            and getattr(pdef, 'btype', '') in TARGETED_TYPES):
+        from .config_store import ConfigError
+        raise ConfigError(
+            f"保底 '{pdef.name}'（type='{pdef.btype}'）不支持 guaranteed_init："
+            f"定轨机制只有命定值（fate_points），没有「歪一次必中」的 guaranteed 路径；"
+            f"单 UP 场景请改用 selected_card_init 指定目标卡。"
+        )
+
     # ══ P64 preset 分支（§3.2 AUDIT-BREAK-3；preset 本体随 S4-2 / S4-3 逐条落地）══
     preset = entry.get("preset")
     if preset is not None:
@@ -1358,17 +1374,18 @@ def _build_pity_state_init(pity_defs, counter_init_overrides=None):
         if cv:
             state.set(pdef.name, "counter", cv)
 
-        # guaranteed_init（rotating 家族初始大保底状态）
-        if getattr(pdef, 'guaranteed_init', False):
+        # guaranteed_init（**仅 rotating 族**初始大保底状态）：2026-10-27 起 targeted 族不再消费
+        # `guaranteed`（官方定轨机制只有命定值），故只对本族注入，避免给 targeted 写出未声明键。
+        if (getattr(pdef, 'guaranteed_init', False)
+                and getattr(pdef, 'btype', '') in ROTATING_FAMILY):
             state.set(pdef.name, "guaranteed", True)
-
         # fate_points_init（targeted 家族初始命定值）
         fp = getattr(pdef, 'fate_points_init', 0)
         if fp:
             state.set(pdef.name, "fate_points", fp)
 
         # P56：targeted 家族显式注入 selected_card（初始定轨卡片）
-        _TARGETED_TYPES = frozenset({'targeted', 'targeted_soft'})
+        _TARGETED_TYPES = TARGETED_TYPES
         if getattr(pdef, 'btype', '') in _TARGETED_TYPES:
             sc = getattr(pdef, 'selected_card_init', None)
             state.set(pdef.name, "selected_card", sc)

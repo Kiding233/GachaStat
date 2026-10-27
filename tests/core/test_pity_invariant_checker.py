@@ -850,7 +850,7 @@ class TestDeltaLayer:
 
 #: 每个 registry 类型一份最小合法 `PityDef` 的公共取值。
 _PRESET_COMMON = dict(soft_start=1, soft_end=3, soft_increment=10.0, threshold=2,
-                      counter_init=1, guaranteed_init=True, fate_points_init=1,
+                      counter_init=1, guaranteed_init=False, fate_points_init=1,
                       selected_card_init='sr_up', fate_threshold=2,
                       cr_counter_threshold=3, cr_base_rate=0.0, max_triggers=0)
 

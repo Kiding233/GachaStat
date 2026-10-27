@@ -1561,7 +1561,7 @@ class PityEngine:
         # 目标必须是**某个绑定池**的 scope featured 卡；否则运行期 `SelectedModifier` 恒不生效，
         # 保底静默失效（直构路径绕过了 TOML 层的 `_validate_selected_card_init`）。
         for _pdef in (pity_defs or []):
-            if getattr(_pdef, 'btype', '') not in ('targeted', 'targeted_soft'):
+            if getattr(_pdef, 'btype', '') not in TARGETED_TYPES:
                 continue
             _sel = getattr(_pdef, 'selected_card_init', None)
             if not _sel:

@@ -1088,7 +1088,7 @@ def test_synthetic_pool_targeted_selected_card_stripped(caplog):
     store = load_toml(str(cfg_path))
     store.pity.pities.append(PityDef(
         name='epi_w', btype='targeted', scope='ssr', fate_threshold=1,
-        pools=('*',), selected_card_init='limited_ssr'))
+        pools=('pool_c1.main',), selected_card_init='limited_ssr'))  # per-banner：走 pools 退化分支
     with caplog.at_level(logging.WARNING):
         cfg = WorstImpactAnalyzer([], {}, store).prepare_simulation_config(
             50000.0, require_target=False)

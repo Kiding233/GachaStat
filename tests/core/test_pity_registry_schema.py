@@ -1157,3 +1157,24 @@ def test_rotating_family_all_four_inject_initial_guaranteed():
         st = PityState()
         create_behavior(PityDef(name='p', btype=btype, guaranteed_init=True), st)
         assert st.get('p', 'guaranteed') is True, f'{btype} 未注入 guaranteed_init'
+
+
+def test_build_pity_state_init_normalizes_falsy_selected_card():
+    """空串 selected_card_init 必须归一为 None（否则被当成已定轨、命定值空转）。"""
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.pity import _build_pity_state_init
+
+    st = _build_pity_state_init([PityDef(name='p', btype='targeted',
+                                       selected_card_init='')])
+    assert st.get('p', 'selected_card') is None, repr(st.get('p', 'selected_card'))
+
+
+def test_engine_rejects_selected_card_not_featured():
+    """直构 PityDef 路径：定轨目标不在绑定池 featured 内 → 引擎构造期 ConfigError。"""
+    from gacha_simulator.core.config_store import ConfigError, PityDef
+    from gacha_simulator.core.pity import PityEngine, PoolPitySpec
+
+    spec = PoolPitySpec(pity_names=['p'], featured_cards={'ssr': ('up1',)})
+    pdef = PityDef(name='p', btype='targeted', scope='ssr', selected_card_init='ghost')
+    with pytest.raises(ConfigError):
+        PityEngine({'k.main': spec}, [pdef])

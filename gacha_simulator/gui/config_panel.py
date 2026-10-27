@@ -3862,8 +3862,9 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
         # （复选框默认可用，缺省即全类型可勾选）。
 
         # ── P56：初始状态控件整行显隐（标签 + 控件） ──
+        from ..core.pity_primitives import TARGETED_TYPES
         is_rotating = btype in ('rotating', 'rotating_soft', 'rotating_cr', 'rotating_cr_soft')
-        is_targeted = btype in ('targeted', 'targeted_soft')
+        is_targeted = btype in TARGETED_TYPES
         self._set_form_row_visible(self.pity_guaranteed_init_cb, is_rotating)
         self._set_form_row_visible(self.pity_fate_points_spin, is_targeted)
         self._set_form_row_visible(self.pity_selected_card_combo, is_targeted)

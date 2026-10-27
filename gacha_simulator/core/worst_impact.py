@@ -285,9 +285,10 @@ class WorstImpactAnalyzer:
         # 的定轨目标。故一律置 None：targeted 在本分析中**不生效**（少一层保底 → 需要更多抽），
         # 与「最差影响」语义一致（保守下界），并登记缺口（P91 / P92 池分模型）。
         if pity_state_init:
+            from .pity_primitives import TARGETED_TYPES as _T
             _targeted_names = {
                 pd.name for pd in (getattr(getattr(self.store, 'pity', None), 'pities', None) or [])
-                if getattr(pd, 'btype', '') in ('targeted', 'targeted_soft')}
+                if getattr(pd, 'btype', '') in _T}
             _stripped = []
             for _name in sorted(_targeted_names):
                 _ns = pity_state_init.get('data', {}).get(_name)

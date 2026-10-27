@@ -186,7 +186,7 @@ Tracker 是 pure 函数：给定旧状态和本次抽卡事件，返回新状态
 | `CounterTracker(scope, reset_on, init)` | 每抽 +1；出金重置：`reset_on="scope"`（出触发稀有度即重置）、`"featured"`（仅 featured 重置）、`"never"`（永不重置，G16）。`init` 为计数初值，取值 `pdef.counter_init`（§3.2 取值来源表） | CounterBasedBehavior 计数逻辑 | `counter` |
 | `FlagTracker(scope, judge, hit, miss, flag)`（**`scope` 为 2026-10-10 实施时补入**：原表与 §3.2 / §3.3 / §3.10.3 的四处调用点一律写四参，而本表「语义」列与 M4 表都要求「出 scope」门控、旧 `RotatingBehavior.after_draw` / `did_fire` 亦以 `reward_rarity == scope` 为前提；缺它则「出非 scope 稀有度的 featured 卡」会翻转标记并报 `did_reset=True`，与旧类实测不符，M1 的「与旧类逐场一致」不成立。落点见 S1b-2） | 出 scope 时，judge 命中取 `hit` / 未命中取 `miss`（`"set"` / `"clear"`），写 `flag` 指定的标记键。**四关键字参**，preset 实例：`FlagTracker(judge="featured", hit="clear", miss="set", flag="guaranteed")`（rotating）/ `... hit="set", miss="clear", flag="forced_loss"`（G1 rotating_inverse，§3.3） | RotatingBehavior guaranteed | 由 `flag` 形参指定（`guaranteed` / `forced_loss` 等） |
 | `StreakTracker(scope, judge, threshold, base_rate, state_probs, flag='cr_intercepted', guard_flag='guaranteed')`（**`scope` 为 2026-10-10 实施时补入**，理由同 `FlagTracker` 行） | 连续未命中计数，未命中 +1、命中清零（在 `commit`）；**在 `prepare`（`before_draw`、`advance` 之后、Modifier 链之前）掷骰**，判定本抽是否拦截为 100% UP，结果写入 `flag` 指定的标记键。含 `guard_flag` 守卫（抽前该标记已置位时不掷骰）与 `readonly` 早退（两条都**不掷骰**）。**flag 每抽无条件写**（成功置位、失败清位），否则脏 flag 残留会静默抬高拦截率。**与 `FlagTracker` 的先后是契约**（`StreakTracker` 在前），见 §3.2 的 `_preset_rotating_cr`。`threshold` / `base_rate` / `state_probs` 取值 `pdef.cr_counter_threshold` / `cr_base_rate` / `cr_state_probs`。**形参与语义按裁决 6B 扩充**（掷骰自 `InterceptModifier` 移入，见下；**2026-10-10 改判为 6B′**，相位改归 `prepare`，见 §3.1.1 的 CR 掷骰相位段） | RotatingCRBehavior cr_counter + `before_draw` 掷骰分支 | `cr_counter`, `cr_intercepted` | <!-- REVIEW-R1-FIX: RULING-6B --><!-- REVIEW-R1-FIX: RULING-6B-PRIME -->
-| `FateTracker(scope, judge, hit, miss, keys)`（**`scope` 为 2026-10-10 实施时补入**，理由同 `FlagTracker` 行；`hit` / `miss` 由 S1 定稿取 `clear` / `accumulate`，键的计数器/标记类别由 `_FATE_KEY_KINDS` 词表给出） | 出 scope 时，命中定轨对 `keys` 集清零/未命中累积。`keys` 即多键集：`fate_points` / `losses` / `guaranteed` / `lost_rotating`（§3.2 targeted 行；`hit` / `miss` 由 S1 定稿，形参名同 `FlagTracker` 口径）。另**读**外部注入的 `selected_card`，见 L4 | TargetedBehavior fate/losses | `fate_points`, `losses`, `guaranteed`, `lost_rotating`（另**读** `selected_card`） |
+| `FateTracker(scope, judge, hit, miss, keys)`（**`scope` 为 2026-10-10 实施时补入**，理由同 `FlagTracker` 行；`hit` / `miss` 由 S1 定稿取 `clear` / `accumulate`，键的计数器/标记类别由 `_FATE_KEY_KINDS` 词表给出；2026-10-27 起 targeted 族 preset 的 `keys` 只有三键，词表仍保留 `guaranteed` 供手写 preset） | 出 scope 时，命中定轨对 `keys` 集清零/未命中累积。`keys` 即多键集：`fate_points` / `losses` / `guaranteed` / `lost_rotating`（§3.2 targeted 行；`hit` / `miss` 由 S1 定稿，形参名同 `FlagTracker` 口径）。另**读**外部注入的 `selected_card`，见 L4 | TargetedBehavior fate/losses | `fate_points`, `losses`, `guaranteed`, `lost_rotating`（另**读** `selected_card`） |
 | `NamespaceTracker(namespace)`（**ISSUE-407 新增**） | **语义为空**：`advance` / `commit` / `did_reset` 全 no-op，不参与计数与概率。唯一作用是**声明一个命名空间**（§3.10.3 的 `X_soft` 载体），使该命名空间在 `PityState` 中存在、可被 `Lifecycle.initialize` 写入 `_active`、可进快照比对 | 旧实现由内层 `SoftStepBehavior(name + '_soft', …)` 经 `CounterBasedBehavior.__init__` 隐式产生（[pity.py:133](gacha_simulator/core/pity.py#L133)） | **无**（不声明任何键） | <!-- REVIEW-R1-FIX: ISSUE-407 --><!-- REVIEW-R1-FIX: ISSUE-002 -->
 
 <!-- REVIEW-FIX-PREV: ISSUE-104 -->
@@ -943,7 +943,7 @@ p_c / p(C_s) = w_c / w(C_s)      （对每个槽 s 及其卡集 C_s）
 | `hard` | 夺取（A = `scope_cards[scope]`，Q = 全池减更高，`amount = p(Q)`），否则 `identity` | 同上 |
 | `rotating` | 转移（A = `S_f`，Q = `S_c − S_f`）：`amount = p(Q)` 若 guaranteed，否则 `identity`（按当前份额，两侧增量相消） | 出 scope 时 `guaranteed ← is_featured` |
 | `rotating_cr` | 拦截 ? 夺取（A = `S_f`）: 转移（按当前份额） | 父类 + 出 scope 且 ¬was_g 时 `cr ← is_featured ? 0 : cr+1`（裁决 6B 后掷骰并入本列；**2026-10-10 改判 6B′**，相位为 `prepare`） |
-| `targeted` | （guaranteed 或 fate 就绪）? 夺取（A = `T_sel`）: 转移（按当前份额，A = `S_f`） | 命中定轨卡时四键清零，否则四键累积 |
+| `targeted` | （fate 就绪）? 夺取（A = `T_sel`）: 转移（按当前份额，A = `S_f`；2026-10-27 起无 guaranteed） | 命中定轨卡时三键清零（`fate_points`/`losses`/`lost_rotating`），否则累积 |
 | 各 `_soft` | 父算子 ∘ 转移（`amount = β`） | 父类 T 加 counter 清零 |
 
 每个算子长度不超过 2；每个 T 只含条件赋值，无循环、无跨调用内存。
@@ -1002,8 +1002,8 @@ p_c / p(C_s) = w_c / w(C_s)      （对每个槽 s 及其卡集 C_s）
 | `rotating`（非 guaranteed） | 是 | r = 当前份额，恒等（对任意分布成立） |
 | `rotating`（guaranteed） | **否** | r = 1，把 scope 总量全给 featured |
 | `soft(tf=True)` | **否** | hard 输出里 ssr（非 UP 的 SSR）= 0.5556，落在 soft 的源集内（源集 = 除目标与更高稀有度外的全体） |
-| `targeted`（非 guaranteed / 非 fate-ready） | 是 | `featured_ratio = featured_total / total` 即当前份额，恒等（[pity.py:658-660](gacha_simulator/core/pity.py#L658-L660)） |
-| `targeted`（guaranteed 或 fate-ready） | **否** | 与 `rotating` 的 guaranteed 分支**逐位相同**（同一式子 `_redistribute_scope(ctx, 1.0, total, <单个 featured 槽>, scope)`），在 `hard` 的输出上非恒等。**2026-10-05 直接对照实测**（三组输入含 `hard` 输出，最大差 0.00e+00） |
+| `targeted`（fate 未就绪） | 是 | `featured_ratio = featured_total / total` 即当前份额，恒等（[pity.py:658-660](gacha_simulator/core/pity.py#L658-L660)） |
+| `targeted`（fate 就绪） | **否** | 与 `rotating` 的 guaranteed 分支**逐位相同**（同一式子 `_redistribute_scope(ctx, 1.0, total, <单个 featured 槽>, scope)`），在 `hard` 的输出上非恒等。**2026-10-05 直接对照实测**（三组输入含 `hard` 输出，最大差 0.00e+00） |
 
 > **`hard + targeted` 的实测订正（2026-10-05）**：早先的引擎级探针得出「可交换」，**该结论不成立**：`TargetedBehavior` 直接继承 `PityBehavior`（[pity.py:613](gacha_simulator/core/pity.py#L613)）、不走 `CounterBasedBehavior` 的 `_active` 门控，探针里它从未进入 guaranteed / fate-ready 分支，全程落在恒等分支上，故测到的「可交换」只反映恒等分支。**改为直接对照两个 behavior 在同输入上的输出**后结论为：`targeted` 的 guaranteed 分支与 `rotating` 逐位相同，「在 `hard` 输出上非恒等」成立，**按判据 `hard + targeted` 不可交换**。<!-- REVIEW-R1-FIX: RULING-6B --><!-- REVIEW-R1-FIX: ISSUE-002 -->
 
@@ -1365,7 +1365,7 @@ def _preset_soft_step(pdef):
 | rotating_soft | rotating 的 Tracker + `CounterTracker`；Modifier: `SoftModifier` + `RotatingModifier` | 各自 |
 | rotating_cr | `[StreakTracker(scope=scope, judge="featured", …, flag='cr_intercepted', guard_flag='guaranteed'), FlagTracker(...)]`（**顺序是契约：`StreakTracker` 必须在前**，见 §3.1.1「Tracker 顺序是契约」条；代码见下方 `_preset_rotating_cr`）；Modifier: `RotatingModifier(scope, extra_flag='cr_intercepted')` | `guaranteed ∨ cr_intercepted` |
 | rotating_cr_soft | rotating_cr 的 Tracker；Modifier: 再加 `SoftModifier` | 各自 |
-| targeted | Tracker: `FateTracker(scope=scope, judge="selected", hit="clear", miss="accumulate", keys=("fate_points","losses","lost_rotating"))`；Modifier: `SelectedModifier(scope, tau=τ_fate)`（**`τ_fate` 取值见下方「取值来源表」，2026-10-10 S2a-2 落地时补登**） | `guaranteed ∨ fate_ready` |
+| targeted | Tracker: `FateTracker(scope=scope, judge="selected", hit="clear", miss="accumulate", keys=("fate_points","losses","lost_rotating"))`；Modifier: `SelectedModifier(scope, tau=τ_fate)`（**`τ_fate` 取值见下方「取值来源表」，2026-10-10 S2a-2 落地时补登**） | `fate_ready`（已定轨 ∧ `fate_points >= τ`；2026-10-27 起无 `guaranteed`） |
 | targeted_soft | targeted 的 Tracker；Modifier: 再加 `SoftModifier` | 各自 |
 
 > **`RotatingModifier` 的 `extra_flag` 形参（2026-10-06 补）**：`rotating_cr` 与 `rotating` 的效果完全相同（「出金必是 UP」），差别只在条件多一个 `cr_intercepted`。条件内联后，用一个可选形参表达：
@@ -1979,7 +1979,6 @@ class SelectedModifier(Modifier):                      # targeted：A 侧取 dec
         sel = view.get('selected_card')
         if not (sel is not None and view.get('fate_points', 0) >= self._tau):
             return None
-        sel = view.get('selected_card')
         scope = ctx.scope_cards[self._scope]
         A = (sel,)
         Q = tuple(c for c in scope if c != sel)

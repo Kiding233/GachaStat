@@ -497,3 +497,21 @@ def test_truncated_env_soft_pity_is_not_identity():
     assert ssr_after > ssr_before, (
         f"截断路径的软保底恒等（SSR 卡集小计仍为 {ssr_after}）："
         f"`rarity_rank` 未随截断复制")
+
+
+def test_truncate_drops_pity_bound_to_removed_banner():
+    """2026-10-27：per-banner 定轨绑定被截掉的 banner 时，退避配置须裁掉该保底。
+
+    否则 PityEngine 会因「保底未匹配任何池」抛 ConfigError（per-banner 定轨是本轮推荐的
+    配置形态，退避路径必须可用）。
+    """
+    store = _make_store_with_3_pools()
+    store.pity.pities.append(PityDef(
+        name='epi_1', btype='targeted', scope='ssr', fate_threshold=1,
+        pools=('pool_1.main',)))
+    truncated = RetreatConfigBuilder.build(
+        original_store=store, from_pool_id='pool_2',
+        initial_resources={'draw_resource': 5000},
+        pity_counter_init={})
+    assert [p.name for p in truncated.pity.pities] == ['soft_pity'], \
+        [p.name for p in truncated.pity.pities]

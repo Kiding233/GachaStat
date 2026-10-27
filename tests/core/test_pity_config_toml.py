@@ -1300,3 +1300,11 @@ def test_targeted_selected_card_init_accepts_non_featured_scope_card():
         _BASE_TOML + _pity_section('targeted', 'p', selected_card_init='c2'))
     os.unlink(path)
     assert store.pity.pities[0].selected_card_init == 'c2'
+
+
+def test_uppercase_pity_type_is_normalized():
+    """2026-10-27（复核）：type = "HARD" 应被归一为 hard，不得被键白名单当成未知类型。"""
+    toml = _BASE_TOML + _pity_section('HARD', 'p', threshold=90)
+    store, path = _write_and_load(toml)
+    os.unlink(path)
+    assert store.pity.pities[0].btype == 'hard'

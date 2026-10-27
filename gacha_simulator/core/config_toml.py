@@ -835,7 +835,8 @@ def pity_key_issues(pity_list: list) -> List[str]:
     for entry in pity_list:
         if not isinstance(entry, dict):
             continue
-        btype = entry.get('type', 'soft_interval')
+        # 2026-10-27（复核）：归一前移——键白名单按小写登记，大写 type 不得被当成未知类型。
+        btype = str(entry.get('type', 'soft_interval')).lower()
         name = entry.get('name', '?')
         if not isinstance(btype, str):
             # S4c 审查 minor：TOML 写成 `type = ["soft_interval"]` 这类非字符串取值时，
@@ -918,7 +919,7 @@ def _build_pity(data: dict, store: ConfigStore) -> None:
             )
         names_seen.add(name)
 
-        btype = p.get('type', 'soft_interval')
+        btype = str(p.get('type', 'soft_interval')).lower()
         scope = p.get('scope', 'ssr').lower()
         # scope 白名单校验（与上方 name 校验同层，硬拒）。
         # 原为 AUDIT-BREAK-1/2 修复引入的 warning 软校验，2026-09-16 升级为 ConfigError：

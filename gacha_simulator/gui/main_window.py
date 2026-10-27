@@ -35,6 +35,21 @@ _DEFAULT_CONFIG_FILE = os.path.join(get_config_dir(), 'config.toml')
 _ICON_PATH = get_resource('app_icon.png')
 
 
+def _json_default(o):
+    """结果导出 JSON 的 dataclass 序列化（2026-10-27：OverflowBand 等 dataclass）。"""
+    import dataclasses
+    if dataclasses.is_dataclass(o) and not isinstance(o, type):
+        return dataclasses.asdict(o)
+    raise TypeError(f'Object of type {type(o).__name__} is not JSON serializable')
+
+
+def write_results_json(data, path) -> None:
+    """结果导出 JSON（唯一写盘点；2026-10-27 提出供测试真调用）。"""
+    import json
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump(data, f, indent=2, ensure_ascii=False, default=_json_default)
+
+
 class MainWindow(QMainWindow):
 
     simulation_requested = pyqtSignal(dict)
@@ -313,22 +328,11 @@ class MainWindow(QMainWindow):
                 QMessageBox.warning(self, "导出失败", str(e))
 
     def _export_json(self, path):
-        import json
-        import dataclasses
-
-        def _default(o):
-            # 2026-10-27（debug 第四批）：card_defs 里的 overflow_bands 是 OverflowBand
-            # dataclass，直接 json.dump 会 TypeError：Object of type ... is not JSON serializable。
-            if dataclasses.is_dataclass(o) and not isinstance(o, type):
-                return dataclasses.asdict(o)
-            raise TypeError(f'Object of type {type(o).__name__} is not JSON serializable')
-
         data = {
             'config': self.config_panel.get_config(),
             'results_summary': self.analysis_panel.get_summary() if self.analysis_panel else {},
         }
-        with open(path, 'w', encoding='utf-8') as f:
-            json.dump(data, f, indent=2, ensure_ascii=False, default=_default)
+        write_results_json(data, path)
 
     def _export_csv(self, path):
         if not self.simulation_results:

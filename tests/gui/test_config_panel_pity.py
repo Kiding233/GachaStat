@@ -1408,3 +1408,16 @@ def test_export_json_handles_overflow_bands(qapp, tmp_path):
     text = json.dumps(data, ensure_ascii=False, default=lambda o: dataclasses.asdict(o))
     out.write_text(text, encoding='utf-8')
     assert json.loads(text)['config']
+
+
+def test_write_results_json_serializes_overflow_bands(qapp, tmp_path):
+    """2026-10-27（复核）：真调用导出写盘点，OverflowBand 必须可序列化。"""
+    import json
+    from gacha_simulator.core.config_store import OverflowBand
+    from gacha_simulator.gui.main_window import write_results_json
+
+    out = tmp_path / 'results.json'
+    write_results_json({'config': {'bands': [OverflowBand(min=1, max=1,
+                                              resources={'token': 2})]}}, str(out))
+    got = json.loads(out.read_text(encoding='utf-8'))
+    assert got['config']['bands'][0]['min'] == 1

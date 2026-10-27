@@ -1133,10 +1133,14 @@ def test_cancel_keeps_fate_points_when_switch_does_not_reset():
             pity_engine=env.pity_engine)
         ps = PityState.from_dict(env.pity_state_init)
         ps.set('epi', 'fate_points', 1)
+        ps.set('epi', 'lost_rotating', True)
+        ps.set('epi', 'losses', 3)
         svc._apply_non_draw(
             NonDrawAction(action_id='cancel_epitomized_path',
                           params={'pool_id': 'test_pool.main'}),
             banners, env.pity_engine, ps)
         assert ps.get('epi', 'fate_points') == 1, 'switch_resets_progress=false 时不得清零'
+        assert ps.get('epi', 'lost_rotating') is True, 'cancel 等价于切换，不得清 lost_rotating'
+        assert ps.get('epi', 'losses') == 3, 'cancel 等价于切换，不得清 losses'
     finally:
         os.unlink(path)

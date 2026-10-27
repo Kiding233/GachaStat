@@ -447,7 +447,7 @@ class RotatingCRBehavior(RotatingBehavior):
 type = "rotating_cr"
 scope = "ssr"
 cr_counter_threshold = 3          # 连歪 N 次后 100% 拦截
-cr_base_rate = 0.00018（旧百分比口径的分数表示，2026-10-27 起统一为 0.018 分数口径）            # 每次祈愿基础触发（0=禁用）
+cr_base_rate = 0.00018            # 每次祈愿基础触发（0=禁用）
 cr_state_probs = [0.0, 0.0, 0.0, 1.0]  # 每个 counter 状态的拦截概率（数组预留）
 # 无 initial_win_rate——小保底 featured 占比由基础分布决定
 ```

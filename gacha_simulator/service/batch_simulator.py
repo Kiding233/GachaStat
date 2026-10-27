@@ -125,6 +125,9 @@ class SimulationEnv:
     card_defs: list
     initial_resources: Dict[str, float]
     target_ids: set = dc_field(default_factory=set)
+    # 2026-10-28（全系统排查 A2）：[[targets]].pool_ids 的运行时传递通道。
+    # 此前只解析/写回、运行时仅从 card_defs 反填，缺 [[card]] 时该配置完全无效。
+    target_pool_ids: Dict[str, list] = dc_field(default_factory=dict)
     ssr_ids: set = dc_field(default_factory=set)
     all_drawable_ids: list = dc_field(default_factory=list)
     pool_end_times: Dict[str, float] = dc_field(default_factory=dict)
@@ -429,7 +432,7 @@ def _make_worker_profiler(env: SimulationEnv):
         return None
 
 
-def _build_target_set(card_defs, target_specs):
+def _build_target_set(card_defs, target_specs, target_pool_ids=None):
     """构建 TargetCardSet（单/多进程共用）。
 
     P61（Ph6 / ISSUE-315 / BLOCK-1 修复）：TargetCard.pool_ids 一律取 banner 级段——
@@ -441,15 +444,18 @@ def _build_target_set(card_defs, target_specs):
     if not target_specs:
         return TargetCardSet([])
     card_def_map = {c['card_id']: c for c in card_defs} if card_defs else {}
+    configured = target_pool_ids or {}
     targets = []
     for card_id, qty in target_specs.items():
-        raw_pools = card_def_map.get(card_id, {}).get('pools', [])
+        # 2026-10-28（排查 A2）：优先 [[targets]].pool_ids；缺省回退 [[card]].pools 反填。
+        raw_pools = configured.get(card_id) or card_def_map.get(card_id, {}).get('pools', [])
         pools = [k.split('.')[0] if '.' in k else k for k in raw_pools]
         targets.append(TargetCard(card_id=card_id, pool_ids=pools, quantity_needed=qty))
     return TargetCardSet(targets)
 
 
-def _wk_init(env: SimulationEnv, target_specs: Dict[str, int] = None):
+def _wk_init(env: SimulationEnv, target_specs: Dict[str, int] = None,
+             initial_resources: Dict[str, float] = None):
     """子进程 initializer——将 SimulationEnv 注入子进程全局变量，预构建不可变数据。"""
     global _wk_env, _wk_target_set, _wk_extractor, _wk_return_compact, _wk_profiler
     global _wk_metrics_dir
@@ -491,7 +497,7 @@ def _wk_init(env: SimulationEnv, target_specs: Dict[str, int] = None):
 
     # P61（Ph6 / ISSUE-315）：TargetCard.pool_ids 一律为 banner 级键，与
     # run_batch_parallel 主进程共用 _build_target_set，避免口径漂移（BLOCK-1）
-    _wk_target_set = _build_target_set(env.card_defs, target_specs)
+    _wk_target_set = _build_target_set(env.card_defs, target_specs, getattr(env, 'target_pool_ids', None))
 
     # 预构建 WorkerLocalExtractor（每个 worker 一份，并行提取）
     from gacha_simulator.core.streaming import WorkerLocalExtractor
@@ -500,7 +506,10 @@ def _wk_init(env: SimulationEnv, target_specs: Dict[str, int] = None):
         target_ids=env.target_ids,
         ssr_ids=env.ssr_ids,
         target_specs=target_specs or {},
-        initial_resources=env.initial_resources,
+        # 2026-10-28（排查 B3）：提取器须用本次运行的初始资源，而不是 env 的——
+        # 调用方覆盖 initial_resources 时热力图分箱会与模拟状态口径不一致。
+        initial_resources=(initial_resources if initial_resources is not None
+                           else env.initial_resources),
         n_heatmap_bins=getattr(env, 'n_heatmap_bins', 50),
         max_keep=min(200, max(10, len(target_specs or {}) * 2 + 10)),
     )
@@ -854,7 +863,7 @@ def run_batch_parallel(
             target_ids=env.target_ids,
             ssr_ids=env.ssr_ids,
             target_specs=target_specs or {},
-            initial_resources=env.initial_resources,
+            initial_resources=initial_resources,
             n_heatmap_bins=getattr(env, 'n_heatmap_bins', 50),
             max_keep=min(200, max(10, len(target_specs or {}) * 2 + 10)),
         )
@@ -948,7 +957,7 @@ def run_batch_parallel(
             with MPPool(
                 processes=workers,
                 initializer=_wk_init,
-                initargs=(env, target_specs),
+                initargs=(env, target_specs, initial_resources),
             ) as mp_pool:
                 if collect_perf:
                     # 进程池构造到就绪（含 initializer 执行完毕）

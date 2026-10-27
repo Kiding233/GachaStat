@@ -7,7 +7,7 @@
 import pytest
 
 from gacha_simulator.core.config_toml import load_toml
-from gacha_simulator.service.batch_simulator import SimulationEnvBuilder
+from gacha_simulator.service.batch_simulator import SimulationEnvBuilder, run_batch_parallel
 
 _TYPE_PARAMS = {
     'soft_interval': 'start = 74\nend = 90',
@@ -29,7 +29,7 @@ _TYPE_PARAMS = {
 def _toml_for(btype):
     params = _TYPE_PARAMS[btype]
     head = (
-        '[meta]\nversion = "2.3.0"\n\n'
+        '[meta]\nversion = "2.3.0"\n\n[resources]\ninitial = { draw_resource = 200000 }\n\n'
         '[rarities]\nranks = [\n    ["SSR"],\n    ["SR"],\n    ["R"],\n]\n\n'
         '[[banner]]\nid = "b"\nname = "b"\nstart_day = 0\nend_day = 400\n\n'
         '[[banner.pool]]\nid = "main"\ncost = "draw_resource:160"\n\n'
@@ -42,27 +42,22 @@ def _toml_for(btype):
 
 @pytest.mark.parametrize('btype', sorted(_TYPE_PARAMS))
 def test_every_pity_type_runs_end_to_end(btype, tmp_path):
-    """每个 btype 经 TOML 加载 → SimulationEnvBuilder → PityEngine 概率管道端到端可用。
+    """每个 btype 经 TOML 加载 → SimulationEnvBuilder → run_batch_parallel 真实抽卡循环。
 
-    覆盖链路：TOML 解析 → store → env（PityEngine 构造 + 初始状态）→ 逐池概率查询。
-    策略级抽卡循环（run_batch_parallel + fixed_count）另有已知问题（零抽/零进度兜底），
-    登记待查，不在本用例中断言。
+    覆盖链路：TOML 解析（含 [resources] initial）→ store → env → BatchResult。
+    断言有抽数、无告警，并检查保底命名空间出现在 draw_pity_names 中。
     """
     path = tmp_path / (btype + '.toml')
     path.write_text(_toml_for(btype), encoding='utf-8')
     store = load_toml(str(path))
     env = SimulationEnvBuilder.from_config_store(store)
-    assert env.pity_engine is not None
-
-    from gacha_simulator.core.pity_primitives import PityState
-    from gacha_simulator.core.state import GachaState, SimView
-    ps = PityState.from_dict(env.pity_state_init)
-    sim = SimView(GachaState())
-    banner = env.pools[0]
-    pool = banner.pools['main']
-    base = {r.id: float(prob) for r, prob in pool.rewards}
-    total = sum(base.values()) or 1.0
-    base = {k: v / total for k, v in base.items()}
-    probs = env.pity_engine.get_probabilities('b.main', ps, base, sim)
-    assert probs, btype + ': 概率查询返回空'
-    assert abs(sum(probs.values()) - 1.0) < 1e-6, btype + ': 概率未归一 ' + repr(sum(probs.values()))
+    specs = {tc.card_id: tc.quantity for tc in store.target_cards}
+    batch = run_batch_parallel(
+        env=env, target_specs=specs, initial_resources=dict(store.initial_resources),
+        num_simulations=1, max_workers=1, seed=42,
+        strategy_key='fixed_count', strategy_params={'count': 120})
+    assert batch.results, btype + ': 模拟未产出结果'
+    r = batch.results[0]
+    assert r.warnings == [], btype + ': 告警 ' + repr(r.warnings)
+    assert r.total_draws > 0, btype + ': 零抽数'
+    assert 'p' in (r.draw_pity_names or []), btype + ': 保底命名空间未出现在抽卡记录'

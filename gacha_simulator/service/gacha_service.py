@@ -666,6 +666,27 @@ class GachaService:
         result.iterations = _iterations
         if _zero_progress_msg is not None:
             result.warnings.append(_zero_progress_msg)
+        # 2026-10-28（全系统排查 B1）：零抽数的终局诊断。此前「零资源 + smart」静默返回
+        # 空结果（draws=0、warnings=[]），用户无法区分「资源不足 / 目标已达成 / 策略不匹配」。
+        # 只对「有未达成目标」的零抽告警，避免误杀「初始持有已达标所以不抽」的合法结果。
+        if stats.total_draws == 0:
+            try:
+                _unmet = self.target_cards.get_unfinished_targets(initial_state)
+            except Exception:  # pragma: no cover - 诊断失败不影响模拟结果
+                _unmet = []
+            # 只在「资源确实不足以支付任一池成本」时告警：目标未达成但策略主动不抽
+            # （如 target_hunting 的合法枯竭态）不应误报。
+            _res0 = dict(getattr(initial_state, 'resources', {}) or {})
+            _affordable = any(
+                all(_res0.get(rid, 0) >= amt for rid, amt in opt.items())
+                for _b in banners.values() for _p in _b.pools.values()
+                for opt in (getattr(_p, 'cost', None) or [])
+            )
+            if _unmet and not _affordable:
+                result.warnings.append(
+                    f"零抽数：目标未达成，但整场模拟一次都没有抽卡（初始资源 "
+                    f"{_res0}，策略 {_strategy_key}）"
+                    f"——初始资源不足以支付任一池成本，请检查 [resources].initial 与池成本")
         if _stop_reason == 'exhausted':
             # 第三类失效信号：迭代预算耗尽（含 max_iterations <= 0 的零迭代情形）。
             # 此时循环既不触发零进度判据（签名每轮都在变）、也不报错，final_time

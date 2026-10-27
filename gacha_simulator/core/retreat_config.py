@@ -1,3 +1,4 @@
+import copy
 import dataclasses
 import datetime as _dt
 from typing import Dict
@@ -210,6 +211,11 @@ class RetreatConfigBuilder:
 
         truncated.resource_defs = dict(original_store.resource_defs)
         truncated.strategy_key = original_store.strategy_key
+        # 2026-10-28（排查 B5/B2）：策略参数与停止条件也要复制——此前截断 store 恒为空，
+        # 方案搜索 st=run_batch_parallel 时会被空 dict 覆盖，fixed_count 的 count 回落 100。
+        truncated.strategy_params = dict(original_store.strategy_params)
+        truncated.stop_condition = (copy.deepcopy(original_store.stop_condition)
+                                    if original_store.stop_condition is not None else None)
         truncated.auto_wait = original_store.auto_wait
 
         # P58（REVIEW-R1-FIX: ISSUE-005 + ISSUE-306）：截断模式透传 milestone + 溢出数据——
@@ -247,5 +253,24 @@ class RetreatConfigBuilder:
         # 搜索会低估保底效果、高估资源需求，且不报错）。实测 `from_pool_id='pool_c1'`
         # 端到端：修复前 `before_draw` 分布等于原始分布，修复后与旧类逐字段一致。
         truncated.rarity_rank = dict(original_store.rarity_rank)
+
+        # 2026-10-28（全系统排查 B2）：`resource_lifecycle` 也必须复制——P77 字段晚于本
+        # 构造器加入，此前截断 store 恒为空表，退路搜索/脆弱性生成配置里所有到期转换/清零
+        # 静默失效。`expire_at` 是绝对秒，截断后按 offset_day 平移；`expire_with_banner`
+        # 跟随保留 banner 的 available_until（已同批平移），不重复平移。
+        from .resource_lifecycle import ResourceLifecycle, ResourceLifecycleConfig
+        truncated.resource_lifecycle = ResourceLifecycleConfig(
+            enabled=original_store.resource_lifecycle.enabled,
+            rules=[
+                ResourceLifecycle(
+                    resource_id=r.resource_id,
+                    expire_at=((r.expire_at - offset_day * DAY)
+                               if r.expire_at is not None else None),
+                    expire_with_banner=r.expire_with_banner,
+                    on_expire=dict(r.on_expire) if r.on_expire else None,
+                )
+                for r in original_store.resource_lifecycle.rules
+            ],
+        )
 
         return truncated

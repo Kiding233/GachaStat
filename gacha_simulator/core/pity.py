@@ -613,7 +613,7 @@ BEHAVIOR_REGISTRY: Dict[str, dict] = {
         "default_scope": "ssr",
         "params": {
             "cr_counter_threshold": {"type": "int",   "display_name": "CR 计数器阈值", "default": 3,  "min": 1},
-            "cr_base_rate":         {"type": "float", "display_name": "基础触发率(0-1 分数)", "default": 0.018, "min": 0.0, "max": 1.0},
+            "cr_base_rate":         {"type": "float", "display_name": "基础触发率(0-1 分数)", "default": 0.018, "min": 0.0, "max": 1.0, "decimals": 3},
         },
     },
     "rotating_cr_soft": {
@@ -623,7 +623,7 @@ BEHAVIOR_REGISTRY: Dict[str, dict] = {
         "default_scope": "ssr",
         "params": {
             "cr_counter_threshold": {"type": "int",   "display_name": "CR 计数器阈值", "default": 3,  "min": 1},
-            "cr_base_rate":         {"type": "float", "display_name": "基础触发率(0-1 分数)", "default": 0.018, "min": 0.0, "max": 1.0},
+            "cr_base_rate":         {"type": "float", "display_name": "基础触发率(0-1 分数)", "default": 0.018, "min": 0.0, "max": 1.0, "decimals": 3},
             "start":                {"type": "int",   "display_name": "起始抽数",      "default": 50, "min": 1},
             "increment":            {"type": "float", "display_name": "每抽增量(%)",    "default": 5.0, "min": 0.1},
         },
@@ -1847,11 +1847,12 @@ class PityEngine:
 
         # 按池过滤调度 + P56 声明式依赖传播
         for pname, bh in self._behaviors_for_pool(pool_id):
+            # 2026-10-27（A 面发现 4 / 审核第三批）：门控取 after_draw **之前**的激活态。
+            # 取之后会把「本次触发并当场退役」的源判成未激活（after_draw 内部已 deactivate），
+            # 使 depends_on × max_triggers 的合法组合永不激活下游。
+            _was_active = bh._lifecycle.is_active(bh._state, bh._name)
             bh.after_draw(ctx)
-            # 2026-10-27（A 面发现 4）：未激活的行为不得用 did_fire 传播激活下游——
-            # did_fire 只看本次抽取事实（如「出了 scope」，不看 reset 是否生效），
-            # 不检查本保底是否处于激活态，会把从未激活过的中间节点当成 fired。
-            if not bh._lifecycle.is_active(bh._state, bh._name):
+            if not _was_active:
                 continue
             if bh.did_fire(ctx):
                 for dep_name in self._activation_graph.get(bh._name, []):

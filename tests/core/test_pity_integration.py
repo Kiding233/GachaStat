@@ -1691,3 +1691,22 @@ class TestCtxStateChannelClosed:
         assert results['NotOwnedModifier'] is not None, (
             '夹具失效：该相位须真的走到读 `ctx.sim` 的分支'
             '（否则本用例的探针面是空的）')
+
+
+def test_firing_source_that_retires_still_activates_dependent():
+    """2026-10-27（A 面/A4 回归）：源「本次触发并当场退役」时仍须激活下游（max_triggers 组合）。"""
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.pity import PityEngine, PoolPitySpec
+    from gacha_simulator.core.pity_primitives import PityState
+    from gacha_simulator.core.state import GachaState, SimView as _SimView
+
+    spec = PoolPitySpec(pity_names=['src', 'dep'], scope_cards={'ssr': ('up', 'std')},
+                        featured_cards={'ssr': ('up',)})
+    src = PityDef(name='src', btype='hard', scope='ssr', threshold=1, max_triggers=1)
+    dep = PityDef(name='dep', btype='soft_interval', scope='ssr', soft_start=74,
+                  soft_end=90, depends_on='src')
+    st = PityState()
+    eng = PityEngine({'k.main': spec}, [src, dep], state=st)
+    sim = _SimView(GachaState())
+    eng.after_draw('k.main', st, 'up', sim=sim)
+    assert st.get('dep', '_active') is True, '源触发并退役后，下游应被激活'

@@ -3073,7 +3073,7 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
                 if pmeta.get('max') is not None:
                     _hi = float(pmeta['max'])
                 w.setRange(_lo, _hi)
-                w.setDecimals(kwargs.get('decimals', 2))
+                w.setDecimals(int(pmeta.get('decimals', kwargs.get('decimals', 2))))
                 w.setSingleStep(kwargs.get('singleStep', 1.0))
                 default = pmeta.get('default', kwargs.get('value', 1.0))
                 w.setValue(float(default) if default else 0.0)
@@ -7549,10 +7549,11 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
         _pool_keys = [f"{b.get('id', '')}.{p.get('id', '')}"
                       for b in self._banner_defs for p in b.get('pools', [])]
         for _pd in self._pity_defs:
-            _pats = _pd.get('pools') or ('*',)
-            if isinstance(_pats, str):
-                _pats = (_pats,)
-            if _pats and not any(fnmatch.fnmatch(k, pat) for k in _pool_keys for pat in _pats):
+            # 2026-10-27（B 面 F8 / 审核第三批）：'pools' 缺失 = 未配置（通配）；显式空 = 未绑定。
+            # 原写法 `or ('*',)` 把「全不选」的 () 也当通配，闸门形同虚设。
+            _raw = _pd.get('pools')
+            _pats = ('*',) if _raw is None else (_raw if isinstance(_raw, (list, tuple)) else (_raw,))
+            if not _pats or not any(fnmatch.fnmatch(k, pat) for k in _pool_keys for pat in _pats):
                 errors.append(
                     f"保底「{_pd.get('name')}」未绑定任何池（pools={_pats}），引擎会拒绝该配置")
 

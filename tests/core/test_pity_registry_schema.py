@@ -1208,3 +1208,16 @@ def test_soft_suffix_presets_honor_reset_config():
         trackers = [tr for tr in pity._trackers if tr.__class__.__name__ == 'CounterTracker']
         assert trackers, f'{btype} 无 CounterTracker'
         assert trackers[0]._reset_on == 'never', (btype, trackers[0]._reset_on)
+
+
+def test_init_skips_counter_for_types_that_do_not_declare_it():
+    """2026-10-27（A 面 A5）：targeted + counter_init 不得写出未声明的 counter 键。"""
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.pity import _build_pity_state_init
+
+    st = _build_pity_state_init([PityDef(name='t', btype='targeted', scope='ssr',
+                                         counter_init=5)])
+    assert st.get('t', 'counter') is None, 'targeted 不消费 counter，不应注入'
+    st2 = _build_pity_state_init([PityDef(name='h', btype='hard', scope='ssr',
+                                          counter_init=5)])
+    assert st2.get('h', 'counter') == 5, 'hard 消费 counter，应注入'

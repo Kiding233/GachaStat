@@ -1350,3 +1350,41 @@ def test_apply_to_store_preserves_card_level_overflow_bands(qapp):
     panel.apply_to_store()
     assert panel._store.card_defs[0].overflow_bands == bands, \
         panel._store.card_defs[0].overflow_bands
+
+
+def test_validate_banners_rejects_unbound_pity(qapp):
+    """2026-10-27（B 面 F8）：pools=()（全不选）必须在保存/启动前被拦下。"""
+    panel = _make_panel()
+    assert panel._pity_defs, '本夹具应有保底'
+    panel._pity_defs[0]['pools'] = ()
+    errors = panel.validate_banners()
+    assert any('未绑定任何池' in e for e in errors), errors
+
+
+def test_cr_base_rate_and_tau_zero_survive_gui_roundtrip(qapp):
+    """2026-10-27（A 面 A1/A2）：cr_base_rate=0.018 与 fate_threshold=0 经 GUI 往返不得被改值。"""
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.config_toml import load_toml, save_toml
+    from gacha_simulator.gui.config_panel import ConfigPanel
+    import os
+    import tempfile
+
+    seeded = load_toml(_CONFIG_TOML)
+    seeded.pity.pities = [
+        PityDef(name='rc', btype='rotating_cr', scope='ssr', cr_counter_threshold=3,
+                cr_base_rate=0.018),
+        PityDef(name='tgt', btype='targeted', scope='ssr', fate_threshold=0),
+    ]
+    fd, path = tempfile.mkstemp(suffix='.toml')
+    os.close(fd)
+    save_toml(seeded, path)
+    try:
+        store = load_toml(path)
+        panel = ConfigPanel()
+        panel._store = store
+        panel._refresh_from_store_impl()
+        got = {d['name']: d for d in panel._pity_defs}
+        assert got['rc']['cr_base_rate'] == 0.018, got['rc']['cr_base_rate']
+        assert got['tgt']['fate_threshold'] == 0, got['tgt']['fate_threshold']
+    finally:
+        os.unlink(path)

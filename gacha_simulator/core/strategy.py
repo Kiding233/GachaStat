@@ -231,7 +231,7 @@ def next_event_wait(ctx: StrategyContext) -> float:
     """
     wait_time: float = EVENT_WAIT_CAP
     for banner in ctx.banners:
-        if banner.available_until and banner.available_until > ctx.state.real_time:
+        if banner.available_until is not None and banner.available_until > ctx.state.real_time:
             wait_time = min(wait_time, banner.available_until - ctx.state.real_time)
     if wait_time <= 0:
         # 防御性保留：上面的循环只用「已确保为正」的差值取 min、初值为 86400，

@@ -1573,8 +1573,12 @@ class PityEngine:
                             if getattr(_pdef, 'name', None) in s.pity_names]
             if not _bound_specs:
                 continue  # 未绑定由上方守卫负责
-            if not any(_sel in ((s.scope_cards or {}).get(_scope) or ())
-                       for s in _bound_specs):
+            # 2026-10-27（debug 第四批）：直构 spec 可能只给 featured_cards（旧风格），
+            # scope_cards 缺失时回退到 featured_cards，避免「合法目标被恒拒」。
+            _scope_pool_cards = [((s.scope_cards or {}).get(_scope)
+                                  or (s.featured_cards or {}).get(_scope) or ())
+                                 for s in _bound_specs]
+            if not any(_sel in _cards for _cards in _scope_pool_cards):
                 from .config_store import ConfigError
                 raise ConfigError(
                     f"保底 '{_pdef.name}'（type='{_pdef.btype}'）的 selected_card_init='{_sel}' "

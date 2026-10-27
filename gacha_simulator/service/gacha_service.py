@@ -333,8 +333,8 @@ class GachaService:
             _pdef_c = pity_engine.get_pity_def(targeted_name)
             if _pdef_c is None or getattr(_pdef_c, 'switch_resets_progress', True):
                 pity_state.set(targeted_name, "fate_points", 0)
-            pity_state.set(targeted_name, "lost_rotating", False)
-            pity_state.set(targeted_name, "losses", 0)
+                pity_state.set(targeted_name, "lost_rotating", False)
+                pity_state.set(targeted_name, "losses", 0)
 
     def run_simulation(
         self,
@@ -400,7 +400,8 @@ class GachaService:
 
         # P61（§3.5 要点 6 / ISSUE-003）：banner 结束快照——banner 级 available_until（秒）
         banner_end_times_sorted = sorted(
-            [(b.id, b.available_until) for b in banners.values() if b.available_until],
+            [(b.id, b.available_until) for b in banners.values()
+             if b.available_until is not None],
             key=lambda x: x[1]
         )
         recorded_banner_ends = set()

@@ -1022,9 +1022,17 @@ def _build_pity(data: dict, store: ConfigStore) -> None:
                 f"[[pity]] '{name}' 的 priority 超出量程 "
                 f"[{PRIORITY_MIN}, {PRIORITY_MAX}]：{_priority}")
 
+        _btype_norm = str(btype).lower() if btype is not None else ''
+        _pools_raw = p.get('pools', ('*',))
+        _pools_norm = (tuple(_pools_raw) if isinstance(_pools_raw, (list, tuple))
+                       else (_pools_raw,))
+        for _ptn in _pools_norm:
+            if not isinstance(_ptn, str):
+                raise ConfigError(
+                    f"[[pity]] '{name}' 的 pools 元素必须是字符串，实测 {_ptn!r}")
         pities.append(PityDef(
             name=name,
-            btype=btype,
+            btype=_btype_norm,
             scope=scope,
             target_featured=p.get('target_featured', False),
             deltas=deltas,
@@ -1043,7 +1051,7 @@ def _build_pity(data: dict, store: ConfigStore) -> None:
             fate_threshold=p.get('fate_threshold'),
             switch_allowed=p.get('switch_allowed', True),
             switch_resets_progress=p.get('switch_resets_progress', True),
-            pools=tuple(p.get('pools', ('*',))) if isinstance(p.get('pools', '*'), list) else (p.get('pools', '*'),),
+            pools=_pools_norm,
             retire_on_scope_draw=retire_on_scope_draw,
             depends_on=depends_on,
             # ISSUE-032（§3.1.3 退役维）：与 `depends_on` 正交，0 = 不限。

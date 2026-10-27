@@ -314,12 +314,21 @@ class MainWindow(QMainWindow):
 
     def _export_json(self, path):
         import json
+        import dataclasses
+
+        def _default(o):
+            # 2026-10-27（debug 第四批）：card_defs 里的 overflow_bands 是 OverflowBand
+            # dataclass，直接 json.dump 会 TypeError：Object of type ... is not JSON serializable。
+            if dataclasses.is_dataclass(o) and not isinstance(o, type):
+                return dataclasses.asdict(o)
+            raise TypeError(f'Object of type {type(o).__name__} is not JSON serializable')
+
         data = {
             'config': self.config_panel.get_config(),
             'results_summary': self.analysis_panel.get_summary() if self.analysis_panel else {},
         }
         with open(path, 'w', encoding='utf-8') as f:
-            json.dump(data, f, indent=2, ensure_ascii=False)
+            json.dump(data, f, indent=2, ensure_ascii=False, default=_default)
 
     def _export_csv(self, path):
         if not self.simulation_results:

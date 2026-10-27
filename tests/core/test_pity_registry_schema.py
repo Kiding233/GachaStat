@@ -1221,3 +1221,14 @@ def test_init_skips_counter_for_types_that_do_not_declare_it():
     st2 = _build_pity_state_init([PityDef(name='h', btype='hard', scope='ssr',
                                           counter_init=5)])
     assert st2.get('h', 'counter') == 5, 'hard 消费 counter，应注入'
+
+
+def test_engine_accepts_target_when_spec_lacks_scope_cards():
+    """2026-10-27（debug 第四批）：直构 spec 缺 scope_cards 时回退 featured_cards，不得恒拒。"""
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.pity import PityEngine, PoolPitySpec
+    from gacha_simulator.core.pity_primitives import PityState
+
+    spec = PoolPitySpec(pity_names=['p'], featured_cards={'ssr': ('up1',)})
+    pdef = PityDef(name='p', btype='targeted', scope='ssr', selected_card_init='up1')
+    PityEngine({'k.main': spec}, [pdef], state=PityState())   # 不抛即通过

@@ -1388,3 +1388,23 @@ def test_cr_base_rate_and_tau_zero_survive_gui_roundtrip(qapp):
         assert got['tgt']['fate_threshold'] == 0, got['tgt']['fate_threshold']
     finally:
         os.unlink(path)
+
+
+def test_export_json_handles_overflow_bands(qapp, tmp_path):
+    """2026-10-27（debug 第四批）：卡片带 overflow_bands 时结果 JSON 导出不得崩溃。"""
+    import json
+    import dataclasses
+    from gacha_simulator.core.config_store import OverflowBand
+    from gacha_simulator.core.config_toml import load_toml
+    from gacha_simulator.gui.config_panel import ConfigPanel
+
+    store = load_toml(_CONFIG_TOML)
+    store.card_defs[0].overflow_bands = [OverflowBand(min=1, max=1, resources={'token': 2})]
+    panel = ConfigPanel()
+    panel._store = store
+    panel._refresh_from_store_impl()
+    data = {'config': panel.get_config()}
+    out = tmp_path / 'out.json'
+    text = json.dumps(data, ensure_ascii=False, default=lambda o: dataclasses.asdict(o))
+    out.write_text(text, encoding='utf-8')
+    assert json.loads(text)['config']

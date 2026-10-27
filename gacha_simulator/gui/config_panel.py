@@ -7546,9 +7546,11 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
 
         # 2026-10-27（B 面 F8）：保底必须绑定至少一个池——pools 全不选或写错的通配会让
         # PityEngine 抛「未匹配任何池」，而保存侧此前零拦截（保存能过、启动才报）。
+        _pity_on = getattr(self, 'pity_enabled', None)
+        _pity_on = True if _pity_on is None else _pity_on.isChecked()
         _pool_keys = [f"{b.get('id', '')}.{p.get('id', '')}"
                       for b in self._banner_defs for p in b.get('pools', [])]
-        for _pd in self._pity_defs:
+        for _pd in ([] if not _pity_on else self._pity_defs):
             # 2026-10-27（B 面 F8 / 审核第三批）：'pools' 缺失 = 未配置（通配）；显式空 = 未绑定。
             # 原写法 `or ('*',)` 把「全不选」的 () 也当通配，闸门形同虚设。
             _raw = _pd.get('pools')

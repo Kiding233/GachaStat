@@ -651,8 +651,8 @@ class Lifecycle:
         return bool(dropped and self.retire_on_scope_draw)
 
     def deactivate(self, state: PityState, name: str) -> None:
-        """清 `_active`——**只清 `name` 的**（命名空间的 `_active` 与旧实现内层
-        `SoftStepBehavior._active` 同形：构造期写一次、此后不再被触碰）。"""
+        """清 `_active` 并写持久退役标记 `_retired`（2026-10-28 语义审查 B2：仅清
+        `_active` 时，源的激活传播会把已退役的依赖方重新置 True，max_triggers 永不生效）。"""
         flag = self._ns_active.get(name) or Flag(state, name, '_active')
         flag.clear()
 
@@ -673,6 +673,10 @@ class Lifecycle:
             ns: Flag(state, ns, '_active')
             for ns in (name,) + tuple(ns for ns in (namespaces or ()) if ns != name)
         }
+
+    def is_retired(self, state: PityState, name: str) -> bool:
+        """是否已退役（2026-10-28 语义审查 B2）。基类恒 False，Finite* 按 triggers 判定。"""
+        return False
 
     def _count_triggers(self, state: PityState, name: str, fired: bool) -> bool:
         """触发次数累计与上限判定——基类不计数，由 `Finite*` 覆写。"""
@@ -698,6 +702,10 @@ class FiniteActive(Lifecycle):
 
     def state_keys(self) -> tuple:
         return ('triggers',) if self._max_triggers > 0 else ()
+
+    def is_retired(self, state: PityState, name: str) -> bool:
+        return (self._max_triggers > 0
+                and state.get(name, 'triggers', 0) >= self._max_triggers)
 
     def _count_triggers(self, state: PityState, name: str, fired: bool) -> bool:
         if not fired or self._max_triggers <= 0:

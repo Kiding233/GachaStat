@@ -1752,6 +1752,10 @@ class PityEngine:
         `StrategyContext.get_pity_probabilities`（本入口的全库唯一外部调用点）。
         """
         self._rebind_state(state)  # 必须先于 spec=None 早退（ISSUE-123）
+        # 2026-10-28（语义审查 C1 / P75 纪律 4）：查询入口同样必须首行 rebind——
+        # 否则 Modifier 的 StateView 读到构造期 state（counter=0 等），查询恒等，
+        # 「生效前状态注入」全部失效。此前漏 rebind 使本方法与 before_draw 读两份状态。
+        self._rebind_state(state)
         spec = self.pool_specs.get(pool_id)
         if spec is None:
             return base_probabilities.copy()
@@ -1851,15 +1855,23 @@ class PityEngine:
 
         # 按池过滤调度 + P56 声明式依赖传播
         for pname, bh in self._behaviors_for_pool(pool_id):
-            # 2026-10-27（A 面发现 4 / 审核第三批）：门控取 after_draw **之前**的激活态。
-            # 取之后会把「本次触发并当场退役」的源判成未激活（after_draw 内部已 deactivate），
-            # 使 depends_on × max_triggers 的合法组合永不激活下游。
+            # 2026-10-28（语义审查 B1）：**本抽未参与 before_draw 的保底不得参与 after_draw**。
+            # 此前 after_draw 无条件调用，排在源之后、本抽才被激活的依赖方会 commit 它没参与
+            # 的那一抽（P64 文档 :128 的「两阶段传播」正是要避免这个）。同时保留
+            # 「本次触发并当场退役」的源仍能传播（门控取 after_draw 之前的激活态）。
             _was_active = bh._lifecycle.is_active(bh._state, bh._name)
-            bh.after_draw(ctx)
             if not _was_active:
                 continue
+            bh.after_draw(ctx)
             if bh.did_fire(ctx):
                 for dep_name in self._activation_graph.get(bh._name, []):
+                    # 2026-10-28（语义审查 B2）：已退役的依赖方不得被源复活——
+                    # 否则 max_triggers 被无限重置，"触发 N 次后退役"永不生效。
+                    _dep_bh = next((_b for _b in self._behavior_list
+                                    if _b._name == dep_name), None)
+                    if _dep_bh is not None and _dep_bh._lifecycle.is_retired(
+                            _dep_bh._state, dep_name):
+                        continue
                     state.set(dep_name, "_active", True)
 
         # ── P64 S11（ISSUE-003）：状态层 + 生命周期层的唯一调用点——「该池的全部

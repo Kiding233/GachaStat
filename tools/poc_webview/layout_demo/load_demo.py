@@ -4,7 +4,7 @@
     python load_demo.py                      # 工作区布局探针（index.html）
     python load_demo.py tabs_showcase        # 标签页样式对照页
     python load_demo.py <名字或文件名>        # 同目录下任意页面
-    python load_demo.py "index.html#mode=analysis&tab=interval&vis=h2"   # 带 hash 落状态
+    python load_demo.py "index.html#mode=analysis&tab=interval"           # 带 hash 落状态
 
 页面本身是纯静态 HTML，可用性不依赖本脚本（双击也能开）；
 本脚本只是为了省去手动定位文件。

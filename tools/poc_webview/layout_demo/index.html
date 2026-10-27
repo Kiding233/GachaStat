@@ -432,7 +432,9 @@ body{
 .ao-main{flex:1;min-width:0;height:100%;overflow-y:auto;padding-right:4px}
 .ao-group{margin:0 0 6px}
 .ao-m{display:flex;align-items:center;gap:6px;min-height:34px;padding:6px 10px;
+  margin:0 10px;border-radius:4px;background:#eceff4;border:1px solid #e0e5ec;
   cursor:pointer;font-size:12.5px;font-weight:700;color:#1f2937}
+.ao-m:hover{background:#e5e9f0}
 .ao-mname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ao-caret{width:12px;flex:0 0 auto;text-align:center;font-size:10px;color:var(--ink-3);
   cursor:pointer;line-height:1}
@@ -446,7 +448,7 @@ body{
 .ao-add svg{display:block}
 .ao-add:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
 .ao-items{margin:6px 10px 8px}
-.ao-obj{background:#fff;border:1px solid var(--line);border-radius:6px;
+.ao-obj{background:#fff;border:1px solid var(--line);border-radius:4px;
   margin-bottom:4px;overflow:hidden}
 .ao-row{display:flex;align-items:center;gap:6px;min-height:34px;padding:6px 8px;cursor:pointer}
 .ao-oname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
@@ -466,7 +468,7 @@ body{
 .ao-ibtn:disabled:hover{background:none;color:var(--ink-3)}
 .ao-params{padding:6px 10px 8px 24px;background:#fafbfd;border-top:1px solid #eef1f5}
 .ao-params.locked{opacity:.5;pointer-events:none}
-.ao-p{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.ao-p{display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap}
 .ao-p:last-child{margin-bottom:0}
 .ao-p > label{flex:0 0 70px;font-size:11px;color:var(--ink-3);text-align:right}
 .ao-p > .el-select,.ao-p > .el-input,.ao-p > .el-input-number{flex:1;min-width:0}
@@ -490,28 +492,36 @@ body{
 .ao-pbar i{display:block;height:100%;width:0;background:var(--accent);
   animation:objprog .6s linear forwards}
 @keyframes objprog{from{width:0}to{width:100%}}
-/* K1（定稿）：一级带内缩 10px，与二级卡同宽；圆角 4px、行距收紧。
-   一级底色用中性浅灰 A（#eceff4）：颜色留给语义，层级只靠明度与边界。 */
-.an-vis-k1 .ao-m{margin:0 10px;border-radius:4px;background:#eceff4;
-  border:1px solid #e0e5ec;color:#1f2937}
-.an-vis-k1 .ao-m:hover{background:#e5e9f0}
-.an-vis-k1 .ao-items{margin:6px 10px 8px}
-.an-vis-k1 .ao-obj{border-radius:4px}
+/* ── 异常与阻断：五种形态 ─────────────────────────────────
+   1 字段级阻断（红字内联）、2 不可用（置灰 + 原因）、3 对象失败（块内失败态 + 重试）、
+   4 可继续警示（黄条）、5 全局中断（顶部横幅）。 */
+.ao-m.blocked{opacity:.55;cursor:default}
+.ao-m.blocked .ao-mname{color:var(--ink-3)}
+.ao-badge.blocked{color:var(--danger);background:#fdf2f2;border-color:#f3c6c6}
+.ao-add:disabled{cursor:not-allowed;color:var(--ink-3);border-color:var(--line);
+  background:#f7f8fa}
+.ao-hint.blocked{color:var(--danger);border-color:#f3c6c6;background:#fdf5f5}
+.ao-p.bad label{color:var(--danger)}
+.ao-err{flex:0 0 100%;margin:2px 0 0;font-size:10.5px;line-height:1.5;color:var(--danger)}
+.ao-warn{display:flex;flex-direction:column;gap:3px;margin:0 0 10px;padding:6px 9px;
+  border:1px solid #f0dcb4;border-radius:4px;background:#fdf8ec;
+  font-size:11px;line-height:1.6;color:#8a5a00}
+.ao-fail{padding:2px 0 4px}
+.ao-fail-msg{margin:0 0 9px;font-size:12px;line-height:1.6;color:var(--danger)}
+.ao-fail-ops{display:flex;align-items:center;gap:12px}
+.an-fault{display:flex;align-items:center;gap:10px;flex:0 0 auto;margin:0 0 8px;
+  padding:8px 12px;border:1px solid #f3c2c2;border-radius:6px;background:#fdecec;
+  color:#8f1d1d;font-size:12px}
+.an-fault b{white-space:nowrap}
+.an-fault span{flex:1;min-width:0}
+.ao-dot.failed{background:var(--danger)}
 /* 空方法行展开后的「新建」提示 */
 .ao-hint{display:flex;align-items:center;gap:8px;margin:2px 10px 6px;padding:6px 10px;
   border:1px dashed #d8dee8;border-radius:4px;background:#fbfcfe;
   font-size:11px;color:var(--ink-3)}
 .ao-hint-btn{border:0;background:none;color:var(--accent);font:inherit;font-size:11px;
   cursor:pointer;padding:0}
-.ao-hint-btn:hover{text-decoration:underline}
-/* H2：一级通栏灰带（直角），二级卡内缩、圆角 8px */
-.an-vis-h2 .ao-m{margin:0;background:#eceff4;border-top:1px solid #dfe4ec;
-  border-bottom:1px solid #dfe4ec;border-radius:0}
-.an-vis-h2 .ao-m:hover{background:#e5e9f0}
-.an-vis-h2 .ao-items{margin:8px 10px 12px}
-.an-vis-h2 .ao-obj{border-color:#dfe4ec;border-radius:8px;
-  box-shadow:0 1px 2px rgba(16,24,40,.04)}
-</style>
+.ao-hint-btn:hover{text-decoration:underline}</style>
 </head>
 <body>
 <div id="app" v-cloak>
@@ -924,6 +934,12 @@ body{
         <!-- 第 2 页：分析 -->
         <div class="pane pane-analysis" :class="{ open: mode==='analysis' }">
         <div v-if="mode==='analysis'" class="analysis-view">
+  <!-- 形态 5：系统层失败只出一条横幅，不把每个对象标失败 -->
+  <div v-if="anFault" class="an-fault">
+    <b>连接中断</b>
+    <span>{{ anFault }}</span>
+    <el-button size="small" @click="anReconnect">重新连接</el-button>
+  </div>
           <!-- 比较分析：本页自有头部，页签只有比较方法 -->
           <div v-if="subjectKind==='compare'" class="page-head">
             <h3>{{ subjectLabel }}</h3>
@@ -948,11 +964,6 @@ body{
             </template>
             <span v-else class="lbl">本页展示派发型分析自己生成的子配置与数据集</span>
             <span class="anchor-hint">{{ anchorHint }}</span>
-            <span class="anv" style="display:flex;align-items:center;gap:6px">
-              <span class="lbl">演示 · 左栏视觉</span>
-              <button class="vsw" :class="{on: anVis==='k1'}" @click="anVis='k1'">K1</button>
-              <button class="vsw" :class="{on: anVis==='h2'}" @click="anVis='h2'">H2</button>
-            </span>
           </div>
           <p v-if="analysisTab !== 'dispatch' && excludedDatasets.length" class="tmeta"
              style="margin:8px 2px 0">
@@ -978,7 +989,7 @@ body{
             </button>
           </div>
 
-          <div class="an-pane" :class="'an-vis-' + anVis"
+          <div class="an-pane"
                v-show="analysisTab===cat.key" v-for="cat in activeCategories" :key="cat.key">
             <div class="ao-split">
               <aside class="ao-side">
@@ -988,12 +999,17 @@ body{
                 </div>
                 <div class="ao-list">
                   <div v-for="m in cat.items" :key="m.key" class="ao-group" :class="{empty: !anItems(cat,m).length}">
-                    <div class="ao-m" @click="anToggleGroup(cat,m)">
+                    <div class="ao-m" :class="{blocked: !!m.blocked}"
+                         @click="anToggleGroup(cat,m)">
                       <span class="ao-caret">{{ anOpen(cat,m) ? '▾' : '▸' }}</span>
                       <span class="ao-mname">{{ m.name }}</span>
                       <span class="ao-badge" v-if="m.shape==='dispatch'">派发</span>
+                      <span class="ao-badge blocked" v-if="m.blocked">不可用</span>
                       <span class="ao-count" v-if="anItems(cat,m).length">{{ anItems(cat,m).length }}</span>
-                      <button class="ao-add" :title="'新建一个「' + m.name + '」对象'"
+                      <button class="ao-add"
+                              :disabled="!!m.blocked"
+                              :title="m.blocked ? ('不可用：' + m.blocked)
+                                                : ('新建一个「' + m.name + '」对象')"
                               @click.stop="anAdd(cat,m)">
                         <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
                           <path d="M8 2.6V13.4M2.6 8H13.4" stroke="currentColor"
@@ -1001,9 +1017,13 @@ body{
                         </svg>
                       </button>
                     </div>
-                    <div class="ao-hint" v-show="!anItems(cat,m).length && anOpen(cat,m)">
-                      这个分析项还没有对象。
-                      <button class="ao-hint-btn" @click.stop="anAdd(cat,m)">＋ 新建一个</button>
+                    <div class="ao-hint" :class="{blocked: !!m.blocked}"
+                         v-show="!anItems(cat,m).length && anOpen(cat,m)">
+                      <template v-if="m.blocked">不可用：{{ m.blocked }}</template>
+                      <template v-else>
+                        这个分析项还没有对象。
+                        <button class="ao-hint-btn" @click.stop="anAdd(cat,m)">＋ 新建一个</button>
+                      </template>
                     </div>
                     <div class="ao-items" v-show="anItems(cat,m).length && anOpen(cat,m)">
                       <div v-for="o in anItems(cat,m)" :key="o.id" class="ao-obj" :class="{sel: anSel(cat)===o.id}">
@@ -1026,7 +1046,8 @@ body{
                           </span>
                         </div>
                         <div class="ao-params" :class="{locked: o.status==='running'}" v-show="o.expanded">
-                          <div class="ao-p" v-for="f in (m.fields || [])" :key="f.k">
+                          <div class="ao-p" v-for="f in (m.fields || [])" :key="f.k"
+                               :class="{bad: !!anFieldErr(o,f)}">
                             <label>{{ f.k }}</label>
                             <el-select v-if="f.t==='sel'" v-model="o.params[f.k]" size="small"
                                        :disabled="o.status==='running'" style="width:100%">
@@ -1044,6 +1065,7 @@ body{
                                              style="width:100%"></el-input-number>
                             <el-input v-else-if="f.t==='txt'" v-model="o.params[f.k]" size="small"
                                       :disabled="o.status==='running'"></el-input>
+                            <p v-if="anFieldErr(o,f)" class="ao-err">{{ anFieldErr(o,f) }}</p>
                           </div>
                           <p v-if="!(m.fields || []).length" class="tmeta" style="margin:0">该项没有可调参数</p>
                         </div>
@@ -1082,7 +1104,18 @@ body{
                           <span class="ao-st" :class="o.status" v-if="o.status!=='ok'">{{ anStatusText(o) }}</span>
                         </div>
                         <div class="an-res-b">
+                          <div v-if="o.warnings && o.warnings.length" class="ao-warn">
+                            <span v-for="w in o.warnings" :key="w">⚠ {{ w }}</span>
+                          </div>
                           <div v-if="o.status==='running'" class="ao-ph">正在计算…</div>
+                          <div v-else-if="o.status==='failed'" class="ao-fail">
+                            <p class="ao-fail-msg">{{ (o.error && o.error.msg) || '运行失败' }}</p>
+                            <div class="ao-fail-ops">
+                              <el-button size="small" type="primary" plain
+                                         @click.stop="anRetry(cat,o)">重试</el-button>
+                              <span v-if="o.result" class="tmeta">上次结果仍在，重试成功后会替换</span>
+                            </div>
+                          </div>
                           <div v-else-if="!o.result" class="ao-ph">尚未运行</div>
                           <template v-else-if="o.result.kind==='dispatch'">
                             <p class="tmeta" style="margin:0 0 4px">
@@ -1690,6 +1723,8 @@ const categories = [
       needsStream: false,
       fields: [{ k: '阈值', t: 'num', v: 0.9, min: 0, max: 1, step: 0.01 },
                { k: '迭代', t: 'num', v: 3, min: 1, max: 20, step: 1 }],
+      /* 形态 3 的触发点：第一次必失败，重试成功，用来演示「失败态 + 重试」。 */
+      simFail: '模拟子进程异常退出（退出码 1），这批结果没能产出。',
       produces: 'worst_01' },
   ]},
 
@@ -1703,6 +1738,12 @@ const categories = [
                { k: '分箱宽度', t: 'num', v: 5, min: 1, max: 20, step: 1 },
                { k: '叠加', t: 'multi', v: ['分位线'],
                  opts: ['分位线', '均值线', '累积分布'] }],
+      /* 形态 4 的触发点：分箱宽度拉到 9 以上，结果照出，但给一条「可继续警示」。 */
+      warnIf: function (p) {
+        return Number(p['分箱宽度']) >= 9
+          ? ['分箱宽度 ' + p['分箱宽度'] + ' 抽，尾部每箱样本偏少，估计可能不可靠。']
+          : [];
+      },
       note: '横轴＝间隔抽数，纵轴＝密度。三条竖线是 5% / 50% / 95% 分位，'
           + '直接读「典型要等多久、极端要等多久」。全部间隔合在一起算，不按轨道分组。' },
     { key: 'iv_cdf', name: '累积分布 F(n)', shape: 'sync', needsStream: true,
@@ -1735,6 +1776,8 @@ const categories = [
           + 'k ≤ 3 与池化一致，k ≥ 4 只有运气好的轨道走得到，有长度偏差，'
           + '只作诊断不作证据。' },
     { key: 'iv_mix', name: '间隔 × 终止卡类型', shape: 'sync', needsStream: true,
+      /* 形态 2 的触发点：当前数据集缺池结束时间，这个方法整体不可用。 */
+      blocked: '当前数据集缺少池结束时间，无法按终止卡类型拆分',
       spec: IV_SPECS.iv_mix, h: 165,
       fields: [{ k: '命中集', t: 'sel', v: '全部 SSR（12 张）', opts: IV_HITSETS },
                { k: '拆分维度', t: 'sel', v: '终止卡类型',
@@ -1748,6 +1791,8 @@ const categories = [
     { key: 'plan_search', name: '方案搜索', shape: 'dispatch', needsStream: false,
       fields: [{ k: '目标', t: 'sel', v: '毕业', opts: ['毕业', '满突', '特定卡'] },
                { k: '轮数', t: 'num', v: 50, min: 1, max: 500, step: 1 }],
+      /* 形态 5 的触发点：模拟进程崩溃，升级为全局中断，不做成单对象失败。 */
+      simCrash: '模拟子进程崩溃，后端连接已断开；已提交的任务已中止。',
       produces: 'search-A 批次（3 份子配置）' },
   ]},
 
@@ -2380,7 +2425,8 @@ const app = createApp({
        一个对象 = 方法 + 参数 + 结果；一个对象一份输出。左栏方法行常驻，
        空方法行就是新建入口；右栏按方法分组展示只读结果。
        运行只让结果追上参数（重跑覆盖），不自动积累历史。 */
-    const anVis = ref(_demoP('vis') === 'h2' ? 'h2' : 'k1');
+    /* 形态 5：全局中断。非空时所有运行入口禁用，页面仍可浏览。 */
+    const anFault = ref('');
     const anStore = reactive({});
     const anSelMap = reactive({});
     const anOpenMap = reactive({});
@@ -2400,6 +2446,7 @@ const app = createApp({
         id: 'ao' + (anNextId++), itemKey: it.key, params: params,
         applied: JSON.parse(JSON.stringify(params)),
         result: null, status: 'new', expanded: false,
+        warnings: [], error: null, retried: false, interrupted: false,
       };
       if (withResult) { o.result = anResultOf(it); o.status = 'ok'; }
       return o;
@@ -2415,6 +2462,38 @@ const app = createApp({
     }
     function anItem(cat, o) {
       return (cat.items || []).find(function (i) { return i.key === o.itemKey; });
+    }
+
+    /* ══ 形态 1：字段级阻断 ══════════════════════════════════════
+       文本参数没有控件夹值，正好用来演示「非法值挡住运行」。
+       规则按参数名匹配，真实版应由 ParamDescriptor 声明。 */
+    const AN_FIELD_RULES = {
+      'k 范围': function (v) {
+        const parts = String(v == null ? '' : v).replace(/[–—~～]/g, '-').split('-');
+        if (parts.length !== 2) return '格式应为「起-止」，例如 1-5';
+        const a = Number(parts[0]), b = Number(parts[1]);
+        if (!isFinite(a) || !isFinite(b)) return '起止必须是数字';
+        if (a < 1) return '起始不能小于 1';
+        if (b < a) return '止不能小于起（当前 ' + a + ' 到 ' + b + '）';
+        if (b > 50) return '止不能大于 50';
+        return '';
+      },
+      '范围': function (v) {
+        const parts = String(v == null ? '' : v).replace(/[–—~～]/g, '-').split('-');
+        if (parts.length !== 2) return '格式应为「起-止」，例如 300-1500';
+        const a = Number(parts[0]), b = Number(parts[1]);
+        if (!isFinite(a) || !isFinite(b)) return '起止必须是数字';
+        if (a <= 0) return '起点必须大于 0';
+        if (b <= a) return '终点必须大于起点';
+        return '';
+      },
+    };
+    function anFieldErr(o, f) {
+      const rule = AN_FIELD_RULES[f.k];
+      return rule ? (rule(o.params[f.k]) || '') : '';
+    }
+    function anObjInvalid(o, m) {
+      return (m.fields || []).some(function (f) { return !!anFieldErr(o, f); });
     }
     function anObjs(cat) { return anStore[cat.key] || []; }
     function anItems(cat, m) {
@@ -2436,6 +2515,7 @@ const app = createApp({
     function anSel(cat) { return anSelMap[cat.key]; }
     function anSelect(cat, o) { anSelMap[cat.key] = o.id; o.expanded = true; }
     function anAdd(cat, m) {
+      if (m.blocked) return;
       const o = anMake(m, false);
       anObjs(cat).push(o);
       anOpenMap[cat.key + ':' + m.key] = true;
@@ -2487,37 +2567,83 @@ const app = createApp({
       }).join(' · ');
     }
     function anStatusText(o) {
-      return ({ new: '未运行', dirty: '参数已改', running: '运行中…', ok: '' })[o.status] || '';
+      return ({ new: '未运行', dirty: '参数已改', running: '运行中…',
+                failed: '失败', ok: '' })[o.status] || '';
     }
-    function anPending(cat) {
+    /* 可运行 = 方法可用、状态待更新、参数没有字段错误。 */
+    function anRunnable(cat, o) {
+      const it = anItem(cat, o);
+      if (!it || it.blocked) return false;
+      if (o.status !== 'new' && o.status !== 'dirty') return false;
+      return !anObjInvalid(o, it);
+    }
+    function anPending(cat) { return anObjs(cat).filter(function (o) { return anRunnable(cat, o); }); }
+    function anInvalid(cat) {
       return anObjs(cat).filter(function (o) {
-        return o.status === 'new' || o.status === 'dirty';
+        const it = anItem(cat, o);
+        return it && !it.blocked && (o.status === 'new' || o.status === 'dirty')
+          && anObjInvalid(o, it);
       });
     }
+    function anFailed(cat) { return anObjs(cat).filter(function (o) { return o.status === 'failed'; }); }
     function anRunning(cat) {
       return anObjs(cat).some(function (o) { return o.status === 'running'; });
     }
-    function anCanRun(cat) { return !anRunning(cat) && anPending(cat).length > 0; }
+    function anCanRun(cat) {
+      return !anFault.value && !anRunning(cat) && anPending(cat).length > 0;
+    }
+    /* 底栏要同时说清三类：待更新、参数有问题、失败待重试。 */
     function anNote(cat) {
+      if (anFault.value) return '已中断，等待恢复';
       if (anRunning(cat)) return '运行中…';
-      const n = anPending(cat).length;
-      return n ? n + ' 项待更新' : '全部已同步';
+      const parts = [];
+      if (anPending(cat).length) parts.push(anPending(cat).length + ' 项待更新');
+      if (anInvalid(cat).length) parts.push(anInvalid(cat).length + ' 项参数有问题');
+      if (anFailed(cat).length) parts.push(anFailed(cat).length + ' 项失败');
+      return parts.length ? parts.join(' · ') : '全部已同步';
     }
     function anExecute(cat, list) {
-      if (!list.length || anRunning(cat)) return;
+      if (!list.length || anRunning(cat) || anFault.value) return;
       const snaps = list.map(function (o) {
         return { o: o, params: JSON.parse(JSON.stringify(o.params)) };
       });
-      snaps.forEach(function (s) { s.o.status = 'running'; });
+      snaps.forEach(function (s) {
+        s.o.status = 'running';
+        s.o.error = null;
+        s.o.interrupted = false;
+      });
       setTimeout(function () {
+        /* 形态 5：模拟进程崩溃。先于单对象处理，因为这不是「某个对象算错了」，
+           而是整个后端不可用；对象只标「已中断」，不标失败。 */
+        const crashed = snaps.find(function (s) {
+          const it = anItem(cat, s.o);
+          return it && it.simCrash;
+        });
+        if (crashed) {
+          const it = anItem(cat, crashed.o);
+          snaps.forEach(function (s) {
+            s.o.status = s.o.result ? 'dirty' : 'new';
+            s.o.interrupted = true;
+          });
+          anFault.value = it.simCrash || '模拟进程异常退出';
+          return;
+        }
         snaps.forEach(function (s) {
           const o = s.o;
           const it = anItem(cat, o);
           const same = JSON.stringify(o.params) === JSON.stringify(s.params);
           o.applied = JSON.parse(JSON.stringify(s.params));
+          /* 形态 3：单对象失败。第一次必失败，重试成功，用来演示失败态与重试。 */
+          if (it && it.simFail && !o.retried) {
+            o.status = 'failed';
+            o.error = { msg: it.simFail, retriable: true };
+            o.retried = true;
+            return;
+          }
           if (it && it.shape === 'dispatch') dispatch(it);
           o.result = anResultOf(it);
-          /* 运行期间若参数又被改过，保留新结果并回到「参数已改」。 */
+          /* 形态 4：可继续警示，结果照出，块内挂黄条。 */
+          o.warnings = (it && it.warnIf) ? (it.warnIf(o.params) || []) : [];
           o.status = same ? 'ok' : 'dirty';
         });
       }, 600);
@@ -2527,9 +2653,18 @@ const app = createApp({
       anExecute(cat, anPending(cat).slice());
     }
     function anRunOne(cat, o) {
-      if (o.status === 'ok' || o.status === 'running') return;
+      if (o.status === 'ok' || o.status === 'running' || anFault.value) return;
       anExecute(cat, [o]);
     }
+    /* 失败对象的重试：改回待更新再执行，走的是同一条提交路径。 */
+    function anRetry(cat, o) {
+      if (o.status !== 'failed' || anFault.value) return;
+      o.status = 'dirty';
+      o.error = null;
+      anExecute(cat, [o]);
+    }
+    /* 全局中断的恢复动作。对象按最后已知状态回来，运行中的由 anExecute 回落成待更新。 */
+    function anReconnect() { anFault.value = ''; }
     function anDispatch(cat, o) {
       const it = anItem(cat, o);
       if (it) dispatch(it);
@@ -2548,8 +2683,10 @@ const app = createApp({
         anStore[k].forEach(function (o) {
           if (o.status === 'running') return;
           const same = JSON.stringify(o.params) === JSON.stringify(o.applied);
-          if (!same) o.status = o.result ? 'dirty' : 'new';
-          else if (o.status === 'dirty') o.status = 'ok';
+          if (!same) {
+            o.status = o.result ? 'dirty' : 'new';
+            o.error = null;
+          } else if (o.status === 'dirty') o.status = 'ok';
         });
       });
     });
@@ -2564,9 +2701,10 @@ const app = createApp({
       datasetOptions, excludedDatasets, anchorHint,
       canAnalyze, canRun, runDisabledReason, cfgTab, poolSubTab, activeCategories,
       catName, catCount, AN_ICONS,
-      anVis, anStore, anObjs, anItems, anOpen, anToggleGroup, anSel, anSelect,
+      anStore, anObjs, anItems, anOpen, anToggleGroup, anSel, anSelect,
       anAdd, anCopy, anRemove, anLabel, anSummary, anStatusText, anCanRun, anNote,
-      anRun, anRunOne, anDispatch,
+      anRun, anRunOne, anDispatch, anRetry, anReconnect, anFault,
+      anFieldErr, anObjInvalid, anRunnable, anInvalid, anFailed,
       allPools, vulnPool, vulnOnly, vulnShown, vulnCur, vulnCount, vulnOverview,
       RMAX,
       taskDrawer, openTasks, runningCount, workersActive, workersMax, cpu, mem, now,

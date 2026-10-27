@@ -470,19 +470,19 @@ class FateTracker(Tracker):
     | `scope` | 触发稀有度（同 `FlagTracker`） | `_norm_scope(pdef)` |
     | `judge` | 命中判据（`'selected'`，即 `reward_id == selected_card`） | 机制语义固定 |
     | `hit` / `miss` | 命中 / 未命中时的动作，取值 `'clear'`（计数器归零、标记清位）/ `'accumulate'`（计数器 +1、标记置位） | 机制语义固定 |
-    | `keys` | 被写的键名元组（**只含「写」的键**） | `('fate_points', 'losses', 'guaranteed', 'lost_rotating')` |
+    | `keys` | 被写的键名元组（**只含「写」的键**） | `('fate_points', 'losses', 'lost_rotating')`（2026-10-27 起无 `guaranteed`） |
 
     **`hit` / `miss` 的取值由 S1 定稿（§3.1.1 该行明写）**：本步取 `'clear'` /
     `'accumulate'` 两值，逐行对齐旧 `TargetedBehavior.after_draw` 的命中 / 未命中
-    两分支（命中：`fate_points.reset()` + `guaranteed.clear()` +
-    `lost_rotating.clear()` + `losses.reset()`；未命中：四个键分别 incr / set）。
+    两分支（命中：`fate_points.reset()` + `lost_rotating.clear()` + `losses.reset()`；
+    未命中：`fate_points` incr / `lost_rotating` set / `losses` incr）。
     其余取值一律抛 `ValueError`，不静默退化。
 
     **N1 相位**：非计数型，`advance` / `prepare` 均 no-op；状态变更全在 `commit`。
 
     **两处早退（逐行对齐旧实现）**：① 出非 scope 不动；② `selected_card` 为
     `None` 时**整段不动**（旧 `after_draw` 的 `if selected is None: return`）——
-    缺这一条则「未定轨」会被当成「未命中」而累积 `losses` / 置位 `guaranteed`。
+    缺这一条则「未定轨」会被当成「未命中」而累积 `losses` / 置位 `lost_rotating`。
 
     **M4 `did_reset`** = 出 scope ∧ 命中定轨（§3.1.1 M4 表行）。`selected_card`
     为 `None` 时 `reward_id == None` 恒假，故自然为 False——与旧

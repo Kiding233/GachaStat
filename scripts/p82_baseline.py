@@ -62,7 +62,7 @@ SENSITIVE_CLASSES = [
     '② target_featured=True 的 soft 与 hard 共存者（真实概率语义冲突）',
     '③ soft + soft 异 scope（2026-10-06 修正 ① 后由可交换变为不可交换）',
     '④ 跨 type 顺序反转且存在 depends_on 者（依赖方状态键创建时机变化）',
-    '⑤ hard 与「在 hard 输出上非恒等」的算子共存（rotating/targeted 的 guaranteed 分支）',
+    '⑤ hard 与「在 hard 输出上非恒等」的算子共存（rotating 的 guaranteed 分支；targeted 自 2026-10-27 起无该分支）',
 ]
 
 

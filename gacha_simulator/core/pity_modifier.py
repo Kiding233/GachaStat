@@ -450,12 +450,12 @@ class NonFeaturedModifier(Modifier):
 
 
 class SelectedModifier(Modifier):
-    r"""定轨保底（targeted）——`guaranteed` 或定轨就绪时把 scope 的概率整组搬给**定轨选中卡**。
+    r"""定轨保底（targeted）——已定轨且命定值达阈值时，把 scope 的概率整组搬给**定轨选中卡**。
 
     | 项 | 取值（§3.1.2 机制表第 6 行 / §3.9.2 的 `SelectedModifier` 示例） |
     |----|-------------------------------------------------------------|
-    | 条件 | `guaranteed` ∨（已定轨 ∧ `fate_points >= tau`） |
-    | A（加组） | `(selected,)`（未定轨时退化为全部 featured，见下） |
+    | 条件 | 已定轨 ∧ `fate_points >= tau`（2026-10-27 起**无** `guaranteed` 析取项） |
+    | A（加组） | `(selected,)`；目标不在 featured 内时**不生效**（不再退化为全部 featured） |
     | Q（减组） | `scope\A` |
     | 转移量 | `p(Q)` |
     | A 侧形状 | `declared` |
@@ -471,23 +471,14 @@ class SelectedModifier(Modifier):
     是 §3.12.2 判据 2 的唯一输入，该键的白名单由 §3.1.1 同条要求提供（否则合法配置会被
     误判为「引用不存在的键」）。
 
-    **两处 M1 沿用旧实现的形态被保留（逐字对齐旧 `TargetedBehavior.before_draw`，
-    §3.9.2 的 S8 示例省略了它们）**：
+    **2026-10-27 语义变更（官方「神铸定轨」只有命定值一条路径）**：
 
-    1. **「已定轨」是 fate 分支的合取项**：旧实现的第二析取项是
-       `(selected and self._fate_points.value() >= self._fate_threshold)`，`selected`
-       为假时整个析取项为假。故 `tau = 0` 且未定轨时**不触发**（若省掉该合取项，
-       `fate_points >= 0` 恒真，会把「未定轨」当成「定轨就绪」）。
-    2. **未定轨时目标集退化为全部 featured 卡**：旧 `_resolve_selected_slots(None, …)`
-       首行即 `if selected is None: return featured_slots`。**这不是死分支**：手册明写
-       「不填卡 ID 时可改用 `guaranteed_init = true` 等效」，该组合（`guaranteed_init=True`
-       且未配 `selected_card_init`）正是「出金必是 UP、UP 内按声明权重分配」的既定配置
-       形态。§3.1.2 机制表的 `A = (selected,)` 描述的是**定轨已设置**的常规分支。
-       判据是「选中卡落在 **featured 集**内」（不是「落在 scope 内」）：旧
-       `_resolve_selected_slots` 只在 featured 槽里认目标：选中一张 scope 内的
-       非 featured 卡时，它会返回**第一个 featured 槽**（按槽位名反查稀有度、
-       命中即返回该槽），而不是把该标准卡当目标。故本类的 `A` 取
-       `(sel,) if sel in featured else featured`，与旧实现逐条对齐。
+    1. 删除了 `guaranteed` 析取项。原实现 miss 时同时置 `guaranteed`，使 `tau >= 2` 的配置
+       被短路（P64 收口汇总 §一 1.5#1 的「`fate_threshold` 无声无效」缺陷）。
+    2. 删除了「未定轨时 A 退化为全部 featured」的回退。官方定轨只能选 UP 卡为目标；
+       目标不在 featured 内时本抽**不生效**，而不是静默变成「出任意 UP」。目标合法性由
+       加载期校验（`config_toml._validate_selected_card_init`）与策略写入校验
+       （`gacha_service._apply_non_draw`）兜住。
     """
 
     def __init__(self, scope: str, tau: int = 1):

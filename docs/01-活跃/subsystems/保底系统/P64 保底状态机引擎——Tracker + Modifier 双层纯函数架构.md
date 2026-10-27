@@ -218,7 +218,7 @@ Tracker 是 pure 函数：给定旧状态和本次抽卡事件，返回新状态
 | `CounterTracker` | `('counter',)` |
 | `FlagTracker` | `(flag,)`——键名由 `flag` 形参给出 |
 | `StreakTracker` | `('cr_counter', flag)`——裁决 6B 后它多写一个拦截标记键（`flag` 形参，默认 `'cr_intercepted'`），须一并声明 |
-| `FateTracker` | `keys` 形参（`('fate_points', 'losses', 'guaranteed', 'lost_rotating')`）——**注意它只声明「写」的键**，其**读**的 `selected_card` 不由它声明、也不进本集合（写入者是策略层 `NonDrawAction`，见下方 L4 例外 2；§3.12.2 的判据须为该键留白名单，否则合法配置会被误判为「引用不存在的键」） |
+| `FateTracker` | `keys` 形参（`('fate_points', 'losses', 'lost_rotating')`，2026-10-27 起无 `guaranteed`）——**注意它只声明「写」的键**，其**读**的 `selected_card` 不由它声明、也不进本集合（写入者是策略层 `NonDrawAction`，见下方 L4 例外 2；§3.12.2 的判据须为该键留白名单，否则合法配置会被误判为「引用不存在的键」） |
 | Modifier 族 | 默认 `()`（不碰状态者不覆写）；读/写状态的 Modifier 返回其涉及的键 |
 | Lifecycle 族 | `('triggers',)`（**仅 `max_triggers > 0` 时**；其余返回 `()`，见 §3.1.3 的计数载体段） |
 
@@ -1365,7 +1365,7 @@ def _preset_soft_step(pdef):
 | rotating_soft | rotating 的 Tracker + `CounterTracker`；Modifier: `SoftModifier` + `RotatingModifier` | 各自 |
 | rotating_cr | `[StreakTracker(scope=scope, judge="featured", …, flag='cr_intercepted', guard_flag='guaranteed'), FlagTracker(...)]`（**顺序是契约：`StreakTracker` 必须在前**，见 §3.1.1「Tracker 顺序是契约」条；代码见下方 `_preset_rotating_cr`）；Modifier: `RotatingModifier(scope, extra_flag='cr_intercepted')` | `guaranteed ∨ cr_intercepted` |
 | rotating_cr_soft | rotating_cr 的 Tracker；Modifier: 再加 `SoftModifier` | 各自 |
-| targeted | Tracker: `FateTracker(scope=scope, judge="selected", hit="clear", miss="accumulate", keys=("fate_points","losses","guaranteed","lost_rotating"))`；Modifier: `SelectedModifier(scope, tau=τ_fate)`（**`τ_fate` 取值见下方「取值来源表」，2026-10-10 S2a-2 落地时补登**） | `guaranteed ∨ fate_ready` |
+| targeted | Tracker: `FateTracker(scope=scope, judge="selected", hit="clear", miss="accumulate", keys=("fate_points","losses","lost_rotating"))`；Modifier: `SelectedModifier(scope, tau=τ_fate)`（**`τ_fate` 取值见下方「取值来源表」，2026-10-10 S2a-2 落地时补登**） | `guaranteed ∨ fate_ready` |
 | targeted_soft | targeted 的 Tracker；Modifier: 再加 `SoftModifier` | 各自 |
 
 > **`RotatingModifier` 的 `extra_flag` 形参（2026-10-06 补）**：`rotating_cr` 与 `rotating` 的效果完全相同（「出金必是 UP」），差别只在条件多一个 `cr_intercepted`。条件内联后，用一个可选形参表达：

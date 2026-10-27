@@ -1035,7 +1035,8 @@ def create_behavior(pdef, state: 'PityState', **extra) -> 'PityBehavior':
     # 时一次性把目标组搬空（触发与否是二值的、可判的）。
     # `soft_*` 是渐进爬升（每抽都有非零增量，「生效」退化为恒真，与 `'never'`
     # 无异）；`rotating*` / `targeted*` 由标记翻转承载（触发不产生「分布被改动」
-    # 这一事件，其增量由 `guaranteed` 标记决定，与「本次是否触发」不同源）。
+    # 这一事件，其增量由命定值/标记决定，与「本次是否触发」不同源；targeted 自 2026-10-27
+    # 起不再有 `guaranteed`（官方定轨只有命定值），仍不满足该判据）。
     # 故仍取**类型级硬拒，不静默忽略**（静默忽略会让配置者写的字面语义与运行语义
     # 分叉且无信号）。本项与 `target_featured` 无关：后者已于 2026-10-26 改为支持。
     # 落点同样定在**本函数**（§3.2.1 落地面 ①）：等价性 harness 与直构 `PityDef`
@@ -1357,7 +1358,8 @@ def _build_pity_state_init(pity_defs, counter_init_overrides=None):
     """从 PityDef 列表构造初始 PityState。
 
     P55 变更：counter_init 从每个 PityDef.counter_init 读取（而非全局 PityConfig）。
-    同时注入 guaranteed_init / fate_points_init 初始标志。
+    同时注入初始标志：`guaranteed_init` **仅对 rotating 族**（2026-10-27 起 targeted 族
+    不再消费 `guaranteed`，配置该字段会被 `create_behavior` 硬拒）、`fate_points_init`、`selected_card_init`。
 
     Args:
         pity_defs: List[PityDef]（扁平化后的 17 字段版本）。

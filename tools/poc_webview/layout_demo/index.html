@@ -229,6 +229,11 @@ body{
   border-bottom:1px solid var(--panel);position:relative;z-index:1}
 .cfg-tab.on svg{color:var(--accent)}
 .cfg-pane{padding-top:14px}
+.sub-tabrow{display:flex;gap:2px;margin:0 0 12px;border-bottom:1px solid var(--line)}
+.sub-tab{padding:5px 12px;border:0;background:transparent;font:inherit;font-size:11.5px;
+  color:var(--ink-3);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+.sub-tab:hover{color:var(--ink)}
+.sub-tab.on{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
 /* ── 参数骨架对照：卡牌的两种画法 + 保底的多态行 ───────────── */
 .bone-bar{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:6px 9px;
   background:#f7f9fc;border:1px solid var(--line);border-radius:4px}
@@ -743,6 +748,7 @@ body{
           <button class="cfg-tab" :class="{on: cfgTab==='target'}" @click="cfgTab='target'"><svg viewBox="0 0 32 32" width="16" height="16" fill="currentColor"><path d="M16,6.52l2.76,5.58.46,1,1,.15,6.16.89L22,18.44l-.75.73.18,1,1.05,6.13-5.51-2.89L16,23l-.93.49L9.56,26.34l1-6.13.18-1L10,18.44,5.58,14.09l6.16-.89,1-.15.46-1L16,6.52M16,2l-4.55,9.22L1.28,12.69l7.36,7.18L6.9,30,16,25.22,25.1,30,23.36,19.87l7.36-7.17L20.55,11.22Z"/></svg><span>目标卡</span></button>
           <button class="cfg-tab" :class="{on: cfgTab==='weights'}" @click="cfgTab='weights'"><svg viewBox="0 0 32 32" width="16" height="16" fill="currentColor"><path d="M16,4A12,12,0,1,0,28,16,12,12,0,0,0,16,4ZM26,15H17V6.05A10,10,0,0,1,26,15ZM15.42,26A10,10,0,0,1,15,6.05v9a2,2,0,0,0,2,2h9A10,10,0,0,1,15.42,26Z"/></svg><span>权重配置</span></button>
           <button class="cfg-tab" :class="{on: cfgTab==='overflow'}" @click="cfgTab='overflow'"><svg viewBox="0 0 32 32" width="16" height="16" fill="currentColor"><path d="M16 14L6 24 7.4 25.4 16 16.8 24.6 25.4 26 24zM4 8H28V10H4z"/></svg><span>满突溢出</span></button>
+          <button class="cfg-tab" :class="{on: cfgTab==='analysis_params'}" @click="cfgTab='analysis_params'"><svg viewBox="0 0 32 32" width="16" height="16" fill="currentColor"><path d="M16 4a12 12 0 100 24 12 12 0 000-24zm0 2a10 10 0 110 20 10 10 0 010-20zm0 4l1.8 3.6 4 .6-2.9 2.8.7 4-3.6-1.9-3.6 1.9.7-4-2.9-2.8 4-.6z"/></svg>分析参数</button>
           </div>
 
             <div class="cfg-pane" v-show="cfgTab==='cards'">
@@ -1104,6 +1110,125 @@ body{
             </div>
           
 
+            <div class="cfg-pane" v-show="cfgTab==='analysis_params'">
+              <div class="sub-tabrow">
+                <button class="sub-tab" :class="{on: apSub==='simple'}" @click="apSub='simple'">简单参数</button>
+                <button class="sub-tab" :class="{on: apSub==='target'}" @click="apSub='target'">目标卡组</button>
+                <button class="sub-tab" :class="{on: apSub==='weight'}" @click="apSub='weight'">权重组</button>
+              </div>
+
+              <div v-show="apSub==='simple'" class="ap-pane-simple">
+                <el-table :data="sharedParamRows" size="small">
+                  <el-table-column prop="label" label="参数" width="140"></el-table-column>
+                  <el-table-column label="默认值" width="190">
+                    <template #default="{row}">
+                      <el-input-number :model-value="sharedParams[row.key]" size="small"
+                                       :min="row.key==='conf'?0.5:0.01" :max="row.key==='conf'?0.999:0.5"
+                                       :step="0.01" :controls="false"
+                                       @change="(v)=>sharedParams[row.key]=v" style="width:100%"></el-input-number>
+                    </template>
+                  </el-table-column>
+                  <el-table-column prop="uses" label="被哪些方法使用" min-width="240"></el-table-column>
+                  <el-table-column prop="unfollow" label="未跟随" width="90"></el-table-column>
+                </el-table>
+                <p class="tmeta" style="margin-top:8px">
+                  这里改的是默认值。分析页里指向「继承」的对象自动跟着变；指向「自定义」或「运行时」的对象不受影响。
+                </p>
+              </div>
+
+              <div v-show="apSub==='target'" class="bone-md bone-fill ap-pane-target">
+                <div class="bone-list">
+                  <div class="bone-scroll">
+                    <button class="bone-line" :class="{on: targetSel==='@runtime'}"
+                            @click="targetSel='@runtime'">〈继承自数据集运行时参数〉</button>
+                    <button v-for="g in targetGroups" :key="g.id" class="bone-line"
+                            :class="{on: targetSel===g.id}" @click="targetSel=g.id">{{ g.name }}</button>
+                  </div>
+                  <div class="bone-ops">
+                    <el-button size="small" @click="addTargetGroup">添加</el-button>
+                    <el-button size="small" :disabled="targetSel==='@runtime'"
+                               @click="removeTargetGroup">移除选中</el-button>
+                  </div>
+                </div>
+                <div class="bone-detail">
+                  <div class="bone-f"><label>组名</label>
+                    <el-input v-if="targetSel!=='@runtime'" v-model="curTargetGroup().name"
+                              size="small"></el-input>
+                    <span v-else class="kv-readonly">继承自数据集运行时参数，只读</span></div>
+                  <el-table :data="curTargetCards()" size="small" max-height="240">
+                    <el-table-column prop="id" label="卡ID" width="110"></el-table-column>
+                    <el-table-column prop="name" label="名称" min-width="120"></el-table-column>
+                    <el-table-column width="60">
+                      <template #default="{row}">
+                        <el-button size="small" text type="danger" :disabled="targetSel==='@runtime'"
+                                   @click="removeTargetCard(row.id)">✕</el-button>
+                      </template>
+                    </el-table-column>
+                  </el-table>
+                  <div class="bind-bar" style="margin-top:6px">
+                    <el-select v-model="newTargetCard" size="small" placeholder="选择卡牌"
+                               style="width:200px" :disabled="targetSel==='@runtime'">
+                      <el-option v-for="c in draft.cards" :key="c.id" :value="c.id"
+                                 :label="c.id + '（' + c.name + '）'"></el-option>
+                    </el-select>
+                    <el-button size="small" :disabled="targetSel==='@runtime'"
+                               @click="addTargetCard">添加卡</el-button>
+                  </div>
+                </div>
+              </div>
+
+              <div v-show="apSub==='weight'" class="bone-md bone-fill ap-pane-weight">
+                <div class="bone-list">
+                  <div class="bone-scroll">
+                    <button class="bone-line" :class="{on: weightSel==='@runtime'}"
+                            @click="weightSel='@runtime'">〈继承自数据集运行时参数〉</button>
+                    <button v-for="g in weightGroups" :key="g.id" class="bone-line"
+                            :class="{on: weightSel===g.id}" @click="weightSel=g.id">{{ g.name }}</button>
+                  </div>
+                  <div class="bone-ops">
+                    <el-button size="small" @click="addWeightGroup">添加</el-button>
+                    <el-button size="small" :disabled="weightSel==='@runtime'"
+                               @click="removeWeightGroup">移除选中</el-button>
+                  </div>
+                </div>
+                <div class="bone-detail">
+                  <div class="bone-f"><label>组名</label>
+                    <el-input v-if="weightSel!=='@runtime'" v-model="curWeightGroup().name"
+                              size="small"></el-input>
+                    <span v-else class="kv-readonly">继承自数据集运行时参数，只读</span></div>
+                  <el-table :data="curWeightItems()" size="small" max-height="240">
+                    <el-table-column prop="card" label="卡ID" width="110"></el-table-column>
+                    <el-table-column label="抽取意愿权重" width="150">
+                      <template #default="{row}">
+                        <el-input-number v-model="row.desire" size="small" :min="0" :step="0.1"
+                                         :controls="false" :disabled="weightSel==='@runtime'"></el-input-number>
+                      </template>
+                    </el-table-column>
+                    <el-table-column label="错失代价权重" width="150">
+                      <template #default="{row}">
+                        <el-input-number v-model="row.miss" size="small" :min="0" :step="0.1"
+                                         :controls="false" :disabled="weightSel==='@runtime'"></el-input-number>
+                      </template>
+                    </el-table-column>
+                    <el-table-column width="60">
+                      <template #default="{row}">
+                        <el-button size="small" text type="danger" :disabled="weightSel==='@runtime'"
+                                   @click="removeWeightItem(row.card)">✕</el-button>
+                      </template>
+                    </el-table-column>
+                  </el-table>
+                  <div class="bind-bar" style="margin-top:6px">
+                    <el-select v-model="newWeightCard" size="small" placeholder="选择卡牌"
+                               style="width:200px" :disabled="weightSel==='@runtime'">
+                      <el-option v-for="c in draft.cards" :key="c.id" :value="c.id"
+                                 :label="c.id + '（' + c.name + '）'"></el-option>
+                    </el-select>
+                    <el-button size="small" :disabled="weightSel==='@runtime'"
+                               @click="addWeightItem">添加卡</el-button>
+                  </div>
+                </div>
+              </div>
+            </div>
           <p class="tmeta" style="margin-top:14px">
             这是可编辑的详情页，按 tag 组织，与 GUI 配置面板的 11 个标签页同名同序。
             按 P87 §3.10，保存是可感知动作；若本配置已被数据集引用或正被任务持有，
@@ -1380,7 +1505,7 @@ body{
                                                :disabled="o.status==='running'" size="small">
                               <el-checkbox v-for="opt in f.opts" :key="opt" :label="opt">{{ opt }}</el-checkbox>
                             </el-checkbox-group>
-                            <div v-else-if="f.t==='num' && f.inheritKey" class="src-row">
+                            <div v-else-if="f.t==='num' && anInheritKey(f)" class="src-row">
                               <el-input-number :model-value="o.params[f.k]" size="small"
                                                :min="f.min!==undefined?f.min:0" :max="f.max!==undefined?f.max:100000"
                                                :step="f.step!==undefined?f.step:1" :controls="false"
@@ -1394,7 +1519,7 @@ body{
                                 <template #dropdown>
                                   <el-dropdown-menu>
                                     <el-dropdown-item command="inherit">
-                                      继承（{{ sharedParams[f.inheritKey] }}）</el-dropdown-item>
+                                      继承（{{ sharedParams[anInheritKey(f)] }}）</el-dropdown-item>
                                     <el-dropdown-item command="custom">
                                       自定义（{{ anParamSrc(o,f).custom==null ? '未设置' : anParamSrc(o,f).custom }}）</el-dropdown-item>
                                     <el-dropdown-item command="runtime"
@@ -2268,6 +2393,97 @@ const app = createApp({
        左列表单行（card_id (名称)）、占满高度、底部按钮组；右详情含标签表与多值标签表。
        标签表是 Key/Value 两列、键值都可编辑；多值标签每个值一行，读回时按 Key 聚合。
        所属池由池配置推导，只读；权重在「权重配置」tag，不在这里。 */
+    /* ── 配置页「分析参数」：简单参数 / 目标卡组 / 权重组 三个子 tag ── */
+    const apSub = ref('simple');
+    const sharedParamRows = computed(function () {
+      return [
+        { label: '显著性 α', key: 'alpha', uses: '风险分析、敏感性分析（2 个方法）', unfollow: '-' },
+        { label: '置信水平', key: 'conf', uses: '成功率分析（1 个方法）', unfollow: '-' },
+      ];
+    });
+    const targetGroups = reactive([
+      { id: 'tg_cny', name: '2026 春节 UP', cards: ['yayi', 'kiana'] },
+      { id: 'tg_weapon', name: '武器池目标', cards: ['sword1'] },
+    ]);
+    const weightGroups = reactive([
+      { id: 'wg_std', name: '常规价值口径', items: [
+        { card: 'yayi', desire: 1.0, miss: 1.0 },
+        { card: 'kiana', desire: 1.0, miss: 1.0 },
+      ] },
+    ]);
+    const targetSel = ref('@runtime');
+    const weightSel = ref('@runtime');
+    const newTargetCard = ref('');
+    const newWeightCard = ref('');
+    function curTargetGroup() {
+      return targetSel.value === '@runtime' ? null
+        : targetGroups.find(function (g) { return g.id === targetSel.value; });
+    }
+    function curTargetCards() {
+      const g = curTargetGroup();
+      const ids = g ? g.cards : (draft.cards || []).map(function (c) { return c.id; });
+      return ids.map(function (id) {
+        const c = cardById(id);
+        return { id: id, name: c ? c.name : '' };
+      });
+    }
+    function addTargetGroup() {
+      const id = 'tg_' + Date.now().toString(36);
+      targetGroups.push({ id: id, name: '新目标卡组', cards: [] });
+      targetSel.value = id;
+    }
+    function removeTargetGroup() {
+      const i = targetGroups.findIndex(function (g) { return g.id === targetSel.value; });
+      if (i < 0) return;
+      targetGroups.splice(i, 1);
+      targetSel.value = targetGroups.length ? targetGroups[0].id : '@runtime';
+    }
+    function addTargetCard() {
+      const g = curTargetGroup();
+      if (!g || !newTargetCard.value) return;
+      if (g.cards.indexOf(newTargetCard.value) < 0) g.cards.push(newTargetCard.value);
+      newTargetCard.value = '';
+    }
+    function removeTargetCard(id) {
+      const g = curTargetGroup();
+      if (!g) return;
+      g.cards = g.cards.filter(function (x) { return x !== id; });
+    }
+    function curWeightGroup() {
+      return weightSel.value === '@runtime' ? null
+        : weightGroups.find(function (g) { return g.id === weightSel.value; });
+    }
+    function curWeightItems() {
+      const g = curWeightGroup();
+      if (!g) return (draft.cardWeights || []).map(function (w) {
+        return { card: w.id, desire: w.desire, miss: w.miss };
+      });
+      return g.items;
+    }
+    function addWeightGroup() {
+      const id = 'wg_' + Date.now().toString(36);
+      weightGroups.push({ id: id, name: '新权重组', items: [] });
+      weightSel.value = id;
+    }
+    function removeWeightGroup() {
+      const i = weightGroups.findIndex(function (g) { return g.id === weightSel.value; });
+      if (i < 0) return;
+      weightGroups.splice(i, 1);
+      weightSel.value = weightGroups.length ? weightGroups[0].id : '@runtime';
+    }
+    function addWeightItem() {
+      const g = curWeightGroup();
+      if (!g || !newWeightCard.value) return;
+      if (!g.items.some(function (x) { return x.card === newWeightCard.value; })) {
+        g.items.push({ card: newWeightCard.value, desire: 1.0, miss: 1.0 });
+      }
+      newWeightCard.value = '';
+    }
+    function removeWeightItem(card) {
+      const g = curWeightGroup();
+      if (!g) return;
+      g.items = g.items.filter(function (x) { return x.card !== card; });
+    }
     const cardSel = ref('yayi');
     const cardRarityFilter = ref('全部');
     const cardSearch = ref('');
@@ -3081,12 +3297,22 @@ const app = createApp({
        生效值是一个指针（active），指向其中一个。
        运行完成 → 运行时值写入本次参数，指针切到运行时；
        编辑 → 指针切到自定义；切回继承或运行时是无损的。 */
-    const sharedParams = reactive({ alpha: 0.05 });
+    const sharedParams = reactive({ alpha: 0.05, conf: 0.95 });
+    /* 声明驱动：字段名 → 共享参数。命中即自动套三容器控件，
+       不需要在每个方法的 fields 里逐个写 inheritKey。 */
+    const SHARED_PARAM_MAP = {
+      '显著性 α': 'alpha',
+      '置信水平': 'conf',
+    };
+    function anInheritKey(f) {
+      return f && (f.inheritKey || SHARED_PARAM_MAP[f.k] || null);
+    }
     function anParamSrc(o, f) {
       return (o._src && o._src[f.k]) || { active: 'inherit', custom: null, runtime: null };
     }
     function anParamVal(o, f) {
-      const sv = f.inheritKey ? sharedParams[f.inheritKey] : f.v;
+      const key = anInheritKey(f);
+      const sv = key ? sharedParams[key] : f.v;
       return (o._src && o._src[f.k]) ? o.params[f.k] : sv;
     }
     function anSetParam(o, f, v) {
@@ -3119,7 +3345,7 @@ const app = createApp({
     }
     function anSrcClass(o, f) {
       const s = anParamSrc(o, f);
-      const shared = sharedParams[f.inheritKey];
+      const shared = sharedParams[anInheritKey(f)];
       /* 分叉：当前生效值与继承值不同时才提示，同步时不打扰 */
       const diverged = s.active !== 'inherit' && o.params[f.k] !== shared;
       return (s.active === 'inherit' ? 'inherit' : (s.active === 'custom' ? 'custom' : 'runtime'))
@@ -3127,7 +3353,7 @@ const app = createApp({
     }
     function anSrcTitle(o, f) {
       const s = anParamSrc(o, f);
-      const parts = ['继承 ' + sharedParams[f.inheritKey]];
+      const parts = ['继承 ' + sharedParams[anInheritKey(f)]];
       if (s.custom != null) parts.push('自定义 ' + s.custom);
       if (s.runtime != null) parts.push('运行时 ' + s.runtime);
       return parts.join(' / ');
@@ -3140,7 +3366,8 @@ const app = createApp({
       anObjs(cat).forEach(function (o) {
         const it = anItem(cat, o);
         (it && it.fields || []).forEach(function (f) {
-          if (!f.inheritKey) return;
+          const key = anInheritKey(f);
+          if (!key) return;
           const s = anParamSrc(o, f);
           if (s.active === 'inherit') return;
           if (o.params[f.k] === sharedParams[f.inheritKey]) return;
@@ -3157,9 +3384,10 @@ const app = createApp({
         anObjs(cat).forEach(function (o) {
           const it = anItem(cat, o);
           (it && it.fields || []).forEach(function (f) {
-            if (!f.inheritKey) return;
+            const key = anInheritKey(f);
+            if (!key) return;
             const s = anParamSrc(o, f);
-            if (s.active === 'inherit') o.params[f.k] = sharedParams[f.inheritKey];
+            if (s.active === 'inherit') o.params[f.k] = sharedParams[key];
           });
         });
       });
@@ -3168,8 +3396,9 @@ const app = createApp({
       const params = {};
       const src = {};
       (it.fields || []).forEach(function (f) {
-        if (f.inheritKey) {
-          params[f.k] = sharedParams[f.inheritKey];
+        const key = anInheritKey(f);
+        if (key) {
+          params[f.k] = sharedParams[key];
           src[f.k] = { custom: null, runtime: null, active: 'inherit' };
         } else {
           params[f.k] = Array.isArray(f.v) ? f.v.slice() : f.v;
@@ -3445,6 +3674,10 @@ const app = createApp({
       subject, subjectLabel, subjectSub, anchorLabel, anchorDatasets, curDataset,
       datasetOptions, excludedDatasets, anchorHint,
       canAnalyze, canRun, runDisabledReason, cfgTab, poolSubTab, activeCategories,
+      apSub, sharedParamRows,
+      targetGroups, weightGroups, targetSel, weightSel, newTargetCard, newWeightCard,
+      curTargetGroup, curTargetCards, addTargetGroup, removeTargetGroup, addTargetCard, removeTargetCard,
+      curWeightGroup, curWeightItems, addWeightGroup, removeWeightGroup, addWeightItem, removeWeightItem,
       cardSel, cardRarityFilter, cardSearch, tagSel, listTagSel, cardById, cardFiltered,
       addCard, removeCard, addTagRow, removeTagRow, addListTagRow, removeListTagRow,
       onTagRow, onListTagRow,
@@ -3454,7 +3687,7 @@ const app = createApp({
       anStore, anObjs, anItems, anOpen, anToggleGroup, anSel, anSelect,
       anAdd, anCopy, anRemove, anLabel, anSummary, anStatusText, anCanRun, anNote,
       anRun, anRunOne, anDispatch, anRetry, anReconnect, anFault,
-      sharedParams, anParamSrc, anParamVal, anSetParam, anSwitchSrc, anSyncInherit,
+      sharedParams, SHARED_PARAM_MAP, anInheritKey, anParamSrc, anParamVal, anSetParam, anSwitchSrc, anSyncInherit,
       anSrcLabel, anSrcClass, anSrcTitle, unfollowed, unfollowedText,
       anFieldErr, anObjInvalid, anObjErrorCount,
       anRunnable, anInvalid, anFailed,

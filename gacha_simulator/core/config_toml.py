@@ -881,6 +881,72 @@ def pity_key_issues(pity_list: list) -> List[str]:
     return issues
 
 
+def _validate_pity_values(p: dict, name: str) -> None:
+    """[[pity]] 的值级契约（2026-10-28，E 面 F3/F4/F5）。
+
+    `threshold` / `fate_threshold` / `cr_counter_threshold` 必须是非 bool 的整数且
+    满足下界；`counter_init` / `fate_points_init` 必须是非负整数；`cr_base_rate` 必须是
+    [0, 1] 内的数值；`name` / `scope` / `depends_on` 必须是字符串；`btype` 必须已注册；
+    `deltas` 必须是 [[正整数, 数值], ...]。
+    """
+    from .pity import BEHAVIOR_REGISTRY
+
+    _btype = p.get('type', 'soft_interval')
+    if not isinstance(_btype, str):
+        raise ConfigError(f"[[pity]] '{name}' 的 type 必须是字符串，实测 {_btype!r}")
+    if _btype.lower() not in BEHAVIOR_REGISTRY:
+        raise ConfigError(
+            f"[[pity]] '{name}' 的 type='{_btype}' 未注册；合法取值："
+            f"{sorted(BEHAVIOR_REGISTRY)}")
+
+    for _fk, _lo in (('threshold', 0), ('fate_threshold', 0), ('cr_counter_threshold', 1)):
+        if _fk not in p:
+            continue
+        _v = p[_fk]
+        if isinstance(_v, bool) or not isinstance(_v, int):
+            raise ConfigError(f"[[pity]] '{name}' 的 {_fk} 必须是整数，实测 {_v!r}")
+        if _v < _lo:
+            raise ConfigError(f"[[pity]] '{name}' 的 {_fk} 必须 >= {_lo}，实测 {_v}")
+    for _fk in ('counter_init', 'fate_points_init', 'max_triggers', 'priority'):
+        if _fk not in p:
+            continue
+        _v = p[_fk]
+        if isinstance(_v, bool) or not isinstance(_v, int):
+            raise ConfigError(f"[[pity]] '{name}' 的 {_fk} 必须是整数，实测 {_v!r}")
+        if _fk in ('counter_init', 'fate_points_init') and _v < 0:
+            raise ConfigError(f"[[pity]] '{name}' 的 {_fk} 必须 >= 0，实测 {_v}")
+    if 'cr_base_rate' in p:
+        _v = p['cr_base_rate']
+        if isinstance(_v, bool) or not isinstance(_v, (int, float)):
+            raise ConfigError(f"[[pity]] '{name}' 的 cr_base_rate 必须是数值，实测 {_v!r}")
+        if not (0.0 <= float(_v) <= 1.0):
+            raise ConfigError(
+                f"[[pity]] '{name}' 的 cr_base_rate 必须在 [0, 1] 内（分数口径），实测 {_v}")
+    for _fk in ('name', 'scope'):
+        if _fk in p and not isinstance(p[_fk], str):
+            raise ConfigError(f"[[pity]] '{name}' 的 {_fk} 必须是字符串，实测 {p[_fk]!r}")
+    if 'depends_on' in p and not isinstance(p['depends_on'], str):
+        raise ConfigError(
+            f"[[pity]] '{name}' 的 depends_on 必须是字符串，实测 {p['depends_on']!r}")
+    if 'lifecycle' in p and not isinstance(p['lifecycle'], dict):
+        raise ConfigError(
+            f"[[pity]] '{name}' 的 lifecycle 必须是表（[pity.lifecycle]），实测 {p['lifecycle']!r}")
+    if 'deltas' in p:
+        _dl = p['deltas']
+        if not isinstance(_dl, (list, tuple)) or not _dl:
+            raise ConfigError(f"[[pity]] '{name}' 的 deltas 必须是非空 [[抽数, 增量], ...] 列表")
+        for _seg in _dl:
+            if not isinstance(_seg, (list, tuple)) or len(_seg) != 2:
+                raise ConfigError(
+                    f"[[pity]] '{name}' 的 deltas 每段必须是 [抽数, 增量]，实测 {_seg!r}")
+            _n, _inc = _seg
+            if isinstance(_n, bool) or not isinstance(_n, int) or _n <= 0:
+                raise ConfigError(
+                    f"[[pity]] '{name}' 的 deltas 段长为正整数，实测 {_n!r}")
+            if isinstance(_inc, bool) or not isinstance(_inc, (int, float)):
+                raise ConfigError(
+                    f"[[pity]] '{name}' 的 deltas 增量必须数值，实测 {_inc!r}")
+
 def _build_pity(data: dict, store: ConfigStore) -> None:
     """[[pity]] → store.pity（P55 扁平化 PityDef 格式）。"""
     _enabled = bool(data.get('pity_enabled', True))
@@ -1043,6 +1109,10 @@ def _build_pity(data: dict, store: ConfigStore) -> None:
             if _bk in p and not isinstance(p[_bk], bool):
                 raise ConfigError(
                     f"[[pity]] '{name}' 的 {_bk} 必须是布尔值，实测 {p[_bk]!r}")
+        # 2026-10-28（E 面 F3/F4/F5）：数值/引用/形状/类型契约集中校验——此前
+        # `threshold="90"` 能加载、首抽才抛 TypeError；`deltas` 畸形静默退化成默认软保底；
+        # 未注册 btype 直到引擎构造才报错且报错方向误导。
+        _validate_pity_values(p, name)
         pities.append(PityDef(
             name=name,
             btype=_btype_norm,

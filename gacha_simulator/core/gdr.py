@@ -100,6 +100,10 @@ def _gdr_extra_target(compact, target_specs, **kwargs):
     return float(extra)
 
 
+# 2026-10-28（用户裁决）：`pity_triggers` 的语义是「本抽使某保底回到初始状态」
+# （重置事件，`Pity.did_fire`），不是「本抽分布被保底改动」。
+# 对 counter 型：出 scope/featured 即重置；对事件驱动型：出定轨卡即重置；
+# `reset='never'` 恒不触发（与「永不重置」一致）。
 def _gdr_non_pity_draws(compact, **kwargs):
     total_draws = compact.get('total_draws', 0)
     pity_triggers = compact.get('pity_triggers', 0)
@@ -408,13 +412,13 @@ UNIFIED_GDR_REGISTRY: Dict[str, GDRDefinition] = {
     ),
     'non_pity_draws': GDRDefinition(
         key='non_pity_draws',
-        display_name='非保底抽卡数',
+        display_name='非保底触发抽数',
         default_threshold=0.0,
         compute_from_compact=_gdr_non_pity_draws,
     ),
     'pity_draws': GDRDefinition(
         key='pity_draws',
-        display_name='保底抽卡数',
+        display_name='保底触发抽数',
         default_threshold=0.0,
         compute_from_compact=_gdr_pity_draws,
     ),

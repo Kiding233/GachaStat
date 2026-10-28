@@ -151,6 +151,8 @@ def _infer_from_draw_sequence(pool_ids_list, card_ids, pity_flags, pity_names,
             event_type = _resolve_skip_ignore(pool_id, pool_card_counts, target_ids, pool_target_map)
         elif pd['target_count'] > 0 and pd['pity_count'] > 0:
             pity_name_str = ','.join(sorted(pd['pity_names'])) if pd['pity_names'] else None
+            # 2026-10-28（用户裁决）：pity_hit = 本池出现过「保底重置事件」的抽卡
+            # （pity_triggers 的口径），不是「保底改变了概率」的抽卡。
             event_type = 'pity_hit'
             result[pool_id] = PoolEvent(
                 pool_id=pool_id,

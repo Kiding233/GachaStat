@@ -7559,6 +7559,13 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
                 errors.append(
                     f"保底「{_pd.get('name')}」未绑定任何池（pools={_pats}），引擎会拒绝该配置")
 
+        # 2026-10-28（E 面 F7）：保底名唯一性——此前闸门放行，保存出可加载文件被写成
+        # 不可加载文件（load_toml 报「name 重复」）。
+        _pity_names = [str(_pd.get('name', '') or '') for _pd in self._pity_defs]
+        _dup = sorted({_n for _n in _pity_names if _n and _pity_names.count(_n) > 1})
+        if _dup:
+            errors.append(f"保底名重复：{_dup}；每个保底必须有唯一 name")
+
         # 2026-10-27：定轨目标合法性（保存 / 启动模拟前拦截，与 config 层同源）。
         # 口径：目标 ∈ 该池 scope 卡集；若池声明 epitomizable_cards 则须 ∈ 该集合；不要求 featured。
         from ..core.pity_primitives import TARGETED_TYPES

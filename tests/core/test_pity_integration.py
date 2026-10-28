@@ -1710,3 +1710,37 @@ def test_firing_source_that_retires_still_activates_dependent():
     sim = _SimView(GachaState())
     eng.after_draw('k.main', st, 'up', sim=sim)
     assert st.get('dep', '_active') is True, '源触发并退役后，下游应被激活'
+
+
+def test_after_draw_returns_real_fired_names():
+    """2026-10-28（用户裁决 A1）：after_draw 返回真正 fired 的保底名，供 pity_triggered 判定。"""
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.pity import PityEngine, PoolPitySpec
+    from gacha_simulator.core.pity_primitives import PityState
+    from gacha_simulator.core.state import GachaState
+    from gacha_simulator.core.pool import Pool, Reward
+    from gacha_simulator.core.pity import compute_scope_mappings
+
+    pool = Pool(id='p', name='测试池', cost={'gem': 1}, rewards=[
+        (Reward(id='up', name='UP', extra_info={'rarity': 'ssr', 'featured': True}), 0.5),
+        (Reward(id='std', name='STD', extra_info={'rarity': 'ssr', 'featured': False}), 0.5),
+    ])
+    scope_cards, featured_cards = compute_scope_mappings(pool)
+    spec = PoolPitySpec(scope_cards=scope_cards, featured_cards=featured_cards,
+                        pity_names=('p',), ssr_ids={'up', 'std'}, featured_ids={'up'})
+    sim = GachaState().sim_view()
+
+    # reset='featured'：只有出 featured 才算触发（与旧 pity_triggered 判据同口径）
+    st_f = PityState()
+    eng_f = PityEngine({'k.main': spec}, [PityDef(name='p', btype='hard', scope='ssr',
+                                               threshold=90, reset='featured')],
+                       state=st_f, rarity_rank={'ssr': 3, 'sr': 2, 'r': 1})
+    assert eng_f.after_draw('k.main', st_f, 'std', sim=sim) == [], '非 featured 的 SSR 不算触发'
+    assert eng_f.after_draw('k.main', st_f, 'up', sim=sim) == ['p'], 'featured 命中才算触发'
+
+    # reset='scope'：出任意 scope（SSR）都算触发，含非 featured
+    st_s = PityState()
+    eng_s = PityEngine({'k.main': spec}, [PityDef(name='p', btype='hard', scope='ssr',
+                                               threshold=90)],
+                       state=st_s, rarity_rank={'ssr': 3, 'sr': 2, 'r': 1})
+    assert eng_s.after_draw('k.main', st_s, 'std', sim=sim) == ['p'], '出 scope 即触发（reset=scope）'

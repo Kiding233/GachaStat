@@ -249,11 +249,12 @@ class Banner:
                     (pity_engine.get_counter(name) for name in pity_spec.pity_names),
                     default=0,
                 )
-            pity_engine.after_draw(qualified_key, pity_state, reward.id, sim_view)
-            # 保底触发判定：本次抽到的卡满足重置条件（featured SSR）
-            if pity_spec and reward.id in pity_spec.featured_ids and pity_spec.pity_names:
+            _fired = pity_engine.after_draw(qualified_key, pity_state, reward.id, sim_view)
+            # 2026-10-28（用户裁决 A1）：保底触发判定改取引擎的真实触发名单（did_fire），
+            # 不再按「本抽的卡在 featured_ids 里」推断——后者是「出 featured」而非「触发保底」。
+            if _fired and pity_spec and pity_spec.pity_names:
                 pity_triggered = True
-                triggered_pity_name = ','.join(pity_spec.pity_names)
+                triggered_pity_name = ','.join(_fired)
 
         # 抽数自增
         self._pool_draws[pool_key] = self._pool_draws.get(pool_key, 0) + 1

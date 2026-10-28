@@ -1823,7 +1823,7 @@ class PityEngine:
         return ctx.current
 
     def after_draw(self, pool_id: str, state: PityState, reward_id: str,
-                   sim: 'SimView'):
+                   sim: 'SimView') -> List[str]:
         """抽后调度：仅对当前池关联的 behavior 执行 after_draw。
 
         **P64 S9-2：`sim` 也是必填参**：本入口同样构造 `PityContext`，而该字段
@@ -1837,7 +1837,7 @@ class PityEngine:
         self._rebind_state(state)  # P75：重绑 behaviors 到 per-call state
         spec = self.pool_specs.get(pool_id)
         if spec is None:
-            return
+            return []
 
         is_featured = reward_id in spec.featured_ids
         reward_rarity = self._infer_rarity(reward_id, spec)
@@ -1853,7 +1853,10 @@ class PityEngine:
         )
         ctx = PityContext(draw=draw_info, current={}, state=state, sim=sim)
 
-        # 按池过滤调度 + P56 声明式依赖传播
+        # 按池过滤调度 + P56 声明式依赖传播。
+        # 2026-10-28（用户裁决 A1）：收集本次真正 fired 的保底名并返回——
+        # 服务层据此判定 pity_triggered / draw_pity，不再按「出 featured」推断。
+        fired_names: List[str] = []
         for pname, bh in self._behaviors_for_pool(pool_id):
             # 2026-10-28（语义审查 B1）：**本抽未参与 before_draw 的保底不得参与 after_draw**。
             # 此前 after_draw 无条件调用，排在源之后、本抽才被激活的依赖方会 commit 它没参与
@@ -1864,6 +1867,7 @@ class PityEngine:
                 continue
             bh.after_draw(ctx)
             if bh.did_fire(ctx):
+                fired_names.append(bh._name)
                 for dep_name in self._activation_graph.get(bh._name, []):
                     # 2026-10-28（语义审查 B2）：已退役的依赖方不得被源复活——
                     # 否则 max_triggers 被无限重置，"触发 N 次后退役"永不生效。
@@ -1878,6 +1882,7 @@ class PityEngine:
         #    保底跑完、返回值之前」（§3.13 的「调用点与构造源」段固定此位置）──
         if self._invariants is not None:
             self._invariants.check_after_after_draw(pool_id, state, self)
+        return fired_names
 
     def _infer_rarity(self, reward_id: str, spec: PoolPitySpec) -> str:
         """从 reward_id 推断稀有度（大小写归一化）。

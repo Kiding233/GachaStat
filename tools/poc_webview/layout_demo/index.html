@@ -1317,9 +1317,13 @@ body{
               <div v-show="apSub==='simple'" class="ap-pane-simple">
                 <el-table :data="sharedParamRows" size="small">
                   <el-table-column prop="label" label="参数" width="140"></el-table-column>
-                  <el-table-column label="默认值" width="190">
+                  <el-table-column label="默认值" width="200">
                     <template #default="{row}">
-                      <el-input-number :model-value="sharedParams[row.key]" size="small"
+                      <el-select v-if="row.type==='sel'" :model-value="sharedParams[row.key]"
+                                 size="small" @change="(v)=>sharedParams[row.key]=v" style="width:100%">
+                        <el-option v-for="opt in row.opts" :key="opt" :value="opt" :label="opt"></el-option>
+                      </el-select>
+                      <el-input-number v-else :model-value="sharedParams[row.key]" size="small"
                                        :min="row.key==='conf'?0.5:0.01" :max="row.key==='conf'?0.999:0.5"
                                        :step="0.01" :controls="false"
                                        @change="(v)=>sharedParams[row.key]=v" style="width:100%"></el-input-number>
@@ -1515,7 +1519,31 @@ body{
                           <div class="ao-p" v-for="f in (m.fields || [])" :key="f.k"
                                :class="{bad: !!anFieldErr(o,f)}">
                             <label>{{ f.k }}</label>
-                            <el-select v-if="f.t==='sel'" v-model="o.params[f.k]" size="small"
+                            <div v-if="f.t==='sel' && anInheritKey(f)" class="src-row">
+                              <el-select :model-value="o.params[f.k]" size="small"
+                                         :disabled="o.status==='running'"
+                                         @change="(v)=>anSetParam(o,f,v)"
+                                         style="flex:1;min-width:0">
+                                <el-option v-for="opt in f.opts" :key="opt" :label="opt" :value="opt"></el-option>
+                              </el-select>
+                              <el-dropdown trigger="click" :disabled="o.status==='running'"
+                                           @command="(c)=>anSwitchSrc(o,f,c)">
+                                <button class="src-tag" :class="anSrcClass(o,f)"
+                                        :title="anSrcTitle(o,f)">{{ anSrcLabel(o,f) }}</button>
+                                <template #dropdown>
+                                  <el-dropdown-menu>
+                                    <el-dropdown-item command="inherit">
+                                      继承（{{ sharedParams[anInheritKey(f)] }}）</el-dropdown-item>
+                                    <el-dropdown-item command="custom">
+                                      自定义（{{ anParamSrc(o,f).custom==null ? '未设置' : anParamSrc(o,f).custom }}）</el-dropdown-item>
+                                    <el-dropdown-item command="runtime"
+                                                      :disabled="anParamSrc(o,f).runtime==null">
+                                      运行时（{{ anParamSrc(o,f).runtime==null ? '未运行' : anParamSrc(o,f).runtime }}）</el-dropdown-item>
+                                  </el-dropdown-menu>
+                                </template>
+                              </el-dropdown>
+                            </div>
+                            <el-select v-else-if="f.t==='sel'" v-model="o.params[f.k]" size="small"
                                        :disabled="o.status==='running'" style="width:100%">
                               <el-option v-for="opt in f.opts" :key="opt" :label="opt" :value="opt"></el-option>
                             </el-select>
@@ -2418,8 +2446,16 @@ const app = createApp({
     const apSub = ref('simple');
     const sharedParamRows = computed(function () {
       return [
-        { label: '显著性 α', key: 'alpha', uses: '风险分析、敏感性分析（2 个方法）', unfollow: '-' },
-        { label: '置信水平', key: 'conf', uses: '成功率分析（1 个方法）', unfollow: '-' },
+        { label: '显著性 α', key: 'alpha', type: 'num', uses: '风险分析、敏感性分析（2 个方法）', unfollow: '-' },
+        { label: '置信水平', key: 'conf', type: 'num', uses: '成功率分析（1 个方法）', unfollow: '-' },
+        { label: '置信区间', key: 'confInt', type: 'sel', opts: ['Wilson 95%', 'Wilson 99%'],
+          uses: '成功率分析、比较分析（2 个方法）', unfollow: '-' },
+        { label: 'GDR 指标', key: 'gdrMetric', type: 'sel',
+          opts: ['简单目标达成率', '目标卡达成率(可达)', '加权满足度', '总卡数价值'],
+          uses: '全局GDR、风险、最差影响等（10 个方法）', unfollow: '-' },
+        { label: '命中集', key: 'hitSet', type: 'sel',
+          opts: ['限定卡（6 张）', '全部 SSR（12 张）'],
+          uses: '间隔分析（4 个方法）', unfollow: '-' },
       ];
     });
     const targetGroups = reactive([
@@ -3318,7 +3354,13 @@ const app = createApp({
        生效值是一个指针（active），指向其中一个。
        运行完成 → 运行时值写入本次参数，指针切到运行时；
        编辑 → 指针切到自定义；切回继承或运行时是无损的。 */
-    const sharedParams = reactive({ alpha: 0.05, conf: 0.95 });
+    const sharedParams = reactive({
+      alpha: 0.05,
+      conf: 0.95,
+      confInt: 'Wilson 95%',
+      gdrMetric: '简单目标达成率',
+      hitSet: '限定卡（6 张）',
+    });
     function anGroupLabel(id, groups) {
       if (!id || id === '@runtime') return '〈继承自数据集运行时参数〉';
       const g = (groups || []).find(function (x) { return x.id === id; });
@@ -3336,6 +3378,9 @@ const app = createApp({
     const SHARED_PARAM_MAP = {
       '显著性 α': 'alpha',
       '置信水平': 'conf',
+      '置信区间': 'confInt',
+      'GDR 指标': 'gdrMetric',
+      '命中集': 'hitSet',
     };
     function anInheritKey(f) {
       return f && (f.inheritKey || SHARED_PARAM_MAP[f.k] || null);

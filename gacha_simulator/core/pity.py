@@ -1188,6 +1188,24 @@ def _validate_behaviors(behaviors, pool_specs=None):
             )
         seen_names[name] = bh
 
+    # 2026-10-28（A 面行为3）：生成命名空间（`X_soft` 等）不得与任何保底名或其他
+    # 生成命名空间碰撞——否则 `Lifecycle.initialize` 会把依赖方的 `_active` 提前写成
+    # True，depends_on 被静默绕过（x=rotating_soft + x_soft=hard(depends_on=x) 即触发）。
+    _ns_owner = {}
+    for bh in behaviors:
+        _nm = getattr(bh, '_name', None)
+        for _ns in (getattr(bh, '_namespaces', ()) or ()):
+            if _ns == _nm:
+                continue
+            if _ns in seen_names and seen_names[_ns] is not bh:
+                raise ValueError(
+                    f"PityEngine._validate_behaviors: 保底 '{_nm}' 的生成命名空间 "
+                    f"'{_ns}' 与保底 '{_ns}' 重名；请给其中一个保底改名")
+            if _ns in _ns_owner and _ns_owner[_ns] is not bh:
+                raise ValueError(
+                    f"PityEngine._validate_behaviors: 生成命名空间 '{_ns}' 被多个保底占用")
+            _ns_owner[_ns] = bh
+
     # ── 规则 2-4：按池分组的组内判据（缺陷 13）──
     for group in _pool_scoped_groups(behaviors, pool_specs):
         _check_scope_overlap(group)
@@ -1871,12 +1889,15 @@ class PityEngine:
         # 2026-10-28（用户裁决 A1）：收集本次真正 fired 的保底名并返回——
         # 服务层据此判定 pity_triggered / draw_pity，不再按「出 featured」推断。
         fired_names: List[str] = []
+        # 2026-10-28（B 面复核）：**循环前一次性快照激活态**（真·两阶段传播）。
+        # 此前在循环内惰性读 `_was_active`：源在依赖方之前触发后立刻置 `_active=True`，
+        # 轮到依赖方时读到的已是 True，仍会 commit 它没参与 before_draw 的那一抽。
+        _was_active_map = {
+            bh._name: bh._lifecycle.is_active(bh._state, bh._name)
+            for _, bh in self._behaviors_for_pool(pool_id)
+        }
         for pname, bh in self._behaviors_for_pool(pool_id):
-            # 2026-10-28（语义审查 B1）：**本抽未参与 before_draw 的保底不得参与 after_draw**。
-            # 此前 after_draw 无条件调用，排在源之后、本抽才被激活的依赖方会 commit 它没参与
-            # 的那一抽（P64 文档 :128 的「两阶段传播」正是要避免这个）。同时保留
-            # 「本次触发并当场退役」的源仍能传播（门控取 after_draw 之前的激活态）。
-            _was_active = bh._lifecycle.is_active(bh._state, bh._name)
+            _was_active = _was_active_map.get(bh._name, False)
             if not _was_active:
                 continue
             bh.after_draw(ctx)

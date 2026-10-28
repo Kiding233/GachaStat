@@ -60,6 +60,9 @@ class DrawOutcome:
     pool_id: str
     pity_triggered: bool
     triggered_pity_name: Optional[str] = None
+    # 2026-10-28（F 面 B1）：本抽是否出 featured 卡的独立事实——pity_triggered 已改为
+    # 「保底触发/重置条件」语义，策略 stop_on_featured 不能再复用它。
+    featured_hit: bool = False
     pity_counter_max: int = 0  # ISSUE-108：本次抽前保底计数峰值（after_draw reset 前采集，供 pool_counter_max）
 
 
@@ -215,6 +218,7 @@ class Banner:
         probabilities = {r.id: p for r, p in pool.rewards}
         pity_triggered = False
         triggered_pity_name = None
+        featured_hit = False
         counter_peak = 0  # ISSUE-108：抽前保底计数峰值（旁路分支恒 0）
 
         if pool.excludes_all_pity or pity_engine is None:
@@ -256,6 +260,10 @@ class Banner:
                 pity_triggered = True
                 triggered_pity_name = ','.join(_fired)
 
+        # 2026-10-28（B 面 B0）：featured_hit 是抽卡事实，与是否走保底分支无关——
+        # 在 reward 产出后无条件计算（旁路 / 无引擎池同样有效，避免 stop_on_featured 静默失效）。
+        featured_hit = bool((getattr(reward, 'extra_info', None) or {}).get('featured'))
+
         # 抽数自增
         self._pool_draws[pool_key] = self._pool_draws.get(pool_key, 0) + 1
         self._total_draws += 1
@@ -273,6 +281,7 @@ class Banner:
             pool_id=pool_key,
             pity_triggered=pity_triggered,
             triggered_pity_name=triggered_pity_name,
+            featured_hit=featured_hit,
             pity_counter_max=counter_peak,
         )
 

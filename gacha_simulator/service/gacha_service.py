@@ -22,7 +22,7 @@ class SimulationStats:
                  'total_resources_consumed', 'total_resources_gained',
                  'card_counts', 'pool_draw_counts', 'pity_triggers',             # ← P60：移除 acquired_counts
                  'last_draw_card_id', 'last_action_time',
-                 'last_draw_pity_triggered')
+                 'last_draw_pity_triggered', 'last_draw_featured')
 
     def __init__(self):
         self.total_actions = 0
@@ -36,13 +36,17 @@ class SimulationStats:
         self.last_draw_card_id = None
         self.last_action_time = 0.0
         self.last_draw_pity_triggered = False
+        # 2026-10-28（F 面 B1）：本抽是否出 featured（独立事实，供 stop_on_featured）。
+        self.last_draw_featured = False
 
-    def on_draw(self, card_id: str, pool_id: str, pity_triggered: bool = False):
+    def on_draw(self, card_id: str, pool_id: str, pity_triggered: bool = False,
+                featured_hit: bool = False):
         self.total_actions += 1
         self.total_draws += 1
         self.last_draw_card_id = card_id
         self.last_action_time += 1
         self.last_draw_pity_triggered = pity_triggered
+        self.last_draw_featured = featured_hit
         cc = self.card_counts
         cc[card_id] = cc.get(card_id, 0) + 1
         pc = self.pool_draw_counts
@@ -474,6 +478,7 @@ class GachaService:
                 pool_draw_counts=dict(stats.pool_draw_counts),
                 total_draws=stats.total_draws,
                 last_draw_pity_triggered=stats.last_draw_pity_triggered,
+            last_draw_featured=stats.last_draw_featured,
                 ssr_ids=self.ssr_ids,
                 schedule_mgr=_schedule_mgr,
                 lookahead=_lookahead,
@@ -522,7 +527,8 @@ class GachaService:
                     triggered_pity_name = out.triggered_pity_name
 
                     # ── 逐抽结算（stats/collector 键统一为全限定，ISSUE-002）──
-                    stats.on_draw(reward.id, draw_pool_key, pity_triggered)
+                    stats.on_draw(reward.id, draw_pool_key, pity_triggered,
+                                  featured_hit=out.featured_hit)
                     if pity_triggered:
                         stats.pity_triggers += 1
 
@@ -663,6 +669,13 @@ class GachaService:
         # 紧凑分支内」，因当时另一条路径返回逐抽记录列表，向 list 赋属性即
         # AttributeError。P81（2026-09-17）删除该路径后此处已无条件，
         # 注释保留作沿革记录。──
+        # 2026-10-28（D 面 S4）：终局 PityState 落盘——此前该字段恒空，
+        # 早停时连 banner_end_pity_states 也没有，整场终局状态无处可取。
+        result.initial_counts = dict(_initial_counts)
+        try:
+            result.final_pity_state = pity_state.to_dict()
+        except Exception:  # pragma: no cover - 快照失败不影响结果
+            result.final_pity_state = {}
         result.iterations = _iterations
         if _zero_progress_msg is not None:
             result.warnings.append(_zero_progress_msg)

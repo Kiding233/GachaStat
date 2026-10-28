@@ -42,6 +42,8 @@ def build_strategy_context(
     last_draw_pity_triggered: bool,
     ssr_ids: set,
     *,
+    # 2026-10-28（F 面 B1）：本抽是否出 featured（keyword-only，默认 False 兼容旧调用）。
+    last_draw_featured: bool = False,
     schedule_mgr: Optional[PoolScheduleManager] = None,
     lookahead: Optional[float] = None,
     resource_gain: Optional['ResourceGainFunction'] = None,
@@ -149,6 +151,7 @@ def build_strategy_context(
         inter_pool_pity_links=inter_pool_pity_links,
         time_discount=time_discount,
         last_draw_pity_triggered=last_draw_pity_triggered,
+        last_draw_featured=last_draw_featured,
         ssr_ids=ssr_ids,
         banners=banners if banners is not None else [],
         all_banners=all_banners if all_banners is not None else [],

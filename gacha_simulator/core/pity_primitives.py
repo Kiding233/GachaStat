@@ -291,7 +291,11 @@ def _apply_delta(dist: Dict[str, float], d: Dict[str, float]) -> Dict[str, float
     """
     out = {c: dist[c] + d.get(c, 0.0) for c in dist}
     total = sum(out.values())
-    return dist if total <= 0 else {c: v / total for c, v in out.items()}
+    if total <= 0:
+        return dist
+    # 2026-10-28（B 面 B2）：转移族 amount==pQ 时浮点减法会留下约 1e-17 的负残值，
+    # 归一化后仍在；裁剪到 0，避免分布层不变式对合法配置假警报。
+    return {c: (0.0 if v < 1e-15 else v) / total for c, v in out.items()}
 
 
 def transfer_linear(dist: Dict[str, float], A, Q, amount: float,

@@ -651,10 +651,12 @@ class Lifecycle:
         return bool(dropped and self.retire_on_scope_draw)
 
     def deactivate(self, state: PityState, name: str) -> None:
-        """清 `_active` 并写持久退役标记 `_retired`（2026-10-28 语义审查 B2：仅清
-        `_active` 时，源的激活传播会把已退役的依赖方重新置 True，max_triggers 永不生效）。"""
+        """清 `_active` 并写持久退役标记 `_retired`（2026-10-28 语义审查 B2 / C 面 S2）：
+        仅清 `_active` 时，源的激活传播会把已退役的依赖方重新置 True——`max_triggers`
+        与 `retire_on_scope_draw` 两条退役路径都会失效（后者没有任何配额可反查）。"""
         flag = self._ns_active.get(name) or Flag(state, name, '_active')
         flag.clear()
+        state.set(name, '_retired', True)
 
     def rebind(self, state: PityState, name: str, namespaces=()) -> None:
         """纯重定向——实参面与 `initialize` 严格对称（ISSUE-917）。"""
@@ -675,8 +677,8 @@ class Lifecycle:
         }
 
     def is_retired(self, state: PityState, name: str) -> bool:
-        """是否已退役（2026-10-28 语义审查 B2）。基类恒 False，Finite* 按 triggers 判定。"""
-        return False
+        """是否已退役（2026-10-28 语义审查 B2 / C 面 S2）：持久标记优先。"""
+        return bool(state.get(name, '_retired', False))
 
     def _count_triggers(self, state: PityState, name: str, fired: bool) -> bool:
         """触发次数累计与上限判定——基类不计数，由 `Finite*` 覆写。"""
@@ -704,8 +706,10 @@ class FiniteActive(Lifecycle):
         return ('triggers',) if self._max_triggers > 0 else ()
 
     def is_retired(self, state: PityState, name: str) -> bool:
-        return (self._max_triggers > 0
-                and state.get(name, 'triggers', 0) >= self._max_triggers)
+        # 持久标记（deactivate 写入）或触发次数用尽，任一成立即退役。
+        return bool(state.get(name, '_retired', False)) or (
+            self._max_triggers > 0
+            and state.get(name, 'triggers', 0) >= self._max_triggers)
 
     def _count_triggers(self, state: PityState, name: str, fired: bool) -> bool:
         if not fired or self._max_triggers <= 0:

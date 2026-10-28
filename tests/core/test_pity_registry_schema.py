@@ -1273,3 +1273,17 @@ def test_engine_rejects_target_missing_in_some_bound_pool():
     pdef = PityDef(name='p', btype='targeted', scope='ssr', selected_card_init='up_a')
     with pytest.raises(ConfigError):
         PityEngine({'a.main': spec_a, 'b.main': spec_b}, [pdef], state=PityState())
+
+
+def test_engine_rejects_namespace_collision_with_pity_name():
+    """2026-10-28（A 面行为3）：生成命名空间不得与另一保底名碰撞。"""
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.pity import PityEngine, PoolPitySpec
+    from gacha_simulator.core.pity_primitives import PityState
+
+    spec = PoolPitySpec(pity_names=['x', 'x_soft'], scope_cards={'ssr': ('up',)})
+    pdefs = [PityDef(name='x', btype='rotating_soft', scope='ssr'),
+             PityDef(name='x_soft', btype='hard', scope='ssr', threshold=90,
+                     depends_on='x')]
+    with pytest.raises(ValueError):
+        PityEngine({'k.main': spec}, pdefs, state=PityState())

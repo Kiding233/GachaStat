@@ -858,3 +858,17 @@ class TestObtainableGdrComputation:
         val = calc.compute_gdr(compact)
         # 可达: card_a(qty=1) + card_c(qty=2) = 3, got=1 → 1/3
         assert val == pytest.approx(1.0 / 3.0)
+
+
+def test_target_gdr_counts_initial_holding():
+    """2026-10-28（D 面 S2）：目标类 GDR 用「初始 + 新获得」的最终持有。"""
+    from gacha_simulator.core.gdr import (_gdr_target_achievement, _gdr_target_collection,
+                                        _gdr_all_targets)
+
+    compact = {'card_counts': {}, 'initial_counts': {'a': 1}}
+    target_specs = {'a': 1}
+    assert _gdr_target_achievement(compact, target_specs) == 1.0
+    assert _gdr_target_collection(compact, target_specs) == 1.0
+    assert _gdr_all_targets(compact, target_specs) == 1.0
+    # 对照：只看 card_counts 时是 0（修复前形态）
+    assert _gdr_target_achievement({'card_counts': {}}, target_specs) == 0.0

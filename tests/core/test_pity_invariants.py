@@ -850,10 +850,12 @@ def _assert_total_is_one(dist: Dict[str, float], where: str) -> None:
 
 
 def _declared_allowed(run: _Run) -> set:
-    """三族声明集的并集 + `_active`（生命周期层的键，见状态键用例的 docstring）。"""
+    """三族声明集的并集 + 生命周期层键（`_active` / `_retired`，见状态键用例的 docstring）。"""
     declared = run.pity._declared_keys
+    # 2026-10-28（C 面 S2）：`_retired` 是 `deactivate` 写的持久退役标记，与 `_active`
+    # 同属生命周期层，不在 S10-1 三族声明集覆盖范围内，与 InvariantChecker 同口径排除。
     return (set(declared['trackers']) | set(declared['modifiers'])
-            | set(declared['lifecycle']) | {'_active'})
+            | set(declared['lifecycle']) | {'_active', '_retired'})
 
 
 # ══════════════════════════════════════════════════════════════════

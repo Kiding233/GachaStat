@@ -57,8 +57,10 @@ class TargetAcquiredCondition(StopCondition):
         self.quantity = quantity
 
     def check(self, state: 'GachaState', stats: 'SimulationStats') -> bool:
-        # P60：从 state.acquired 直读（单一真相源）
-        return state.get_card_count(self.target_id) >= self.quantity
+        # P60：从 state.acquired 直读（单一真相源）。
+        # 2026-10-28（D 面 S3）：改用 total_holding（含 initial_counts）——target 的
+        # quantity 口径是「最终持有总数」，初始已满足时不应永不停机。
+        return state.total_holding(self.target_id) >= self.quantity
 
     def description(self) -> str:
         return f"获得 {self.quantity} 张 {self.target_id}"

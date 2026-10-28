@@ -1308,3 +1308,17 @@ def test_uppercase_pity_type_is_normalized():
     store, path = _write_and_load(toml)
     os.unlink(path)
     assert store.pity.pities[0].btype == 'hard'
+
+
+def test_pity_enabled_false_roundtrip_keeps_definitions(tmp_path):
+    """2026-10-28（E 面 F1）：关闭保底保存后，保底定义不得被删除。"""
+    from gacha_simulator.core.config_toml import save_toml
+
+    store, path = _write_and_load(_BASE_TOML + _pity_section('hard', 'h', threshold=90))
+    os.unlink(path)
+    store.pity.enabled = False
+    out = tmp_path / 'off.toml'
+    save_toml(store, str(out))
+    again = load_toml(str(out))
+    assert again.pity.enabled is False
+    assert [p.name for p in again.pity.pities] == ['h']

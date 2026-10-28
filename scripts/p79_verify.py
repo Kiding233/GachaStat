@@ -60,7 +60,10 @@ def golden_sim_start_date(golden_dir: Path) -> str:
     return GOLDEN_SIM_START_DATE
 
 # 全局允许变化的字段（8.3「有意变更」白名单——阶段 3 的产物）
-GLOBAL_ALLOWED = {'iterations', 'warnings', 'result_version'}
+# 2026-10-28（第三道 debug）：新增 `initial_counts`（GDR 初始持有口径）与
+# `final_pity_state`（终局保底快照，此前恒空）两个字段——基线无此键属预期新增。
+GLOBAL_ALLOWED = {'iterations', 'warnings', 'result_version',
+                  'initial_counts', 'final_pity_state'}
 # 不参与对比（时间戳）
 SKIP_FIELDS = {'generated_at'}
 # 整组豁免的策略（1c 修复了其时间冻结失效形态，全字段按白名单变化）

@@ -39,7 +39,9 @@ class StopOnTargetStrategy(Strategy):
     def select_action(self, ctx: StrategyContext) -> Action:
         from gacha_simulator.core.action import DrawAction, WaitAction
 
-        if self.stop_on_featured and ctx.last_draw_pity_triggered:
+        # 2026-10-28（F 面 B1）：判据改读独立的 featured 事实——pity_triggered 现在是
+        # 「保底触发」语义，不能代表「出了 UP」。
+        if self.stop_on_featured and ctx.last_draw_featured:
             return WaitAction(duration=next_event_wait(ctx))
         if self.stop_on_any_target:
             for t in ctx.target_cards.targets:

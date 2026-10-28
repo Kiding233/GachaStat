@@ -23,6 +23,9 @@ class CompactResult:
     total_consumed: Dict[str, float] = field(default_factory=dict)
     total_gained: Dict[str, float] = field(default_factory=dict)
     card_counts: Dict[str, int] = field(default_factory=dict)
+    # 2026-10-28（D 面 S2）：初始持有（含 initial_count）。GDR 的目标类指标口径是
+    # 「最终持有总数」，只读 card_counts 会漏掉初始持有（初始已满足的目标显示 0%）。
+    initial_counts: Dict[str, int] = field(default_factory=dict)
     pool_draw_counts: Dict[str, int] = field(default_factory=dict)
     pool_card_counts: Dict[str, Dict[str, int]] = field(default_factory=dict)
     pool_pity_counts: Dict[str, int] = field(default_factory=dict)

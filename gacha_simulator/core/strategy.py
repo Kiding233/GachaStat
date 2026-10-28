@@ -121,6 +121,8 @@ class StrategyContext:
     time_discount: float = 1.0
     """时间偏好因子——1.0=无折扣，<1.0=偏好早期收益，>1.0=偏好后期收益。"""
     last_draw_pity_triggered: bool = False
+    # 2026-10-28（F 面 B1）：本抽是否出 featured 卡（与 pity_triggered 解耦）。
+    last_draw_featured: bool = False
     ssr_ids: Set[str] = field(default_factory=set)
     _pity_cache: Dict[str, Dict[str, float]] = field(default_factory=dict, repr=False)
     # P61（Ph5）：banner 维度——active_banners / 全部 banners（策略迁移主接口，ISSUE-005）

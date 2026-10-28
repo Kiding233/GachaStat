@@ -242,8 +242,12 @@ def save_toml(store: ConfigStore, path: str) -> None:
     _save_stop_condition(store, data)
 
     # pity（P55 扁平化格式）
-    if store.pity.enabled and store.pity.pities:
+    # 2026-10-28（E 面 F1）：enabled 用显式顶层键表达，关闭时**仍写出定义**——
+    # 此前「关闭即省略整段」，保存一次就把全部保底定义永久删掉。
+    if store.pity.pities:
         data['pity'] = [_pitydef_to_toml(p) for p in store.pity.pities]
+    if not store.pity.enabled:
+        data['pity_enabled'] = False
 
     # milestone（P58：[[milestone]] 累抽奖励段——独立于保底体系）
     if store.milestone.enabled and store.milestone.milestones:
@@ -879,9 +883,10 @@ def pity_key_issues(pity_list: list) -> List[str]:
 
 def _build_pity(data: dict, store: ConfigStore) -> None:
     """[[pity]] → store.pity（P55 扁平化 PityDef 格式）。"""
+    _enabled = bool(data.get('pity_enabled', True))
     pity_list = data.get('pity', [])
     if not pity_list:
-        store.pity = PityConfig(enabled=True)
+        store.pity = PityConfig(enabled=_enabled)
         # P81 §4.1-6：声明了 pity 段却零条定义时保底静默不生效，加载期报出
         if 'pity' in data:
             msg = ("配置含 pity 段但没有任何保底定义（[[pity]] 条目为空），"
@@ -1031,6 +1036,13 @@ def _build_pity(data: dict, store: ConfigStore) -> None:
             if not isinstance(_ptn, str):
                 raise ConfigError(
                     f"[[pity]] '{name}' 的 pools 元素必须是字符串，实测 {_ptn!r}")
+        # 2026-10-28（E 面 F2）：布尔键必须是真的 bool——此前 "false" 被 truthiness
+        # 当成真值，且保存时固化成 true。
+        for _bk in ('target_featured', 'guaranteed_init', 'retire_on_scope_draw',
+                    'switch_allowed', 'switch_resets_progress'):
+            if _bk in p and not isinstance(p[_bk], bool):
+                raise ConfigError(
+                    f"[[pity]] '{name}' 的 {_bk} 必须是布尔值，实测 {p[_bk]!r}")
         pities.append(PityDef(
             name=name,
             btype=_btype_norm,
@@ -1062,7 +1074,7 @@ def _build_pity(data: dict, store: ConfigStore) -> None:
             priority=_priority,
         ))
 
-    store.pity = PityConfig(enabled=True, pities=pities)
+    store.pity = PityConfig(enabled=_enabled, pities=pities)
 
 
 def _validate_reward_dict(reward: dict, known_card_ids: set, allow_empty: bool = False) -> dict:

@@ -46,28 +46,31 @@ class GDRContext:
         )
 
 
+def _holding(compact, cid: str) -> int:
+    """最终持有总数 = 初始持有 + 本次新获得（2026-10-28，D 面 S2）。"""
+    return (int(compact.get('initial_counts', {}).get(cid, 0) or 0)
+            + int(compact.get('card_counts', {}).get(cid, 0) or 0))
+
+
 def _gdr_target_achievement(compact, target_specs, **kwargs):
-    card_counts = compact.get('card_counts', {})
     total = sum(target_specs.values())
     if total == 0:
         return 0.0
-    achieved = sum(min(card_counts.get(cid, 0), qty) for cid, qty in target_specs.items())
+    achieved = sum(min(_holding(compact, cid), qty) for cid, qty in target_specs.items())
     return achieved / total
 
 
 def _gdr_target_collection(compact, target_specs, **kwargs):
-    card_counts = compact.get('card_counts', {})
     total_kinds = len(target_specs)
     if total_kinds == 0:
         return 0.0
-    collected = sum(1 for cid in target_specs if card_counts.get(cid, 0) > 0)
+    collected = sum(1 for cid in target_specs if _holding(compact, cid) > 0)
     return collected / total_kinds
 
 
 def _gdr_all_targets(compact, target_specs, **kwargs):
-    card_counts = compact.get('card_counts', {})
     for cid, qty in target_specs.items():
-        if card_counts.get(cid, 0) < qty:
+        if _holding(compact, cid) < qty:
             return 0.0
     return 1.0
 
@@ -87,12 +90,11 @@ def _gdr_resource_remaining(compact, **kwargs):
 
 
 def _gdr_extra_target(compact, target_specs, **kwargs):
-    card_counts = compact.get('card_counts', {})
     if not target_specs:
         return 0.0
     extra = 0
     for cid, qty in target_specs.items():
-        got = card_counts.get(cid, 0)
+        got = _holding(compact, cid)
         if got > qty:
             extra += got - qty
     return float(extra)

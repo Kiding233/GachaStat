@@ -21,14 +21,21 @@ class StopCondition(ABC):
 
 
 class FixedActionCountCondition(StopCondition):
-    def __init__(self, max_actions: int):
-        self.max_actions = max_actions
+    """固定抽数后停止（2026-10-28 改判据）。
+
+    此前判据是 `stats.total_actions`（抽卡 + 等待的总和），而 `description()` 与
+    `display_name` 一直写「抽满 N 次」——等待是策略的副产物（等资源、等池子开），
+    不该消耗用户的抽数配额。改判 `stats.total_draws`，与描述一致。
+    """
+
+    def __init__(self, max_draws: int):
+        self.max_draws = max_draws
 
     def check(self, state: 'GachaState', stats: 'SimulationStats') -> bool:
-        return stats.total_actions >= self.max_actions
+        return stats.total_draws >= self.max_draws
 
     def description(self) -> str:
-        return f"抽满 {self.max_actions} 次后停止"
+        return f"抽满 {self.max_draws} 次后停止"
 
 
 class ResourceThresholdCondition(StopCondition):
@@ -190,11 +197,11 @@ STOP_CONDITION_REGISTRY = {
         ],
     },
     'fixed_action_count': {
-        'display_name': '固定次数',
-        'description': '抽满指定次数后停止',
+        'display_name': '固定抽数',
+        'description': '抽满指定抽数后停止（等待不计数）',
         'class': FixedActionCountCondition,
         'params': [
-            IntParam('max_actions', '最大操作数', default=100),
+            IntParam('max_draws', '最大抽数', default=100),
         ],
     },
     'resource_threshold': {

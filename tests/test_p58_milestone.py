@@ -87,7 +87,7 @@ def _make_store(milestone_defs, card_extra=None, reward_overrides=None, banner_i
 def _run(store, count, seed=42, num=1, max_workers=1):
     """构造 env（固定抽数停止条件）并跑 run_batch_parallel，返回 CompactResult dict。"""
     env = SimulationEnvBuilder.from_config_store(store)
-    env.stop_condition = FixedActionCountCondition(max_actions=count)
+    env.stop_condition = FixedActionCountCondition(max_draws=count)
     batch = run_batch_parallel(
         env=env, target_specs={}, initial_resources=env.initial_resources,
         num_simulations=num, max_workers=max_workers, seed=seed,
@@ -482,7 +482,7 @@ class TestStreamingPaths:
             card_extra=[CardDefEntry(card_id='limited_ssr_1', name='limited_ssr_1',
                                      rarity='SSR', pools=[])])
         env = SimulationEnvBuilder.from_config_store(store)
-        env.stop_condition = FixedActionCountCondition(max_actions=8)
+        env.stop_condition = FixedActionCountCondition(max_draws=8)
         batch = run_batch_parallel(
             env=env, target_specs={}, initial_resources=env.initial_resources,
             num_simulations=1, max_workers=1, seed=42,
@@ -597,7 +597,7 @@ class TestBannerFiltering:
         env = SimulationEnvBuilder.from_config_store(store)
         assert env.milestone_defs, 'milestone_defs 应被提取'
         assert env.milestone_engine is None, 'milestone_engine 应保持 None 兜底（P61 落点 #1）'
-        env.stop_condition = FixedActionCountCondition(max_actions=40)
+        env.stop_condition = FixedActionCountCondition(max_draws=40)
         batch = run_batch_parallel(
             env=env, target_specs={}, initial_resources=env.initial_resources,
             num_simulations=1, max_workers=1, seed=42,

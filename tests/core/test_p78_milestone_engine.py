@@ -472,7 +472,7 @@ def test_integration_node_rhythm_and_voucher_flow():
 
     store = _make_integration_store()
     env = SimulationEnvBuilder.from_config_store(store)
-    env.stop_condition = FixedActionCountCondition(max_actions=340)
+    env.stop_condition = FixedActionCountCondition(max_draws=340)
     batch = run_batch_parallel(
         env=env, target_specs={}, initial_resources=env.initial_resources,
         num_simulations=1, max_workers=1, seed=42,

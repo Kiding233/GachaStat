@@ -137,7 +137,7 @@ def test_add_remove_move_conditions(panel):
 
 def test_selection_syncs_selected_id(panel):
     panel.set_stop_condition_conditions(
-        [{'id': 'a', 'type': 'fixed_action_count', 'max_actions': 1},
+        [{'id': 'a', 'type': 'fixed_action_count', 'max_draws': 1},
          {'id': 'b', 'type': 'time_limit', 'max_time': 10.0}], 'a or b')
     assert panel._stop_condition_selected_id == 'a'
     panel.stop_condition_table.selectRow(1)
@@ -148,7 +148,7 @@ def test_selection_syncs_selected_id(panel):
 
 def test_param_area_nested_map_and_fill(panel):
     panel.set_stop_condition_conditions(
-        [{'id': 'a', 'type': 'fixed_action_count', 'max_actions': 7},
+        [{'id': 'a', 'type': 'fixed_action_count', 'max_draws': 7},
          {'id': 'b', 'type': 'resource_threshold',
           'resource': 'draw_resource', 'operator': '<=', 'threshold': 3.0}], 'a or b')
     panel._stop_condition_selected_id = 'a'
@@ -156,14 +156,14 @@ def test_param_area_nested_map_and_fill(panel):
 
     # 条件 id → {参数键 → (ptype, widget)}
     assert set(panel._stop_condition_param_widgets) == {'a', 'b'}
-    assert set(panel._stop_condition_param_widgets['a']) == {'max_actions'}
+    assert set(panel._stop_condition_param_widgets['a']) == {'max_draws'}
     assert set(panel._stop_condition_param_widgets['b']) == {
         'resource', 'operator', 'threshold'}
     assert panel._stop_condition_param_widgets['b']['resource'][0] == 'str'
 
     # 回填当前值
     wmap_a = panel._stop_condition_param_widgets['a']
-    assert wmap_a['max_actions'][1].value() == 7
+    assert wmap_a['max_draws'][1].value() == 7
 
     # 只显示选中条件对应的容器。用 isHidden() 而非 isVisible()——后者在祖先未
     # show() 时对两者都为 False（本用例的面板从未显示），会得到恒真的假断言。
@@ -181,7 +181,7 @@ def test_param_area_nested_map_and_fill(panel):
 
 def test_param_area_removes_container_for_deleted_condition(panel):
     panel.set_stop_condition_conditions(
-        [{'id': 'a', 'type': 'fixed_action_count', 'max_actions': 1},
+        [{'id': 'a', 'type': 'fixed_action_count', 'max_draws': 1},
          {'id': 'b', 'type': 'time_limit', 'max_time': 10.0}], 'a or b')
     panel._stop_condition_conditions.pop()
     panel._refresh_stop_condition_table()
@@ -192,20 +192,20 @@ def test_param_area_removes_container_for_deleted_condition(panel):
 def test_param_area_collects_before_rebuild(panel):
     """重建前先收值——否则用户编辑会被模型旧值覆盖。"""
     panel.set_stop_condition_conditions(
-        [{'id': 'a', 'type': 'fixed_action_count', 'max_actions': 1}], 'a')
-    panel._stop_condition_param_widgets['a']['max_actions'][1].setValue(42)
+        [{'id': 'a', 'type': 'fixed_action_count', 'max_draws': 1}], 'a')
+    panel._stop_condition_param_widgets['a']['max_draws'][1].setValue(42)
     panel._rebuild_stop_condition_params()
-    assert panel._stop_condition_conditions[0]['max_actions'] == 42
+    assert panel._stop_condition_conditions[0]['max_draws'] == 42
     # 幂等：再重建一次值不变
     panel._rebuild_stop_condition_params()
-    assert panel._stop_condition_param_widgets['a']['max_actions'][1].value() == 42
+    assert panel._stop_condition_param_widgets['a']['max_draws'][1].value() == 42
 
 
 # ── 4c2b：内存态 ↔ store 的全量重建与回填 ────────────────────────
 
 def test_apply_to_store_writes_tree_and_is_idempotent(panel):
     panel.set_stop_condition_conditions(
-        [{'id': 'a', 'type': 'fixed_action_count', 'max_actions': 5},
+        [{'id': 'a', 'type': 'fixed_action_count', 'max_draws': 5},
          {'id': 'b', 'type': 'time_limit', 'max_time': 100.0}], 'a or b')
 
     panel.apply_to_store()
@@ -246,7 +246,7 @@ def test_load_from_store_round_trip(panel):
     store.stop_condition = {
         'mode': 'any',
         'conditions': [
-            {'type': 'fixed_action_count', 'max_actions': 5},
+            {'type': 'fixed_action_count', 'max_draws': 5},
             {'mode': 'not', 'conditions': [
                 {'type': 'target_acquired', 'target_id': 'x', 'quantity': 1}]},
         ],
@@ -652,7 +652,7 @@ def test_non_coaxial_condition_keeps_registry_default(panel):
     panel.set_stop_condition_conditions(
         [{'id': 'a', 'type': 'fixed_action_count'}], 'a')
     panel._rebuild_stop_condition_params()
-    widget = panel._stop_condition_param_widgets['a']['max_actions'][1]
+    widget = panel._stop_condition_param_widgets['a']['max_draws'][1]
     assert widget.value() == 100          # IntParam default=100
 
 

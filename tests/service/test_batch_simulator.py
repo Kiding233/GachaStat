@@ -97,7 +97,7 @@ def test_stop_condition_objects_are_picklable():
     restored = pickle.loads(pickle.dumps(env))
 
     assert isinstance(restored.stop_condition, CompositeStopCondition)
-    assert restored.stop_condition.conditions[0].max_actions == 200
+    assert restored.stop_condition.conditions[0].max_draws == 200
     assert isinstance(restored.stop_condition.conditions[1], CompositeStopCondition)
     assert restored.stop_condition.conditions[1].mode == 'all'
 
@@ -148,7 +148,7 @@ mode = "all"
 
 [[stop_condition.conditions]]
 type = "fixed_action_count"
-max_actions = 20
+max_draws = 20
 
 [[stop_condition.conditions]]
 mode = "not"
@@ -166,7 +166,7 @@ def test_from_config_store_wires_stop_condition_tree():
     store.stop_condition = {
         'mode': 'any',
         'conditions': [
-            {'type': 'fixed_action_count', 'max_actions': 20},
+            {'type': 'fixed_action_count', 'max_draws': 20},
             {'mode': 'not', 'conditions': [
                 {'type': 'target_acquired', 'target_id': 'x', 'quantity': 1}]},
         ],
@@ -177,7 +177,7 @@ def test_from_config_store_wires_stop_condition_tree():
     assert isinstance(cond, CompositeStopCondition)
     assert cond.mode == 'any'
     assert isinstance(cond.conditions[0], FixedActionCountCondition)
-    assert cond.conditions[0].max_actions == 20
+    assert cond.conditions[0].max_draws == 20
     assert isinstance(cond.conditions[1], NotCondition)
 
 

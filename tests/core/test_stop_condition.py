@@ -12,10 +12,10 @@ from gacha_simulator.service.gacha_service import SimulationStats
 
 
 def test_fixed_action_count():
-    cond = FixedActionCountCondition(max_actions=10)
+    cond = FixedActionCountCondition(max_draws=10)
     state, stats = GachaState(), SimulationStats()
     assert cond.check(state, stats) is False
-    stats.total_actions = 10
+    stats.total_draws = 10
     assert cond.check(state, stats) is True
 
 
@@ -65,9 +65,9 @@ def test_create_stop_condition_empty_tree_returns_none():
 
 def test_create_stop_condition_leaf_filters_type_key():
     """叶子表带 type 键时构造不抛 TypeError（4b2b2 的键白名单过滤）。"""
-    cond = create_stop_condition({'type': 'fixed_action_count', 'max_actions': 3})
+    cond = create_stop_condition({'type': 'fixed_action_count', 'max_draws': 3})
     assert isinstance(cond, FixedActionCountCondition)
-    assert cond.max_actions == 3
+    assert cond.max_draws == 3
 
     # TOML 往返可能残留 mode——一并剔除
     cond2 = create_stop_condition(
@@ -79,7 +79,7 @@ def test_create_stop_condition_leaf_filters_type_key():
 def test_create_stop_condition_leaf_defaults_from_descriptors():
     """叶子缺省参数由 List[ParamDescriptor] 的 default 补齐。"""
     cond = create_stop_condition({'type': 'fixed_action_count'})
-    assert cond.max_actions == 100
+    assert cond.max_draws == 100
     cond2 = create_stop_condition({'type': 'consecutive_pool_target'})
     assert cond2.pool_schedules == [] and cond2.pool_targets == {}
 
@@ -113,7 +113,7 @@ def test_create_stop_condition_conditions_present_skips_registry():
     cond = create_stop_condition({
         'mode': 'any',
         'type': 'no_such_condition_type',
-        'conditions': [{'type': 'fixed_action_count', 'max_actions': 1}],
+        'conditions': [{'type': 'fixed_action_count', 'max_draws': 1}],
     })
     assert isinstance(cond, CompositeStopCondition)
 
@@ -130,7 +130,7 @@ def test_create_stop_condition_not_requires_exactly_one_child():
         create_stop_condition({'mode': 'not', 'conditions': [
             {'type': 'fixed_action_count'}, {'type': 'time_limit'}]})
     ok = create_stop_condition({'mode': 'not', 'conditions': [
-        {'type': 'fixed_action_count', 'max_actions': 1}]})
+        {'type': 'fixed_action_count', 'max_draws': 1}]})
     assert isinstance(ok, NotCondition)
 
 
@@ -159,10 +159,10 @@ def test_composite_all_mode_evaluation():
     b = ResourceThresholdCondition('draw_resource', 0, '<=')
     composite = CompositeStopCondition([a, b], mode='all')
     stats = SimulationStats()
-    # a 未满足（total_actions 不足）
+    # a 未满足（total_draws 不足）
     assert composite.check(state, stats) is False
     # 两者均满足
-    stats.total_actions = 2
+    stats.total_draws = 2
     assert composite.check(state, stats) is True
 
 
@@ -201,7 +201,7 @@ def _shape(tree):
 def test_shape_issues_reports_unknown_leaf_keys():
     """叶子含未声明参数键：构造时被忽略、该参数落回默认值，须报出。
 
-    键名笔误（把 max_actions 写成 count）此前是零信号故障：配置写着 500、
+    键名笔误（把 max_draws 写成 count）此前是零信号故障：配置写着 500、
     实际跑的是 100，加载期无告警、保存闸门也放行。
     """
     tree = {'mode': 'any', 'conditions': [
@@ -209,7 +209,7 @@ def test_shape_issues_reports_unknown_leaf_keys():
     issues = _shape(tree)
     assert len(issues) == 1, issues
     assert 'count' in issues[0]
-    assert 'max_actions' in issues[0], '讯息须给出合法键名，否则用户无从改正'
+    assert 'max_draws' in issues[0], '讯息须给出合法键名，否则用户无从改正'
     assert 'conditions[0]' in issues[0], '须带路径定位到具体节点'
 
 

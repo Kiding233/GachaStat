@@ -297,14 +297,11 @@ class Banner:
         兜底语义（ISSUE-010）：活跃池因 max_draws 耗尽且无 pool_exhausted 规则接管时，
         Banner 自动 exhaust（避免路由到已耗尽池产生未定义行为）。
         """
-        handled_pool_exhausted = False
         for rule in self.lifecycle:
             satisfied = self._eval_rule(rule, card_id, real_time)
             if satisfied and not rule._prev_satisfied:
                 rule._prev_satisfied = True
                 if rule.action == 'switch_to':
-                    if rule.condition == 'pool_exhausted':
-                        handled_pool_exhausted = True
                     self._switch_to(rule.target)
                 elif rule.action == 'exhaust_banner':
                     self._exhaust()
@@ -312,8 +309,10 @@ class Banner:
             elif not satisfied:
                 rule._prev_satisfied = False
 
-        # 兜底：活跃池已耗尽且无 pool_exhausted 规则接管 → 自动 exhaust
-        if self._active_pool_id in self._exhausted_pools and not handled_pool_exhausted:
+        # 兜底：规则执行完后活跃池仍已耗尽 → 自动 exhaust。
+        # 2026-10-28（第三道 debug）：不再由「本抽有 pool_exhausted 规则接管」抑制——
+        # 该标志不保证切换目标可用；切回已耗尽池时曾因此多抽一发、突破 max_draws。
+        if self._active_pool_id in self._exhausted_pools:
             self._exhaust()
 
     # ── 内部辅助 ──

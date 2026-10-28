@@ -881,6 +881,13 @@ def pity_key_issues(pity_list: list) -> List[str]:
     return issues
 
 
+_COUNTER_RESET_CONSUMERS = frozenset({
+    'soft_interval', 'soft_additive', 'soft_step',
+    'hard', 'hard_exclude_owned_skip', 'hard_exclude_owned_any',
+    'rotating_soft', 'rotating_cr_soft', 'targeted_soft',
+})
+
+
 def _validate_pity_values(p: dict, name: str) -> None:
     """[[pity]] 的值级契约（2026-10-28，E 面 F3/F4/F5）。
 
@@ -1113,6 +1120,13 @@ def _build_pity(data: dict, store: ConfigStore) -> None:
         # `threshold="90"` 能加载、首抽才抛 TypeError；`deltas` 畸形静默退化成默认软保底；
         # 未注册 btype 直到引擎构造才报错且报错方向误导。
         _validate_pity_values(p, name)
+        # 2026-10-28（第三道 debug）：reset 只对 counter 驱动型有消费者——事件驱动型
+        # 配置它静默无效，加载期给出提示（不硬拒：通用键契约不按类型收窄）。
+        if 'reset' in p and str(p.get('type', '')).lower() not in _COUNTER_RESET_CONSUMERS:
+            _msg = (f"[[pity]] '{name}'（type='{p.get('type')}'）不消费 reset 键——"
+                    f"该类型没有 CounterTracker，reset 配置不会生效。")
+            store.load_warnings.append(_msg)
+            warnings.warn(_msg)
         pities.append(PityDef(
             name=name,
             btype=_btype_norm,

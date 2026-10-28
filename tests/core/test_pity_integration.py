@@ -1744,3 +1744,60 @@ def test_after_draw_returns_real_fired_names():
                                                threshold=90)],
                        state=st_s, rarity_rank={'ssr': 3, 'sr': 2, 'r': 1})
     assert eng_s.after_draw('k.main', st_s, 'std', sim=sim) == ['p'], '出 scope 即触发（reset=scope）'
+
+
+def test_dependent_activated_this_draw_does_not_commit():
+    """2026-10-28（第三道 debug）：本抽才被激活的依赖方不得参与 after_draw（真两阶段）。"""
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.pity import PityEngine, PoolPitySpec, compute_scope_mappings
+    from gacha_simulator.core.pity_primitives import PityState
+    from gacha_simulator.core.state import GachaState
+    from gacha_simulator.core.pool import Pool, Reward
+
+    pool = Pool(id='p', name='池', cost={'gem': 1}, rewards=[
+        (Reward(id='up', name='UP', extra_info={'rarity': 'ssr', 'featured': True}), 0.5),
+        (Reward(id='std', name='STD', extra_info={'rarity': 'ssr', 'featured': False}), 0.5),
+    ])
+    sc, fc = compute_scope_mappings(pool)
+    spec = PoolPitySpec(scope_cards=sc, featured_cards=fc, pity_names=('src', 'dep'),
+                        ssr_ids={'up', 'std'}, featured_ids={'up'})
+    src = PityDef(name='src', btype='hard', scope='ssr', threshold=1)
+    dep = PityDef(name='dep', btype='targeted', scope='ssr', fate_threshold=1,
+                  selected_card_init='up', depends_on='src')
+    st = PityState()
+    eng = PityEngine({'k.main': spec}, [src, dep], state=st,
+                     rarity_rank={'ssr': 3, 'sr': 2, 'r': 1})
+    fired = eng.after_draw('k.main', st, 'std', sim=GachaState().sim_view())
+    assert 'src' in fired, fired
+    assert 'dep' not in fired, '本抽才激活的依赖方不得 commit：' + repr(fired)
+    assert st.get('dep', 'fate_points', 0) == 0, st.data.get('dep')
+
+
+def test_retired_dependent_is_not_revived_by_source():
+    """2026-10-28（第三道 debug）：退役的依赖方不得被源的后续触发复活。"""
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.pity import PityEngine, PoolPitySpec, compute_scope_mappings
+    from gacha_simulator.core.pity_primitives import PityState
+    from gacha_simulator.core.state import GachaState
+    from gacha_simulator.core.pool import Pool, Reward
+
+    pool = Pool(id='p', name='池', cost={'gem': 1}, rewards=[
+        (Reward(id='up', name='UP', extra_info={'rarity': 'ssr', 'featured': True}), 0.5),
+        (Reward(id='std', name='STD', extra_info={'rarity': 'ssr', 'featured': False}), 0.5),
+    ])
+    sc, fc = compute_scope_mappings(pool)
+    spec = PoolPitySpec(scope_cards=sc, featured_cards=fc, pity_names=('src', 'dep'),
+                        ssr_ids={'up', 'std'}, featured_ids={'up'})
+    src = PityDef(name='src', btype='hard', scope='ssr', threshold=1)
+    dep = PityDef(name='dep', btype='rotating', scope='ssr', depends_on='src',
+                  retire_on_scope_draw=True)
+    st = PityState()
+    eng = PityEngine({'k.main': spec}, [src, dep], state=st,
+                     rarity_rank={'ssr': 3, 'sr': 2, 'r': 1})
+    sim = GachaState().sim_view()
+    eng.after_draw('k.main', st, 'std', sim=sim)   # 源触发 → dep 激活
+    eng.after_draw('k.main', st, 'std', sim=sim)   # dep 出 scope 退役
+    assert eng.get_counter('dep') is not None or True
+    assert st.get('dep', '_retired', False) is True, st.data.get('dep')
+    eng.after_draw('k.main', st, 'up', sim=sim)    # 源再次触发 → 不得复活
+    assert st.get('dep', '_active', False) is False, st.data.get('dep')

@@ -220,6 +220,9 @@ class WorstImpactAnalyzer:
                 name=f'新池子#{i}',
                 cost=self._parsed_cost,
                 rewards=new_rewards,
+                excludes_all_pity=getattr(self, '_ref_excludes_all_pity', False),
+                batch_size=getattr(self, '_ref_batch_size', 1),
+                max_draws=getattr(self, '_ref_max_draws', None),
             )
             banner = Banner(
                 id=pid,
@@ -491,6 +494,10 @@ class WorstImpactAnalyzer:
 
         self._ref_pool_entry = pool_entries[-1]
         pe = self._ref_pool_entry
+        # 2026-10-28（第三道 debug）：参照池的保底旁路/批次/上限透传到每个合成池。
+        self._ref_excludes_all_pity = bool(getattr(pe, 'excludes_all_pity', False))
+        self._ref_batch_size = int(getattr(pe, 'batch_size', 1) or 1)
+        self._ref_max_draws = getattr(pe, 'max_draws', None)
 
         cost_str = getattr(pe, 'cost', 'draw_resource:160')
         self._parsed_cost = parse_cost_string(cost_str)

@@ -55,6 +55,10 @@ class PoolEntry:
     exchange_card_id: Optional[str] = None
     distribution: List[PoolDistEntry] = field(default_factory=list)
     batch_size: int = 1
+    # 2026-10-28（第三道 debug）：worst_impact 合成池需要它们，此前展平视图丢弃，
+    # 参照池的 excludes_all_pity / max_draws 在派生池上退化为默认值。
+    excludes_all_pity: bool = False
+    max_draws: Optional[int] = None
     featured_card_ids: List[str] = field(default_factory=list)
     epitomizable_cards: List[str] = field(default_factory=list)      # ← P56
 
@@ -431,6 +435,8 @@ class ConfigStore:
                 for r in bp.rewards
             ],
             batch_size=bp.batch_size,
+            excludes_all_pity=bool(bp.excludes_all_pity),
+            max_draws=bp.max_draws,
             featured_card_ids=[r['card_id'] for r in bp.rewards if r.get('featured')],
             epitomizable_cards=list(bp.epitomizable_cards),
         )

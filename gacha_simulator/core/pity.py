@@ -655,6 +655,16 @@ BEHAVIOR_REGISTRY: Dict[str, dict] = {
 }
 
 
+def _normalize_dist(dist):
+    """入口归一化（2026-10-28，第三道 debug）：Σ<=0 原样返回，否则按总和缩放。"""
+    if not dist:
+        return dist
+    _total = sum(dist.values())
+    if _total <= 0 or abs(_total - 1.0) <= 1e-12:
+        return dist
+    return {k: v / _total for k, v in dist.items()}
+
+
 def _validate_registry():
     """BEHAVIOR_REGISTRY 自检：**每条目一律判 `preset` 可调用**（GATE-3 收口定稿）。
 
@@ -1788,6 +1798,7 @@ class PityEngine:
         # 否则 Modifier 的 StateView 读到构造期 state（counter=0 等），查询恒等，
         # 「生效前状态注入」全部失效。此前漏 rebind 使本方法与 before_draw 读两份状态。
         self._rebind_state(state)
+        base_probabilities = _normalize_dist(base_probabilities)
         spec = self.pool_specs.get(pool_id)
         if spec is None:
             return base_probabilities.copy()
@@ -1821,6 +1832,9 @@ class PityEngine:
         **通道 A**：`core/banner.py` 的 `Banner.draw`。
         """
         self._rebind_state(state)  # P75：重绑 behaviors 到 per-call state（ISSUE-123 先于早退）
+        # 2026-10-28（第三道 debug）：入口统一归一化基础分布——此前只有 Modifier 生效的抽
+        # 才被 `_apply_delta` 归一化，Σ≠1 且本抽无增量时传出非归一分布，分布层不变式假警报。
+        base_probabilities = _normalize_dist(base_probabilities)
         spec = self.pool_specs.get(pool_id)
         if spec is None:
             return base_probabilities.copy()

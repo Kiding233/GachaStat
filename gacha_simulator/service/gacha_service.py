@@ -509,8 +509,13 @@ class GachaService:
                     continue
 
                 # ── 批次逐发执行（batch 循环保留在 gacha_service，ISSUE-003）──
+                # 2026-10-28（第三道 debug）：批次中途切换池后，新池的 batch_size 应重新评估——
+                # 终止本批次让外层重新决策（此前用旧池的 range 继续抽新池，1 抽池被连抽多次）。
+                _batch_pool_id = banner.active_pool_id
                 for _ in range(batch_size):
                     pool = banner.active_pool          # 每次重读活跃池（上一抽可能已 switch_to）
+                    if banner.active_pool_id != _batch_pool_id:
+                        break
                     # ── 批次中途耗尽守卫（ISSUE-302）──
                     if banner.is_exhausted:
                         break

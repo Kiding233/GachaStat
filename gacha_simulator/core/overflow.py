@@ -28,7 +28,8 @@ def match_overflow_bands(
     """根据 total_holding=n 定位分段表区间，返回命中区间的产出。
 
     Args:
-        bands: 分段表列表（区间互斥，顺序无关——内部会排序）。
+        bands: 分段表列表。互斥区间顺序无关；重叠时按「更窄优先、其次更晚开始优先」
+        取唯一结果（2026-10-28 起确定化，不再由书写顺序决定）。
         n: 获得后的累计持有次数（total_holding），≥1。
 
     Returns:
@@ -47,12 +48,16 @@ def match_overflow_bands(
     if not bands:
         return {}
 
-    for band in bands:
-        if band.min <= n:
-            if band.max is None or n <= band.max:
-                return dict(band.resources)
-
-    return {}
+    # 2026-10-28（第三道 debug）：确定性命中——互斥配置下行为不变；分段重叠时
+    # 按「更窄优先、其次更晚开始优先」取唯一结果，不再由书写顺序决定（docstring 原写
+    # 「内部会排序」，实际没有排序）。
+    matched = [b for b in bands
+               if b.min <= n and (b.max is None or n <= b.max)]
+    if not matched:
+        return {}
+    best = min(matched, key=lambda b: (float('inf') if b.max is None
+                                       else (b.max - b.min), -b.min))
+    return dict(best.resources)
 
 
 def expand_sugar_to_bands(

@@ -1232,3 +1232,44 @@ def test_engine_accepts_target_when_spec_lacks_scope_cards():
     spec = PoolPitySpec(pity_names=['p'], featured_cards={'ssr': ('up1',)})
     pdef = PityDef(name='p', btype='targeted', scope='ssr', selected_card_init='up1')
     PityEngine({'k.main': spec}, [pdef], state=PityState())   # 不抛即通过
+
+
+def test_engine_direct_construction_initializes_selected_card():
+    """2026-10-28（B3）：直构 PityEngine(state=PityState()) 也要注入 selected_card_init。"""
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.pity import PityEngine, PoolPitySpec, compute_scope_mappings
+    from gacha_simulator.core.pity_primitives import PityState
+    from gacha_simulator.core.pool import Pool, Reward
+    from gacha_simulator.core.state import GachaState
+
+    pool = Pool(id='p', name='池', cost={'gem': 1}, rewards=[
+        (Reward(id='up', name='UP', extra_info={'rarity': 'ssr', 'featured': True}), 0.5),
+        (Reward(id='std', name='STD', extra_info={'rarity': 'ssr', 'featured': False}), 0.5),
+    ])
+    scope_cards, featured_cards = compute_scope_mappings(pool)
+    spec = PoolPitySpec(scope_cards=scope_cards, featured_cards=featured_cards,
+                        pity_names=('p',), ssr_ids={'up', 'std'}, featured_ids={'up'})
+    st = PityState()
+    eng = PityEngine({'k.main': spec},
+                     [PityDef(name='p', btype='targeted', scope='ssr',
+                              fate_threshold=0, selected_card_init='up')],
+                     state=st, rarity_rank={'ssr': 3, 'sr': 2, 'r': 1})
+    assert st.get('p', 'selected_card') == 'up', '直构路径未注入 selected_card'
+    base = {'up': 0.5, 'std': 0.5}
+    probs = eng.before_draw('k.main', st, base, sim=GachaState().sim_view())
+    assert probs['up'] == pytest.approx(1.0), probs
+
+
+def test_engine_rejects_target_missing_in_some_bound_pool():
+    """2026-10-28（B4）：目标必须属于每个绑定池（与 TOML 层 every 口径一致）。"""
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.pity import PityEngine, PoolPitySpec
+    from gacha_simulator.core.pity_primitives import PityState
+
+    spec_a = PoolPitySpec(pity_names=['p'], scope_cards={'ssr': ('up_a',)},
+                          featured_cards={'ssr': ('up_a',)})
+    spec_b = PoolPitySpec(pity_names=['p'], scope_cards={'ssr': ('up_b',)},
+                          featured_cards={'ssr': ('up_b',)})
+    pdef = PityDef(name='p', btype='targeted', scope='ssr', selected_card_init='up_a')
+    with pytest.raises(ConfigError):
+        PityEngine({'a.main': spec_a, 'b.main': spec_b}, [pdef], state=PityState())

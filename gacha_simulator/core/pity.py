@@ -1578,11 +1578,25 @@ class PityEngine:
             _scope_pool_cards = [((s.scope_cards or {}).get(_scope)
                                   or (s.featured_cards or {}).get(_scope) or ())
                                  for s in _bound_specs]
-            if not any(_sel in _cards for _cards in _scope_pool_cards):
+            # 2026-10-28（排查 B4）：与 TOML 层同口径——目标必须在**每个**绑定池都有效；
+            # 此前用 any，直构路径会放行「只在某个池有效」的目标，其余池上静默 no-op。
+            if not all(_sel in _cards for _cards in _scope_pool_cards):
                 from .config_store import ConfigError
                 raise ConfigError(
                     f"保底 '{_pdef.name}'（type='{_pdef.btype}'）的 selected_card_init='{_sel}' "
-                    f"不是任何绑定池的 scope='{_scope}' 卡；定轨目标必须选该池该稀有度的卡")
+                    f"不是所有绑定池的 scope='{_scope}' 卡；定轨目标必须在该保底绑定的每个池"
+                    f"该稀有度下都存在")
+
+        # 2026-10-28（排查 B3）：直构路径也注入 selected_card_init——TOML 路径由
+        # `_build_pity_state_init` 负责，直构 `PityEngine(state=PityState())` 时此前
+        # `selected_card` 恒空，SelectedModifier 静默不生效（配置写了、运行期无效果）。
+        if self._state is not None:
+            for _pdef in (pity_defs or []):
+                if getattr(_pdef, 'btype', '') not in TARGETED_TYPES:
+                    continue
+                _sel0 = getattr(_pdef, 'selected_card_init', None)
+                if _sel0 and self._state.get(_pdef.name, 'selected_card') is None:
+                    self._state.set(_pdef.name, 'selected_card', _sel0)
 
         # ── P56：构建 depends_on 激活传播图 ──
         self._activation_graph: Dict[str, List[str]] = self._build_activation_graph(

@@ -1837,3 +1837,47 @@ def test_next_draw_probabilities_pushes_counter_without_side_effects():
     # 泄漏守卫：紧跟真实 before_draw，counter 只 +1（1→2，不是 3）
     eng.before_draw('k.main', st, base, GachaState().sim_view())
     assert st.get('p', 'counter') == 2
+
+
+def test_channel_b_now_matches_next_draw_without_counter_shift():
+    """2026-10-28：通道 B 切「下一抽」后，同一 counter 下与真实 before_draw 逐元素一致。
+
+    修复前：查询走 readonly，counter 停在 89（2%）；真实下一抽 counter=90（100%），
+    必须先人为错位 counter 才能对照。修复后不再需要错位。
+    """
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.pity import PityEngine, PoolPitySpec, compute_scope_mappings
+    from gacha_simulator.core.pity_primitives import PityState
+    from gacha_simulator.core.state import GachaState
+    from gacha_simulator.core.pool import Pool, Reward
+    from gacha_simulator.core.strategy import StrategyContext
+    from gacha_simulator.core import AllPoolsEndCondition, TargetCardSet
+
+    pool = Pool(id='p', name='池', cost={'gem': 1}, rewards=[
+        (Reward(id='up', name='UP', extra_info={'rarity': 'ssr', 'featured': True}), 0.5),
+        (Reward(id='std', name='STD', extra_info={'rarity': 'ssr', 'featured': False}), 0.5),
+        (Reward(id='r1', name='R1', extra_info={'rarity': 'r', 'featured': False}), 0.5),
+        (Reward(id='r2', name='R2', extra_info={'rarity': 'r', 'featured': False}), 0.5),
+    ])
+    sc, fc = compute_scope_mappings(pool)
+    spec = PoolPitySpec(scope_cards=sc, featured_cards=fc, pity_names=('hard90',),
+                        ssr_ids={'up', 'std'}, featured_ids={'up'})
+    state = PityState()
+    engine = PityEngine({'p': spec},
+                        [PityDef(name='hard90', btype='hard', scope='ssr', threshold=90,
+                                 counter_init=89)],
+                        state=state, rarity_rank={'ssr': 1, 'sr': 2, 'r': 3})
+    gs = GachaState()
+    ctx = StrategyContext(
+        state=gs, current_pools=[pool], all_pools=[pool],
+        future_schedules=[], target_cards=TargetCardSet([]),
+        stop_condition=AllPoolsEndCondition(1000.0),
+        _pity_engine=engine, _pity_state=state,
+    )
+    base = {'up': 0.25, 'std': 0.25, 'r1': 0.25, 'r2': 0.25}
+    query = ctx.get_pity_probabilities('p')
+    real = engine.before_draw('p', state, base, gs.sim_view())
+    assert query.keys() == real.keys()
+    for cid in real:
+        assert abs(query[cid] - real[cid]) <= 1e-12, (cid, query[cid], real[cid])
+    assert sum(query.get(c, 0.0) for c in ('up', 'std')) == pytest.approx(1.0)

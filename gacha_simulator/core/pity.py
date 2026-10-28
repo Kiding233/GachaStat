@@ -1,3 +1,4 @@
+import logging
 from abc import ABC
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Set
@@ -32,6 +33,7 @@ from .pity_modifier import (  # noqa: F401
 # P64 S11（ISSUE-003）：校验层由编排层**单向**引用——本模块 import 它，它不 import
 # 本模块（checker 的 `engine` 一律经实参传入），故不成环。类的定义归 `core/invariants.py`。
 from .invariants import InvariantChecker
+logger = logging.getLogger(__name__)
 # P64 S9-2：`sim` 形参的类型注记用字符串前向引用 `'SimView'`（`SimView` 住
 # `core/state.py`，本模块不 import 它：只为类型检查而引用，运行期不需要该对象）。
 if TYPE_CHECKING:  # pragma: no cover - 仅类型检查
@@ -1493,7 +1495,12 @@ class PityEngine:
                  state: 'PityState' = None,
                  invariants: 'Optional[InvariantChecker]' = None):
         self.pool_specs = pool_specs
-        self._rarity_rank = rarity_rank or {}
+        # 2026-10-28：稀有度键统一小写——`_parse_rarities` 的默认路径产小写，
+        # 但 `[rarities].ranks` 允许用户写大写（如 [["UR","SSR"],...]），此前直接透传
+        # 会让 `rarity_rank.get('ssr')` 取不到（返回默认 99），`_lower_rarities` 与
+        # `_check_ineffective_scopes` 双双误判。
+        self._rarity_rank = ({str(_k).lower(): _v for _k, _v in rarity_rank.items()}
+                             if rarity_rank else {})
 
         # ── P64 S11（ISSUE-003 / ISSUE-945）：不变式校验器的挂载层 ──
         # 挂在引擎上（不是模块级全局、不是 `Pity`、不是 `env` 的新字段）的理由是它
@@ -1584,6 +1591,9 @@ class PityEngine:
                 key=lambda _n: _order_index.get(_n, len(ordered)),
             )
 
+        # 2026-10-28（用户裁定）：Q 组为空的 hard/soft 绑定对分级报错。
+        self._check_ineffective_scopes(ordered)
+
         # ── 2026-10-25（批 A+B 审查 §一 1.7.3）：未绑定任何池的保底守卫 ──
         # `_pool_scoped_groups` 对「不在任何 `pity_names` 里的 behavior」不产出组，
         # 规则 2/3/4 对它整条不执行（修复前是全局判据、该形态会被拒收）。它们
@@ -1647,6 +1657,59 @@ class PityEngine:
             list(self.behaviors.values()))
 
     # ── 辅助：按池过滤 behavior ──
+
+    def _check_ineffective_scopes(self, behaviors) -> None:
+        """2026-10-28（用户裁定）：Q 组为空的 hard/soft 绑定对分级报错。
+
+        `hard`/`soft` 的语义是「把更低稀有度的概率搬给 scope」。若 scope 已是该池
+        最低稀有度，Q 组为空、无概率可搬，该绑定对恒为 no-op——不是实现缺失，而是
+        配置在该池上无意义。按「保底 × 池」分级：
+
+        - 该保底绑定的**所有**池都无效 → `ConfigError`（这条保底完全不生效）；
+        - 仅部分池无效 → warning（同一定义可能同时绑了有效池，硬报错会误伤）。
+        """
+        from .config_store import ConfigError
+
+        if not self.pool_specs or not self._rarity_rank:
+            # 无 rarity_rank（直构且未传）时无法判定「谁是更低稀有度」，跳过。
+            # 生产路径由 `_parse_rarities` 保证非空（默认三级）。
+            return
+        _ineffective_types = _HARD_TYPES | _SOFT_TYPES
+        _pool_min_rank = {}
+        _pool_rarity_count = {}
+        for _pid, _spec in self.pool_specs.items():
+            _sc = getattr(_spec, 'scope_cards', None) or {}
+            _ranks = [self._rarity_rank.get(_r, 99) for _r in _sc]
+            _pool_min_rank[_pid] = max(_ranks) if _ranks else None
+            # 只有单一稀有度的池（构造型池、纯 SSR 限定池）不判配置错：Q 空是该池的
+            # 属性而非 scope 选错。判据只在池内确有多个稀有度时生效。
+            _pool_rarity_count[_pid] = len(_ranks)
+        for bh in behaviors:
+            _btype = getattr(bh, '_btype', None)
+            if _btype not in _ineffective_types:
+                continue
+            _scope = getattr(bh, '_scope', 'ssr')
+            _scope_rank = self._rarity_rank.get(_scope, 99)
+            _name = getattr(bh, '_name', '')
+            _bound = [pid for pid, names in self._pool_order.items()
+                      if _name in names]
+            if not _bound:
+                continue
+            _bad = [pid for pid in _bound
+                    if _pool_min_rank.get(pid) is not None
+                    and _pool_rarity_count.get(pid, 0) > 1
+                    and _scope_rank >= _pool_min_rank[pid]]
+            if not _bad:
+                continue
+            if len(_bad) == len(_bound):
+                raise ConfigError(
+                    f"保底 '{_name}'（type='{_btype}'，scope='{_scope}'）在它绑定的"
+                    f"所有池（{_bad}）里 scope 都是最低稀有度：没有更低稀有度可提升，"
+                    f"该保底恒为 no-op。请改 scope 或移除该绑定。")
+            logger.warning(
+                "保底 '%s'（type='%s'，scope='%s'）在池 %s 上 scope 是最低稀有度，"
+                "恒为 no-op；其余绑定池有效。",
+                _name, _btype, _scope, _bad)
 
     def _behaviors_for_pool(self, pool_id: str):
         return self.get_behaviors_for_pool(pool_id)

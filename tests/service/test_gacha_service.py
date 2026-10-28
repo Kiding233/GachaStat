@@ -315,14 +315,21 @@ cost = "draw_resource:160"
 
 [[banner.pool.reward]]
 card_id = "c1"
-probability = 0.5
+probability = 0.45
 rarity = "SSR"
 featured = true
 
 [[banner.pool.reward]]
 card_id = "c2"
-probability = 0.5
+probability = 0.45
 rarity = "SSR"
+featured = false
+
+# 2026-10-28: pool must contain a lower-rarity card so hard90(scope=ssr) has a Q group
+[[banner.pool.reward]]
+card_id = "c3"
+probability = 0.1
+rarity = "R"
 featured = false
 
 [[pity]]
@@ -458,14 +465,21 @@ cost = "draw_resource:160"
 
 [[banner.pool.reward]]
 card_id = "c1"
-probability = 0.5
+probability = 0.45
 rarity = "SSR"
 featured = true
 
 [[banner.pool.reward]]
 card_id = "c2"
-probability = 0.5
+probability = 0.45
 rarity = "SSR"
+featured = false
+
+# 2026-10-28: pool must contain a lower-rarity card so hard90(scope=ssr) has a Q group
+[[banner.pool.reward]]
+card_id = "c3"
+probability = 0.1
+rarity = "R"
 featured = false
 
 [[pity]]

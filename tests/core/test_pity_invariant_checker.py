@@ -437,7 +437,7 @@ class TestDistributionLayer:
     def test_multiple_f_parts_partial_fire_no_alarm(self):
         """池内**多个** F 型零件、只有其中一个触发时不得假警报。
 
-        `hard(scope='sr')`（阈值 1，触发）与 `hard(scope='r')`（阈值 99，不触发）
+        `hard(scope='sr')`（阈值 1，触发）与 `hard(scope='ssr')`（阈值 99，不触发）
         同池：前者把 r 卡搬进 sr 卡，后者不动作，输出 Σ = 1.0。M1 期本用例守的是
         「取值集逐零件分列、不取并集」；S8 起判据无取值集，本用例守的是**同一条
         事实的恒等形态**：多个 F 零件并存时输出仍精确归一（F 零件若退回「造质量」
@@ -445,7 +445,7 @@ class TestDistributionLayer:
         """
         checker = InvariantChecker(enabled=True)
         defs = [PityDef(name='h_sr', btype='hard', scope='sr', threshold=1),
-                PityDef(name='h_r', btype='hard', scope='r', threshold=99)]
+                PityDef(name='h_ssr', btype='hard', scope='ssr', threshold=99)]
         engine, state = _engine(invariants=checker, pities=defs)
         probs = engine.before_draw(_POOL, state, dict(_BASE), sim=_SIM)
         assert sum(probs.values()) == pytest.approx(1.0, abs=invariants_mod.TOL)

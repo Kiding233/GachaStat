@@ -234,23 +234,32 @@ body{
   background:#f7f9fc;border:1px solid var(--line);border-radius:4px}
 .bone-bar .bone-lbl{font-size:10.5px;color:var(--ink-3);white-space:nowrap}
 .bone-bar .tmeta{flex:1;min-width:0;font-size:11px;color:var(--ink-3)}
-.bone-md{display:flex;gap:12px;align-items:flex-start}
-.bone-list{flex:0 0 220px;display:flex;flex-direction:column;gap:2px;
+.cfg-filter{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.bone-md{display:flex;gap:12px;align-items:stretch}
+/* 左栏通高：配置页是滚动容器，给定高度后列表内部自己滚，按钮组钉在底边 */
+.bone-fill{height:calc(100vh - 300px);min-height:420px}
+.bone-list{flex:0 0 200px;min-width:200px;display:flex;flex-direction:column;
   border:1px solid var(--line);border-radius:4px;overflow:hidden;background:#fff}
-.bone-item{display:flex;flex-direction:column;align-items:flex-start;gap:2px;
-  padding:7px 10px;border:0;background:transparent;text-align:left;cursor:pointer;font:inherit}
-.bone-item b{font-size:12px;color:var(--ink);font-weight:600}
-.bone-item span{font-size:10px;color:var(--ink-3)}
-.bone-item:hover{background:#f4f7fb}
-.bone-item.on{background:var(--accent-soft)}
+.bone-scroll{flex:1;min-height:0;overflow:auto}
+.bone-line{display:block;width:100%;padding:6px 9px;border:0;background:transparent;
+  text-align:left;font:inherit;font-size:11.5px;color:var(--ink-2);cursor:pointer;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bone-line:hover{background:#f4f7fb}
+.bone-line.on{background:var(--accent-soft);color:var(--ink);font-weight:600}
+.bone-ops{display:flex;gap:6px;padding:7px;border-top:1px solid var(--line2);
+  background:#fbfcfe;flex-wrap:wrap}
+.bone-sec{border-top:1px solid var(--line2);margin-top:10px;padding-top:8px}
+.bone-sec-h{display:flex;align-items:baseline;gap:8px;font-size:11px;color:var(--ink-2);
+  margin-bottom:6px}
+.deltas-box{margin-top:8px;border:1px solid var(--line2);border-radius:4px;
+  background:#fff;overflow:hidden}
+.bind-bar{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.ao-p .el-checkbox-group{display:flex;flex-wrap:wrap;gap:2px 12px}
 .bone-detail{flex:1;min-width:0;max-width:520px;border:1px solid var(--line);
   border-radius:4px;padding:10px 12px;background:#fff}
 .bone-f{display:flex;align-items:center;gap:10px;margin-bottom:8px}
 .bone-f label{flex:0 0 60px;font-size:11.5px;color:var(--ink-2)}
 .bone-f .el-input,.bone-f .el-select,.bone-f .el-input-number{flex:1;min-width:0}
-.bone-add{display:block;width:100%;padding:7px 10px;border:0;border-top:1px dashed var(--line2);
-  background:#fbfcfe;color:var(--accent);font:inherit;font-size:11.5px;text-align:left;cursor:pointer}
-.bone-add:hover{background:#f2f6fd}
 .kv-block{align-items:flex-start}
 .kv-box{flex:1;min-width:0}
 .kv-row{display:flex;align-items:center;gap:6px;margin-bottom:5px}
@@ -706,20 +715,33 @@ body{
           </div>
 
             <div class="cfg-pane" v-show="cfgTab==='cards'">
-              <div class="bone-bar">
-                <span class="bone-lbl">列表 + 详情</span>
-                <span class="tmeta">左边选卡，右边改这张卡的字段。标签是键值对；所属池由池配置推断，只读</span>
+              <div class="cfg-filter">
+                <span class="tmeta">筛选</span>
+                <el-select v-model="cardRarityFilter" size="small" style="width:110px">
+                  <el-option value="全部" label="全部"></el-option>
+                  <el-option value="ssr" label="SSR"></el-option>
+                  <el-option value="sr" label="SR"></el-option>
+                  <el-option value="r" label="R"></el-option>
+                </el-select>
+                <el-input v-model="cardSearch" size="small" style="width:240px"
+                          placeholder="搜索卡ID、名称或标签..."></el-input>
               </div>
-              <div class="bone-md">
+              <div class="bone-md bone-fill">
                 <div class="bone-list">
-                  <button v-for="c in draft.cards" :key="c.id" class="bone-item"
-                          :class="{on: cardSel===c.id}" @click="cardSel=c.id">
-                    <b>{{ c.name }}</b><span>{{ c.id }} · {{ c.rarity }}</span>
-                  </button>
+                  <div class="bone-scroll">
+                    <button v-for="c in cardFiltered" :key="c.id" class="bone-line"
+                            :class="{on: cardSel===c.id}" @click="cardSel=c.id">
+                      {{ c.id }}（{{ c.name }}）
+                    </button>
+                  </div>
+                  <div class="bone-ops">
+                    <el-button size="small" @click="addCard">添加</el-button>
+                    <el-button size="small" @click="removeCard">移除选中</el-button>
+                  </div>
                 </div>
                 <div class="bone-detail" v-if="cardById(cardSel)">
-                  <div class="bone-f"><label>id</label>
-                    <el-input :model-value="cardById(cardSel).id" size="small" disabled></el-input></div>
+                  <div class="bone-f"><label>card_id</label>
+                    <el-input v-model="cardById(cardSel).id" size="small"></el-input></div>
                   <div class="bone-f"><label>名称</label>
                     <el-input v-model="cardById(cardSel).name" size="small"></el-input></div>
                   <div class="bone-f"><label>稀有度</label>
@@ -728,30 +750,60 @@ body{
                       <el-option value="sr" label="SR"></el-option>
                       <el-option value="r" label="R"></el-option>
                     </el-select></div>
-                  <div class="bone-f"><label>期望权重</label>
-                    <el-input-number v-model="cardById(cardSel).desire_weight" size="small"
-                                     :min="0" :step="0.1" :controls="false"></el-input-number></div>
-                  <div class="bone-f"><label>缺卡权重</label>
-                    <el-input-number v-model="cardById(cardSel).miss_cost_weight" size="small"
-                                     :min="0" :step="0.1" :controls="false"></el-input-number></div>
-                  <div class="bone-f kv-block"><label>标签</label>
-                    <div class="kv-box">
-                      <div class="kv-row" v-for="(v,k) in cardById(cardSel).tags" :key="k">
-                        <span class="kv-k">{{ k }}</span>
-                        <el-input v-model="cardById(cardSel).tags[k]" size="small"></el-input>
-                        <el-button size="small" text type="danger" @click="delTag(k)">✕</el-button>
-                      </div>
-                      <div class="kv-row">
-                        <el-input v-model="newTagKey" size="small" placeholder="键" class="kv-newkey"></el-input>
-                        <el-input v-model="newTagVal" size="small" placeholder="值"></el-input>
-                        <el-button size="small" @click="addTag">添加</el-button>
-                      </div>
-                    </div></div>
-                  <div class="bone-f"><label>多值标签</label>
-                    <span class="kv-readonly">{{ listTagsText(cardById(cardSel)) || '无' }}</span></div>
-                  <div class="bone-f"><label>所属池</label>
-                    <span class="kv-readonly">{{ cardById(cardSel).pools.join('、') }}
-                      <i class="kv-hint">由池配置中的卡牌引用推断，不可直接编辑</i></span></div>
+                  <div class="bone-f"><label>初始持有</label>
+                    <el-input-number v-model="cardById(cardSel).init" size="small"
+                                     :min="0" :max="9999" :controls="false"></el-input-number></div>
+                  <div class="bone-sec">
+                    <div class="bone-sec-h">标签
+                      <span class="tmeta">Key/Value 两列，键与值都可编辑；card_type 是系统行</span></div>
+                    <el-table :data="cardById(cardSel).tags" size="small"
+                              highlight-current-row @current-change="onTagRow">
+                      <el-table-column label="Key" width="150">
+                        <template #default="{row}">
+                          <el-input v-model="row.k" size="small" :disabled="row.sys"></el-input>
+                        </template>
+                      </el-table-column>
+                      <el-table-column label="Value">
+                        <template #default="{row}">
+                          <el-select v-if="row.sys" v-model="row.v" size="small" filterable allow-create>
+                            <el-option value="" label="（空）"></el-option>
+                            <el-option value="character" label="character"></el-option>
+                            <el-option value="weapon" label="weapon"></el-option>
+                          </el-select>
+                          <el-input v-else v-model="row.v" size="small"></el-input>
+                        </template>
+                      </el-table-column>
+                    </el-table>
+                    <div class="bone-ops">
+                      <el-button size="small" @click="addTagRow">添加</el-button>
+                      <el-button size="small" @click="removeTagRow">移除选中</el-button>
+                    </div>
+                  </div>
+                  <div class="bone-sec">
+                    <div class="bone-sec-h">多值标签
+                      <span class="tmeta">每个值一行，读回时按 Key 聚合</span></div>
+                    <el-table :data="cardById(cardSel).list_tags" size="small"
+                              highlight-current-row @current-change="onListTagRow">
+                      <el-table-column label="Key" width="150">
+                        <template #default="{row}">
+                          <el-input v-model="row.k" size="small"></el-input>
+                        </template>
+                      </el-table-column>
+                      <el-table-column label="Value">
+                        <template #default="{row}">
+                          <el-input v-model="row.v" size="small"></el-input>
+                        </template>
+                      </el-table-column>
+                    </el-table>
+                    <div class="bone-ops">
+                      <el-button size="small" @click="addListTagRow">添加</el-button>
+                      <el-button size="small" @click="removeListTagRow">移除选中</el-button>
+                    </div>
+                  </div>
+                  <div class="bone-f"><label>所属池子</label>
+                    <span class="kv-readonly">
+                      {{ cardById(cardSel).pools.length ? cardById(cardSel).pools.join(',') : '(未关联任何池子)' }}
+                      <i class="kv-hint">由池配置中的卡牌引用推断，只读</i></span></div>
                 </div>
               </div>
             </div>
@@ -809,8 +861,8 @@ body{
             <div class="cfg-pane" v-show="cfgTab==='pity'">
               <div class="embed">
                 <div class="embed-h"><b>出率曲线</b>
-                  <span>横轴＝距上次出货的累计抽数，纵轴＝该抽命中率（0–100%）。软保底段逐步抬升，到阈值起为 100%；基础段是贴着底的平台，所以另注 0.6%</span></div>
-                <gs-chart :spec="CHARTS.pity" :height="168"></gs-chart>
+                  <span>横轴＝距上次出货的累计抽数，纵轴＝该抽命中率（0–100%）。曲线随选中的规则变化：阈值、起点、增量都取这条规则的参数</span></div>
+                <gs-chart :spec="pitySpec" :height="168"></gs-chart>
               </div>
               <div class="bone-bar">
                 <span class="bone-lbl">列表 + 详情</span>
@@ -818,34 +870,132 @@ body{
               </div>
               <div class="bone-md">
                 <div class="bone-list">
-                  <button v-for="(r,i) in draft.pities" :key="i" class="bone-item"
-                          :class="{on: pitySel===i}" @click="pitySel=i">
-                    <b>{{ r.type }}</b><span>{{ r.scope }} · {{ pityShape(r.type).length }} 个参数</span>
-                  </button>
-                  <button class="bone-add" @click="addPity">＋ 新增规则</button>
+                  <div class="bone-scroll">
+                    <button v-for="(r,i) in draft.pities" :key="i" class="bone-line"
+                            :class="{on: pitySel===i}" @click="pitySel=i">
+                      {{ r.type }} · {{ r.scope }}（{{ pityShape(r.type).length }} 个参数）
+                    </button>
+                  </div>
+                  <div class="bone-ops">
+                    <el-button size="small" @click="addPity">添加</el-button>
+                    <el-button size="small" @click="removePity">移除选中</el-button>
+                  </div>
                 </div>
                 <div class="bone-detail" v-if="draft.pities[pitySel]">
-                  <div class="bone-f"><label>适用稀有度</label>
-                    <el-select v-model="draft.pities[pitySel].scope" size="small">
-                      <el-option value="ssr" label="SSR"></el-option>
-                      <el-option value="sr" label="SR"></el-option>
-                    </el-select></div>
-                  <div class="bone-f"><label>类型</label>
-                    <el-select v-model="draft.pities[pitySel].type" size="small"
-                               @change="onPityTypeChange(draft.pities[pitySel])">
-                      <el-option v-for="(shape,t) in PITY_SHAPES" :key="t" :value="t" :label="t"></el-option>
-                    </el-select></div>
-                  <div class="bone-f" v-for="f in pityShape(draft.pities[pitySel].type)" :key="f.k">
-                    <label>{{ f.label }}</label>
-                    <el-select v-if="f.t==='sel'" v-model="draft.pities[pitySel].p[f.k]" size="small">
-                      <el-option v-for="o in f.opts" :key="o" :value="o" :label="o"></el-option>
-                    </el-select>
-                    <el-switch v-else-if="f.t==='bool'" v-model="draft.pities[pitySel].p[f.k]"></el-switch>
-                    <el-input v-else-if="f.t==='txt'" v-model="draft.pities[pitySel].p[f.k]" size="small"></el-input>
-                    <el-input-number v-else v-model="draft.pities[pitySel].p[f.k]" size="small"
-                                     :min="f.min" :step="f.step || 1" :controls="false"></el-input-number>
+                  <div class="bone-sec">
+                    <div class="bone-sec-h">基本信息</div>
+                    <div class="bone-f"><label>名称</label>
+                      <el-input v-model="draft.pities[pitySel].name" size="small"></el-input></div>
+                    <div class="bone-f"><label>类型</label>
+                      <el-select v-model="draft.pities[pitySel].type" size="small"
+                                 @change="onPityTypeChange(draft.pities[pitySel])">
+                        <el-option v-for="(shape,t) in PITY_SHAPES" :key="t" :value="t" :label="t"></el-option>
+                      </el-select></div>
+                    <div class="bone-f"><label>稀有度</label>
+                      <el-select v-model="draft.pities[pitySel].scope" size="small">
+                        <el-option value="ssr" label="ssr"></el-option>
+                        <el-option value="sr" label="sr"></el-option>
+                        <el-option value="r" label="r"></el-option>
+                      </el-select></div>
+                    <div class="bone-f"><label>重置</label>
+                      <el-select v-model="draft.pities[pitySel].reset" size="small">
+                        <el-option value="scope" label="随稀有度维度重置"></el-option>
+                        <el-option value="banner" label="随 banner 重置"></el-option>
+                        <el-option value="never" label="永不重置"></el-option>
+                      </el-select></div>
+                    <div class="bone-f"><label>目标</label>
+                      <el-checkbox v-model="draft.pities[pitySel].featured">仅限 Featured 卡</el-checkbox></div>
                   </div>
-                  <el-button size="small" text type="danger" @click="delPity">删除这条规则</el-button>
+                  <div class="bone-sec">
+                    <div class="bone-sec-h">参数
+                      <span class="tmeta">来自 BEHAVIOR_REGISTRY，类型决定参数集合</span></div>
+                    <div class="bone-f" v-for="f in pityShape(draft.pities[pitySel].type)" :key="f.k">
+                      <label>{{ f.label }}</label>
+                      <el-select v-if="f.t==='sel'" v-model="draft.pities[pitySel].p[f.k]" size="small">
+                        <el-option v-for="o in f.opts" :key="o" :value="o" :label="o"></el-option>
+                      </el-select>
+                      <el-switch v-else-if="f.t==='bool'" v-model="draft.pities[pitySel].p[f.k]"></el-switch>
+                      <span v-else-if="f.t==='deltas'" class="tmeta">在下方分段表里编辑</span>
+                      <el-input-number v-else v-model="draft.pities[pitySel].p[f.k]" size="small"
+                                       :min="f.min" :max="f.max" :step="f.step || 1"
+                                       :controls="false"></el-input-number>
+                    </div>
+                    <div v-if="draft.pities[pitySel].type==='分段软保底'" class="deltas-box">
+                      <el-table :data="draft.pities[pitySel].p.deltas" size="small"
+                                highlight-current-row @current-change="onDeltaRow">
+                        <el-table-column label="抽数段" width="120">
+                          <template #default="{row}">
+                            <el-input-number v-model="row[0]" size="small" :min="1"
+                                             :controls="false"></el-input-number>
+                          </template>
+                        </el-table-column>
+                        <el-table-column label="增量(%)">
+                          <template #default="{row}">
+                            <el-input-number v-model="row[1]" size="small" :min="0" :step="0.01"
+                                             :controls="false"></el-input-number>
+                          </template>
+                        </el-table-column>
+                      </el-table>
+                      <div class="bone-ops">
+                        <el-button size="small" @click="addDelta">添加段</el-button>
+                        <el-button size="small" @click="removeDelta">移除段</el-button>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="bone-sec">
+                    <div class="bone-sec-h">初始状态</div>
+                    <div class="bone-f"><label>初始水位</label>
+                      <el-input-number v-model="draft.pities[pitySel].init" size="small"
+                                       :min="0" :max="200" :controls="false"></el-input-number></div>
+                    <div class="bone-f" v-if="draft.pities[pitySel].type.indexOf('轮换')===0">
+                      <label>初始大保底</label>
+                      <el-checkbox v-model="draft.pities[pitySel].guaranteedInit">初始处于大保底状态</el-checkbox></div>
+                    <div class="bone-f" v-if="draft.pities[pitySel].type.indexOf('定轨')===0">
+                      <label>初始命定值</label>
+                      <el-input-number v-model="draft.pities[pitySel].fateInit" size="small"
+                                       :min="0" :max="10" :controls="false"></el-input-number></div>
+                    <div class="bone-f" v-if="draft.pities[pitySel].type.indexOf('定轨')===0">
+                      <label>初始定轨</label>
+                      <el-input v-model="draft.pities[pitySel].selectedCard" size="small"
+                                placeholder="留空 = 不定轨"></el-input></div>
+                  </div>
+                  <div class="bone-sec">
+                    <div class="bone-sec-h">生命周期</div>
+                    <div class="bone-f"><label>退役</label>
+                      <el-checkbox v-model="draft.pities[pitySel].retireOnScope">出 scope 卡即退役</el-checkbox></div>
+                    <div class="bone-f"><label>依赖</label>
+                      <el-select v-model="draft.pities[pitySel].depends" size="small" clearable>
+                        <el-option value="" label="（无依赖）"></el-option>
+                        <el-option v-for="(r,i) in draft.pities" :key="i" :value="r.name" :label="r.name"></el-option>
+                      </el-select></div>
+                    <div class="bone-f"><label>执行优先级</label>
+                      <el-input-number v-model="draft.pities[pitySel].priority" size="small"
+                                       :step="1" :controls="false"></el-input-number></div>
+                    <div class="bone-f"><label>触发次数上限</label>
+                      <el-input-number v-model="draft.pities[pitySel].maxTriggers" size="small"
+                                       :min="0" :controls="false"></el-input-number></div>
+                  </div>
+                  <div class="bone-sec">
+                    <div class="bone-sec-h">绑定池
+                      <span class="tmeta">只有勾选的池子会应用这条保底</span></div>
+                    <div class="bind-bar">
+                      <el-input v-model="bindFilter" size="small" style="width:220px"
+                                placeholder="筛选 Banner 名或 Pool ID..."></el-input>
+                      <el-button size="small" @click="setAllBinds(true)">全选</el-button>
+                      <el-button size="small" @click="setAllBinds(false)">全不选</el-button>
+                    </div>
+                    <el-table :data="bindRows" size="small" max-height="180">
+                      <el-table-column width="44">
+                        <template #default="{row}">
+                          <el-checkbox :model-value="isBound(row.name)"
+                                       @change="toggleBind(row.name)"></el-checkbox>
+                        </template>
+                      </el-table-column>
+                      <el-table-column prop="banner" label="Banner" min-width="110"></el-table-column>
+                      <el-table-column prop="name" label="Pool" width="120"></el-table-column>
+                      <el-table-column prop="note" label="说明" min-width="140"></el-table-column>
+                    </el-table>
+                  </div>
                 </div>
               </div>
             </div>
@@ -888,9 +1038,30 @@ body{
               </el-table>
             </div>
             <div class="cfg-pane" v-show="cfgTab==='weights'">
-              <el-table :data="draft.weights" size="small">
-                <el-table-column prop="rarity" label="稀有度" width="120"></el-table-column>
-                <el-table-column prop="weight" label="价值权重" width="120"></el-table-column>
+              <div class="bone-bar">
+                <span class="bone-lbl">卡级权重</span>
+                <span class="tmeta">抽取意愿权重与错失代价权重按卡设置，供加权满意度与总出卡价值等 GDR 使用</span>
+              </div>
+              <el-table :data="draft.cardWeights" size="small">
+                <el-table-column prop="id" label="卡ID" width="120"></el-table-column>
+                <el-table-column label="名称" min-width="140">
+                  <template #default="{row}">{{ (cardById(row.id) || {}).name }}</template>
+                </el-table-column>
+                <el-table-column label="抽取意愿权重" width="150">
+                  <template #default="{row}">
+                    <el-input-number v-model="row.desire" size="small" :min="0" :step="0.1"
+                                     :controls="false"></el-input-number>
+                  </template>
+                </el-table-column>
+                <el-table-column label="错失代价权重" width="150">
+                  <template #default="{row}">
+                    <el-input-number v-model="row.miss" size="small" :min="0" :step="0.1"
+                                     :controls="false"></el-input-number>
+                  </template>
+                </el-table-column>
+                <el-table-column label="单卡价值" width="120">
+                  <template #default><span class="tmeta">按 GDR 口径算</span></template>
+                </el-table-column>
               </el-table>
             </div>
             <div class="cfg-pane" v-show="cfgTab==='overflow'">
@@ -1160,11 +1331,10 @@ body{
                                        :disabled="o.status==='running'" style="width:100%">
                               <el-option v-for="opt in f.opts" :key="opt" :label="opt" :value="opt"></el-option>
                             </el-select>
-                            <el-select v-else-if="f.t==='multi'" v-model="o.params[f.k]" multiple size="small"
-                                       :disabled="o.status==='running'"
-                                       collapse-tags collapse-tags-tooltip style="width:100%">
-                              <el-option v-for="opt in f.opts" :key="opt" :label="opt" :value="opt"></el-option>
-                            </el-select>
+                            <el-checkbox-group v-else-if="f.t==='multi'" v-model="o.params[f.k]"
+                                               :disabled="o.status==='running'" size="small">
+                              <el-checkbox v-for="opt in f.opts" :key="opt" :label="opt">{{ opt }}</el-checkbox>
+                            </el-checkbox-group>
                             <el-input-number v-else-if="f.t==='num'" v-model="o.params[f.k]" size="small"
                                              :min="f.min!==undefined?f.min:0" :max="f.max!==undefined?f.max:100000"
                                              :step="f.step!==undefined?f.step:1" :controls="false"
@@ -2024,34 +2194,80 @@ const app = createApp({
     const subjectKind = ref('config');
     const analysisDatasetId = ref('ds1');
     const cfgTab = ref('cards');             // 配置详情的 tag，与 GUI 的 11 个标签页同名同序
-    /* 卡牌用「列表 + 详情」。标签是键值对（config_store.CardDefEntry.tags 是 Dict[str,str]），
-       所属池是从池配置里的卡牌引用推断出来的，只读。 */
+    /* 卡牌用「列表 + 详情」，与 GUI 的 _setup_card_def_tab 同构：
+       左列表单行（card_id (名称)）、占满高度、底部按钮组；右详情含标签表与多值标签表。
+       标签表是 Key/Value 两列、键值都可编辑；多值标签每个值一行，读回时按 Key 聚合。
+       所属池由池配置推导，只读；权重在「权重配置」tag，不在这里。 */
     const cardSel = ref('yayi');
-    const newTagKey = ref('');
-    const newTagVal = ref('');
+    const cardRarityFilter = ref('全部');
+    const cardSearch = ref('');
+    const tagSel = ref(-1);
+    const listTagSel = ref(-1);
     function cardById(id) {
       return (draft.cards || []).find(function (c) { return c.id === id; });
     }
-    function addTag() {
+    const cardFiltered = computed(function () {
+      const q = cardSearch.value.trim().toLowerCase();
+      return (draft.cards || []).filter(function (c) {
+        if (cardRarityFilter.value !== '全部' && c.rarity !== cardRarityFilter.value) return false;
+        if (!q) return true;
+        const hay = [c.id, c.name]
+          .concat((c.tags || []).map(function (t) { return t.k + ' ' + t.v; }))
+          .join(' ').toLowerCase();
+        return hay.indexOf(q) >= 0;
+      });
+    });
+    function onTagRow(r) {
       const c = cardById(cardSel.value);
-      const k = newTagKey.value.trim();
-      if (!c || !k) return;
-      c.tags[k] = newTagVal.value;
-      newTagKey.value = '';
-      newTagVal.value = '';
+      tagSel.value = r && c ? c.tags.indexOf(r) : -1;
     }
-    function delTag(k) {
+    function onListTagRow(r) {
       const c = cardById(cardSel.value);
-      if (c) delete c.tags[k];
+      listTagSel.value = r && c ? c.list_tags.indexOf(r) : -1;
     }
-    function listTagsText(c) {
-      if (!c || !c.list_tags) return '';
-      return Object.keys(c.list_tags).map(function (k) {
-        return k + '：' + (c.list_tags[k] || []).join('、');
-      }).join('；');
+    function addCard() {
+      let n = 1;
+      while (cardById('card' + n)) n += 1;
+      const id = 'card' + n;
+      draft.cards.push({ id: id, name: '新卡牌', rarity: 'r', init: 0,
+        tags: [{ k: 'card_type', v: 'character', sys: true }], list_tags: [], pools: [] });
+      draft.cardWeights.push({ id: id, desire: 1.0, miss: 1.0 });
+      cardSel.value = id;
+    }
+    function removeCard() {
+      const i = draft.cards.findIndex(function (c) { return c.id === cardSel.value; });
+      if (i < 0) return;
+      const id = draft.cards[i].id;
+      draft.cards.splice(i, 1);
+      const wi = draft.cardWeights.findIndex(function (w) { return w.id === id; });
+      if (wi >= 0) draft.cardWeights.splice(wi, 1);
+      cardSel.value = draft.cards.length ? draft.cards[Math.min(i, draft.cards.length - 1)].id : '';
+    }
+    function addTagRow() {
+      const c = cardById(cardSel.value);
+      if (c) c.tags.push({ k: '', v: '' });
+    }
+    function removeTagRow() {
+      const c = cardById(cardSel.value);
+      if (!c || tagSel.value < 0) return;
+      if (c.tags[tagSel.value] && c.tags[tagSel.value].sys) return;
+      c.tags.splice(tagSel.value, 1);
+      tagSel.value = -1;
+    }
+    function addListTagRow() {
+      const c = cardById(cardSel.value);
+      if (c) c.list_tags.push({ k: '', v: '' });
+    }
+    function removeListTagRow() {
+      const c = cardById(cardSel.value);
+      if (!c || listTagSel.value < 0) return;
+      c.list_tags.splice(listTagSel.value, 1);
+      listTagSel.value = -1;
     }
     /* 保底参数取自 BEHAVIOR_REGISTRY（core/pity.py）。真实 13 类，这里取 5 类示范。
        列表只显示「类型 + 适用稀有度」，参数在右侧详情里，多态因此不落到表格列上。 */
+    /* 13 类保底参数，逐条对应 core/pity.py 的 BEHAVIOR_REGISTRY：
+       键名、显示名、默认值、范围都照抄注册表，不再自己编。 */
     const PITY_SHAPES = {
       '区间软保底': [
         { k: 'start', label: '起始抽数', t: 'num', min: 1, default: 80 },
@@ -2063,32 +2279,178 @@ const app = createApp({
         { k: 'increment', label: '每抽增量(%)', t: 'num', min: 0.1, step: 0.1, default: 6.0 },
       ],
       '分段软保底': [
-        { k: 'deltas', label: 'RLE 分段表', t: 'txt', default: '(73, 0.0) (17, 5.88)' },
+        { k: 'deltas', label: 'RLE 分段表', t: 'deltas' },
       ],
       '硬保底': [
         { k: 'threshold', label: '保底抽数', t: 'num', min: 1, default: 90 },
+      ],
+      '硬保底·排除已获得（全拥有时保底不触发）': [
+        { k: 'threshold', label: '保底抽数', t: 'num', min: 1, default: 50 },
+      ],
+      '硬保底·排除已获得（全拥有时仍给一件 UP）': [
+        { k: 'threshold', label: '保底抽数', t: 'num', min: 1, default: 50 },
+      ],
+      '轮换保底': [],
+      '反向轮换保底（连中必歪）': [],
+      '轮换+软保底': [
+        { k: 'start', label: '起始抽数', t: 'num', min: 1, default: 74 },
+        { k: 'increment', label: '每抽增量(%)', t: 'num', min: 0.1, step: 0.1, default: 6.0 },
+      ],
+      '轮换+捕获明光': [
+        { k: 'cr_counter_threshold', label: 'CR 计数器阈值', t: 'num', min: 1, default: 3 },
+        { k: 'cr_base_rate', label: '基础触发率(0-1)', t: 'num', min: 0, step: 0.001, default: 0.018 },
+      ],
+      '轮换+捕获明光+软保底': [
+        { k: 'cr_counter_threshold', label: 'CR 计数器阈值', t: 'num', min: 1, default: 3 },
+        { k: 'cr_base_rate', label: '基础触发率(0-1)', t: 'num', min: 0, step: 0.001, default: 0.018 },
+        { k: 'start', label: '起始抽数', t: 'num', min: 1, default: 50 },
+        { k: 'increment', label: '每抽增量(%)', t: 'num', min: 0.1, step: 0.1, default: 5.0 },
       ],
       '定轨保底': [
         { k: 'fate_threshold', label: '命定值阈值', t: 'num', min: 0, default: 1 },
         { k: 'switch_allowed', label: '允许中途切换', t: 'bool', default: true },
         { k: 'switch_resets_progress', label: '切换后清零进度', t: 'bool', default: true },
       ],
+      '定轨+软保底': [
+        { k: 'fate_threshold', label: '命定值阈值', t: 'num', min: 0, default: 2 },
+        { k: 'switch_allowed', label: '允许中途切换', t: 'bool', default: true },
+        { k: 'switch_resets_progress', label: '切换后清零进度', t: 'bool', default: true },
+        { k: 'start', label: '起始抽数', t: 'num', min: 1, default: 50 },
+        { k: 'increment', label: '每抽增量(%)', t: 'num', min: 0.1, step: 0.1, default: 5.0 },
+      ],
     };
     const pitySel = ref(0);
     function pityShape(t) { return PITY_SHAPES[t] || []; }
+    /* 出率曲线按当前选中的规则生成：阈值、起点、增量都从参数里取，
+       换一条规则或改一个参数，曲线立刻跟着变。 */
+    const pitySpec = computed(function () {
+      const r = draft.pities[pitySel.value];
+      const type = r ? r.type : '硬保底';
+      const p = (r && r.p) || {};
+      const base = 0.006;
+      const xs = [];
+      const ys = [];
+      let end = 90;
+      let label = '保底';
+      const push = function (x, y) { xs.push(x); ys.push(y); };
+      if (type === '区间软保底') {
+        const st = Number(p.start) || 80;
+        const ed = Math.max(Number(p.end) || 90, st + 1);
+        end = ed;
+        for (let x = 0; x <= ed; x += 1) {
+          if (x < st) push(x, base);
+          else if (x >= ed) push(x, 1);
+          else push(x, base + (1 - base) * (x - st) / (ed - st));
+        }
+        label = '软保底 ' + st + '→' + ed;
+      } else if (type === '累加软保底' || type === '轮换+软保底') {
+        const st = Number(p.start) || 74;
+        const inc = (Number(p.increment) || 6) / 100;
+        end = Math.min(200, st + Math.ceil((1 - base) / inc) + 1);
+        for (let x = 0; x <= end; x += 1) {
+          push(x, x < st ? base : Math.min(1, base + inc * (x - st + 1)));
+        }
+        label = '累加 ' + st + ' 起 +' + p.increment + '%/抽';
+      } else if (type === '分段软保底') {
+        const deltas = p.deltas || [[73, 0], [17, 5.88]];
+        let x = 0;
+        let cur = base;
+        push(0, base);
+        for (let i = 0; i < deltas.length; i += 1) {
+          const len = Number(deltas[i][0]) || 1;
+          const add = (Number(deltas[i][1]) || 0) / 100;
+          for (let k = 0; k < len; k += 1) {
+            x += 1;
+            cur = Math.min(1, cur + add);
+            push(x, cur);
+          }
+        }
+        end = x;
+        label = 'RLE 分段';
+      } else if (type.indexOf('定轨') === 0) {
+        end = 90;
+        for (let x = 0; x <= end; x += 1) push(x, x >= end ? 1 : base);
+        label = '命定阈值 ' + (p.fate_threshold != null ? p.fate_threshold : 1);
+      } else if (type.indexOf('硬保底') === 0) {
+        end = Math.max(Number(p.threshold) || 90, 2);
+        for (let x = 0; x <= end; x += 1) push(x, x >= end ? 1 : base);
+        label = '硬保底 ' + end;
+      } else {
+        end = 90;
+        for (let x = 0; x <= end; x += 1) push(x, base);
+        label = '无出率变化';
+      }
+      return {
+        chart_type: 'scatter', title: '出率曲线 · ' + type,
+        xlabel: '距上次出货的累计抽数', ylabel: '该抽命中率',
+        data: { traces: [{ name: '命中率', mode: 'lines', marker_color: GS.CAT[0],
+          x: xs, y: ys }] },
+        annotations: [{ type: 'vline', value: end, color: '#5a6270', dash: 'dash',
+          text: label }],
+        layout_hints: {
+          step: 'end', x_range: [0, Math.max(end, 10)], y_range: [0, 1], y_percent: true,
+          mark_points: [{ x: 2, y: base, text: '基础 0.6% 平台', pos: 'top' }],
+        },
+      };
+    });
     /* 换类型时按新类型重建参数：这就是「联动」的最小演示。 */
     function onPityTypeChange(row) {
       const np = {};
-      pityShape(row.type).forEach(function (f) { np[f.k] = f.default; });
+      pityShape(row.type).forEach(function (f) {
+        np[f.k] = f.t === 'deltas' ? [[73, 0], [17, 5.88]] : f.default;
+      });
       row.p = np;
+    }
+    const deltaSel = ref(-1);
+    const bindFilter = ref('');
+    /* 绑定池用表格勾选，不用多选标签框。候选是配置里已有的池子；
+       demo 的池数据没有 banner/pool 两级，Banner 列先显示池类型。 */
+    const bindRows = computed(function () {
+      const q = bindFilter.value.trim().toLowerCase();
+      return (draft.pools || [])
+        .filter(function (x) { return !q || (x.name + ' ' + x.type).toLowerCase().indexOf(q) >= 0; })
+        .map(function (x) { return { name: x.name, banner: x.type, note: x.pity + ' · ' + x.rate }; });
+    });
+    function isBound(name) {
+      const r = draft.pities[pitySel.value];
+      return !!(r && r.binds && r.binds.indexOf(name) >= 0);
+    }
+    function toggleBind(name) {
+      const r = draft.pities[pitySel.value];
+      if (!r) return;
+      if (!r.binds) r.binds = [];
+      const i = r.binds.indexOf(name);
+      if (i >= 0) r.binds.splice(i, 1); else r.binds.push(name);
+    }
+    function setAllBinds(on) {
+      const r = draft.pities[pitySel.value];
+      if (!r) return;
+      r.binds = on ? bindRows.value.map(function (x) { return x.name; }) : [];
+    }
+    function onDeltaRow(r) {
+      const row = draft.pities[pitySel.value];
+      deltaSel.value = r && row && row.p && row.p.deltas ? row.p.deltas.indexOf(r) : -1;
+    }
+    function addDelta() {
+      const row = draft.pities[pitySel.value];
+      if (!row) return;
+      if (!row.p.deltas) row.p.deltas = [];
+      row.p.deltas.push([10, 0]);
+    }
+    function removeDelta() {
+      const row = draft.pities[pitySel.value];
+      if (!row || !row.p.deltas || deltaSel.value < 0) return;
+      row.p.deltas.splice(deltaSel.value, 1);
+      deltaSel.value = -1;
     }
     function addPity() {
       draft.pities.push({ scope: 'ssr', type: '硬保底', p: { threshold: 90 } });
       pitySel.value = draft.pities.length - 1;
     }
-    function delPity() {
+    function removePity() {
+      if (pitySel.value < 0) return;
       draft.pities.splice(pitySel.value, 1);
-      pitySel.value = Math.max(0, pitySel.value - 1);
+      pitySel.value = Math.max(0, Math.min(pitySel.value, draft.pities.length - 1));
     }
     /* 卡牌的「所属池」候选：就是配置里已有的池名，不需要另建一份清单。 */
     const poolNames = computed(function () {
@@ -2134,9 +2496,21 @@ const app = createApp({
         { name: '常驻池', type: '角色', pity: 'hard', rate: '0.6%', from: '第 0 天', until: '不下架' },
       ],
       pities: [
-        { scope: 'ssr', type: '区间软保底', p: { start: 80, end: 90, func: 'linear' } },
-        { scope: 'ssr', type: '硬保底', p: { threshold: 90 } },
-        { scope: 'sr', type: '定轨保底', p: { fate_threshold: 1, switch_allowed: true, switch_resets_progress: true } },
+        { name: '常驻 SSR 软保底', type: '区间软保底', scope: 'ssr', reset: 'scope',
+          featured: false, init: 0, priority: 0, maxTriggers: 0,
+          guaranteedInit: false, fateInit: 0, selectedCard: '',
+          retireOnScope: false, depends: '', binds: ['角色池1'],
+          p: { start: 80, end: 90, func: 'linear' } },
+        { name: 'UP 硬保底', type: '硬保底', scope: 'ssr', reset: 'scope',
+          featured: true, init: 0, priority: 0, maxTriggers: 0,
+          guaranteedInit: false, fateInit: 0, selectedCard: '',
+          retireOnScope: false, depends: '', binds: ['角色池1'],
+          p: { threshold: 90 } },
+        { name: 'SR 定轨', type: '定轨保底', scope: 'sr', reset: 'scope',
+          featured: false, init: 0, priority: 0, maxTriggers: 0,
+          guaranteedInit: false, fateInit: 0, selectedCard: '',
+          retireOnScope: false, depends: '', binds: [],
+          p: { fate_threshold: 1, switch_allowed: true, switch_resets_progress: true } },
       ],
       lifecycles: [
         { cond: 'pool_draws ≥ 200', act: 'switch_to：武器池 UP' },
@@ -2150,18 +2524,28 @@ const app = createApp({
         { res: '限时兑换券', expire: '随「武器池 UP」下架', act: 'convert_to 抽卡资源（每 1 换 160）' },
       ],
       cards: [
-        { id: 'yayi', name: '雷电芽衣', rarity: 'ssr',
-          tags: { 阵营: '雷', 类型: '角色' }, list_tags: { 来源: ['限定', 'UP'] },
-          desire_weight: 1.0, miss_cost_weight: 1.0, pools: ['角色池 UP'] },
-        { id: 'kiana', name: '琪亚娜', rarity: 'ssr',
-          tags: { 阵营: '火', 类型: '角色' }, list_tags: { 来源: ['常驻'] },
-          desire_weight: 1.0, miss_cost_weight: 1.0, pools: ['常驻池'] },
-        { id: 'sword1', name: '雷刀·芽衣', rarity: 'ssr',
-          tags: { 类型: '武器', 子类: '太刀' }, list_tags: { 来源: ['限定', 'UP'] },
-          desire_weight: 0.5, miss_cost_weight: 1.0, pools: ['武器池 UP'] },
-        { id: 'mat1', name: '合成玉', rarity: 'sr',
-          tags: { 类型: '材料' }, list_tags: {},
-          desire_weight: 0.2, miss_cost_weight: 0.5, pools: ['全部'] },
+        { id: 'yayi', name: '雷电芽衣', rarity: 'ssr', init: 0,
+          tags: [{ k: 'card_type', v: 'character', sys: true }, { k: '阵营', v: '雷' }],
+          list_tags: [{ k: '来源', v: '限定' }, { k: '来源', v: 'UP' }],
+          pools: ['角色池 UP'] },
+        { id: 'kiana', name: '琪亚娜', rarity: 'ssr', init: 0,
+          tags: [{ k: 'card_type', v: 'character', sys: true }, { k: '阵营', v: '火' }],
+          list_tags: [{ k: '来源', v: '常驻' }],
+          pools: ['常驻池'] },
+        { id: 'sword1', name: '雷刀·芽衣', rarity: 'ssr', init: 0,
+          tags: [{ k: 'card_type', v: 'weapon', sys: true }, { k: '子类', v: '太刀' }],
+          list_tags: [{ k: '来源', v: '限定' }, { k: '来源', v: 'UP' }],
+          pools: ['武器池 UP'] },
+        { id: 'mat1', name: '合成玉', rarity: 'sr', init: 0,
+          tags: [{ k: 'card_type', v: 'character', sys: true }, { k: '类型', v: '材料' }],
+          list_tags: [],
+          pools: [] },
+      ],
+      cardWeights: [
+        { id: 'yayi', desire: 1.0, miss: 1.0 },
+        { id: 'kiana', desire: 1.0, miss: 1.0 },
+        { id: 'sword1', desire: 0.5, miss: 1.0 },
+        { id: 'mat1', desire: 0.2, miss: 0.5 },
       ],
       resDefs: [
         { id: 'draw_resource', name: '抽卡资源', kind: '货币', init: '66420' },
@@ -2889,8 +3273,11 @@ const app = createApp({
       subject, subjectLabel, subjectSub, anchorLabel, anchorDatasets, curDataset,
       datasetOptions, excludedDatasets, anchorHint,
       canAnalyze, canRun, runDisabledReason, cfgTab, poolSubTab, activeCategories,
-      cardSel, newTagKey, newTagVal, addTag, delTag, listTagsText, cardById,
-      PITY_SHAPES, pityShape, onPityTypeChange, pitySel, addPity, delPity,
+      cardSel, cardRarityFilter, cardSearch, tagSel, listTagSel, cardById, cardFiltered,
+      addCard, removeCard, addTagRow, removeTagRow, addListTagRow, removeListTagRow,
+      onTagRow, onListTagRow,
+      PITY_SHAPES, pityShape, onPityTypeChange, pitySel, pitySpec, addPity, removePity,
+      onDeltaRow, addDelta, removeDelta, bindFilter, bindRows, isBound, toggleBind, setAllBinds,
       catName, catCount, AN_ICONS,
       anStore, anObjs, anItems, anOpen, anToggleGroup, anSel, anSelect,
       anAdd, anCopy, anRemove, anLabel, anSummary, anStatusText, anCanRun, anNote,

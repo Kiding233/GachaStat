@@ -354,6 +354,8 @@ class WorkerLocalExtractor:
                 cumulative_snapshots.append({
                     'pool_id': pid,
                     'cumulative_card_counts': dict(cum_cards),
+                    # 2026-10-28（审查 F4）：累积快照带初始持有，流式 GDR 与 compact 路径同口径。
+                    'cumulative_initial_counts': dict(compact.get('initial_counts', {})),
                     'cumulative_draws': cum_draws,
                     'cumulative_pity_draws': cum_pity,
                     'cumulative_consumed': dict(cum_consumed),
@@ -375,6 +377,8 @@ class WorkerLocalExtractor:
             cumulative_snapshots.append({
                 'pool_id': pid,
                 'cumulative_card_counts': dict(cum_cards),
+                    # 2026-10-28（审查 F4）：累积快照带初始持有，流式 GDR 与 compact 路径同口径。
+                    'cumulative_initial_counts': dict(compact.get('initial_counts', {})),
                 'cumulative_draws': cum_draws,
                 'cumulative_pity_draws': cum_pity,
                 'cumulative_consumed': dict(cum_consumed),
@@ -645,6 +649,7 @@ class DrawSequenceExtractor(StreamingAnalyzer):
             pool_end_res = compact.get('banner_end_resources', {}).get(pool_id, {})
             self._cumulative_snapshots[pool_id].append({
                 'cumulative_card_counts': cumulative_card_counts,
+        'cumulative_initial_counts': dict(compact.get('initial_counts', {})),
                 'cumulative_draws': cumulative_draws,
                 'cumulative_pity_draws': cumulative_pity,
                 'cumulative_consumed': cumulative_consumed,

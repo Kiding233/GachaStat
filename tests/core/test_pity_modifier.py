@@ -1008,3 +1008,15 @@ class TestSoftModifierTargetFeatured:
             _view(counter=1), dict(BASE), _ctx(featured_cards={'ssr': ()}))
         d_scope = self._mod('scope').compute_delta(_view(counter=1), dict(BASE), _ctx())
         assert d == pytest.approx(d_scope)
+
+
+def test_transfer_full_q_leaves_no_negative_residue():
+    """F2④：转移族 amount == p(Q) 时，归一化输出不得有负残值（浮点减法）。"""
+    from gacha_simulator.core.pity_primitives import transfer_linear, _apply_delta
+
+    dist = {'a': 0.1, 'b': 0.2, 'r1': 0.35, 'r2': 0.35}
+    d = transfer_linear(dist, ('a', 'b'), ('r1', 'r2'),
+                        dist['r1'] + dist['r2'])
+    out = _apply_delta(dist, d)
+    assert min(out.values()) >= 0.0, out
+    assert abs(sum(out.values()) - 1.0) <= 1e-12, out

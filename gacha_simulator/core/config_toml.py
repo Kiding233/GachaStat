@@ -956,7 +956,12 @@ def _validate_pity_values(p: dict, name: str) -> None:
 
 def _build_pity(data: dict, store: ConfigStore) -> None:
     """[[pity]] → store.pity（P55 扁平化 PityDef 格式）。"""
-    _enabled = bool(data.get('pity_enabled', True))
+    # 2026-10-28（审查 F5）：
+    _enabled = data.get('pity_enabled', True)
+    if not isinstance(_enabled, bool):
+        raise ConfigError(
+            f"pity_enabled 必须是布尔值（true/false），实测 {_enabled!r}——"
+            f"字符串 \"false\" 会被当成真值，保底静默保持启用")
     pity_list = data.get('pity', [])
     if not pity_list:
         store.pity = PityConfig(enabled=_enabled)

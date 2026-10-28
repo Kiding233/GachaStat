@@ -76,10 +76,10 @@ def _gdr_all_targets(compact, target_specs, **kwargs):
 
 
 def _gdr_ssr_collection(compact, target_specs, ssr_ids=None, **kwargs):
-    card_counts = compact.get('card_counts', {})
+    # 2026-10-28（审查 F3）：收集率口径是「最终持有」，含初始持有。
     if not ssr_ids:
         return 0.0
-    collected = sum(1 for cid in ssr_ids if card_counts.get(cid, 0) > 0)
+    collected = sum(1 for cid in ssr_ids if _holding(compact, cid) > 0)
     return collected / len(ssr_ids)
 
 
@@ -153,7 +153,8 @@ def _gdr_weapon_character_ratio(compact, weapon_character_map=None, **kwargs):
 
 
 def _gdr_weighted_satisfaction(compact, target_specs, desire_weights=None, miss_cost_weights=None, **kwargs):
-    card_counts = compact.get('card_counts', {})
+    # 2026-10-28（审查 F3）：目标满意度口径是「最终持有」，含初始持有——
+    # 与 target_achievement 同源，否则初始已持有的目标在两类指标里一个算满足一个算未满足。
     if not target_specs:
         return 0.0
     if desire_weights is None:
@@ -162,8 +163,9 @@ def _gdr_weighted_satisfaction(compact, target_specs, desire_weights=None, miss_
         miss_cost_weights = {cid: 1.0 for cid in target_specs}
     satisfaction = 0.0
     for card_id, qty in target_specs.items():
-        got = min(card_counts.get(card_id, 0), qty)
-        missed = max(qty - card_counts.get(card_id, 0), 0)
+        _held = _holding(compact, card_id)
+        got = min(_held, qty)
+        missed = max(qty - _held, 0)
         satisfaction += got * desire_weights.get(card_id, 1.0)
         satisfaction -= missed * miss_cost_weights.get(card_id, 1.0)
     return satisfaction
@@ -800,6 +802,8 @@ def compute_gdr_from_cumulative(cum_snapshot, target_specs, gdr_key,
 
     pseudo_compact = {
         'card_counts': cum_snapshot.get('cumulative_card_counts', {}),
+        # 2026-10-28（审查 F4）：初始持有随累积快照透传，否则 _holding 静默退化为 0
+        'initial_counts': cum_snapshot.get('cumulative_initial_counts', {}),
         'total_draws': cum_snapshot.get('cumulative_draws', 0),
         'pity_triggers': cum_snapshot.get('cumulative_pity_draws', 0),
         'total_consumed': cum_consumed,

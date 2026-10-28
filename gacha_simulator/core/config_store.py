@@ -369,7 +369,10 @@ class ConfigStore:
         内部调 ``resolve_banner_end_time``；面板内不得重算。面板 ``_store``
         未就绪时由调用方处理（GUI 侧显示「—」）。
         """
-        return resolve_banner_end_time(self.banner.banners)
+        # 2026-10-28（审查 F6）：与运行时同口径——disabled banner 不参与模拟，
+        # 也不应把终点抬高（此前 GUI 显示与加载期校验的终点可能晚于实际模拟终点）。
+        _enabled = [b for b in self.banner.banners if getattr(b, 'enabled', True)]
+        return resolve_banner_end_time(_enabled)
 
 
     # ── P78 读取接口（ISSUE-603 契约）────────────────────────────────

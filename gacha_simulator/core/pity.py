@@ -1695,10 +1695,39 @@ class PityEngine:
                       if _name in names]
             if not _bound:
                 continue
-            _bad = [pid for pid in _bound
-                    if _pool_min_rank.get(pid) is not None
-                    and _pool_rarity_count.get(pid, 0) > 1
-                    and _scope_rank >= _pool_min_rank[pid]]
+            # 2026-10-28（独立审查 F1）：判「Q 是否**可能**非空」，不是只看
+            # 「scope 是否池内最低」——`target_featured=true` 的 hard/soft 与
+            # `hard_exclude_owned_*` 的 Q = 更低稀有度 ∪（scope − A），scope 内
+            # 有多张卡时 Q 仍非空，保底实际生效。只看 scope 会把这类合法配置误判。
+            _mods = getattr(bh, '_modifiers', ()) or ()
+            _target_featured = any(
+                getattr(_m, '_target', None) == 'featured' for _m in _mods)
+            _bad = []
+            for pid in _bound:
+                if _pool_min_rank.get(pid) is None:
+                    continue
+                # 单一稀有度的池（构造型池、纯 SSR 限定池）不判：Q 空是该池属性，
+                # 无法区分「scope 选错」与「池里本来就只有这一档」。
+                if _pool_rarity_count.get(pid, 0) <= 1:
+                    continue
+                if _scope_rank < _pool_min_rank[pid]:
+                    continue
+                _sc = getattr(self.pool_specs[pid], 'scope_cards', None) or {}
+                _scope_n = len(_sc.get(_scope, ()) or ())
+                # (a) 池内确有更低稀有度卡 → Q 非空
+                _has_lower = any(
+                    self._rarity_rank.get(_r, 99) > _scope_rank and _cards
+                    for _r, _cards in _sc.items())
+                if _has_lower:
+                    continue
+                # (b) target='featured' 且 scope 内 >= 2 张 → Q = scope − A 非空
+                if _target_featured and _scope_n >= 2:
+                    continue
+                # (c) 排除已获得家族同样在 scope 内重分配
+                if _btype in ('hard_exclude_owned_skip', 'hard_exclude_owned_any') \
+                        and _scope_n >= 2:
+                    continue
+                _bad.append(pid)
             if not _bad:
                 continue
             if len(_bad) == len(_bound):

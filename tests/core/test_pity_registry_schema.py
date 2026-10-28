@@ -1287,3 +1287,72 @@ def test_engine_rejects_namespace_collision_with_pity_name():
                      depends_on='x')]
     with pytest.raises(ValueError):
         PityEngine({'k.main': spec}, pdefs, state=PityState())
+
+
+def _ineffective_pool(cards):
+    from gacha_simulator.core.pity import compute_scope_mappings
+    from gacha_simulator.core.pool import Pool, Reward
+    pool = Pool(id='p', name='池', cost={'gem': 1}, rewards=[
+        (Reward(id=cid, name=cid, extra_info={'rarity': rar, 'featured': feat}), p)
+        for cid, rar, feat, p in cards])
+    sc, fc = compute_scope_mappings(pool)
+    return pool, sc, fc
+
+
+def test_ineffective_scope_raises_when_all_bound_pools_are_noop():
+    """F2①：多稀有度池 + scope 最低 + target=scope 且 scope 仅 1 张 → ConfigError。"""
+    from gacha_simulator.core.config_store import ConfigError, PityDef
+    from gacha_simulator.core.pity import PityEngine, PoolPitySpec
+    from gacha_simulator.core.pity_primitives import PityState
+
+    pool, sc, fc = _ineffective_pool([
+        ('up', 'ssr', True, 0.5), ('low', 'r', False, 0.5)])
+    # scope='r' 是池内最低，且 r 只有 1 张卡、target=scope -> Q 恒空
+    spec = PoolPitySpec(scope_cards=sc, featured_cards=fc, pity_names=('h',),
+                        ssr_ids={'up'}, featured_ids={'up'})
+    with pytest.raises(ConfigError):
+        PityEngine({'p': spec}, [PityDef(name='h', btype='hard', scope='r', threshold=1)],
+                   state=PityState(), rarity_rank={'ssr': 0, 'sr': 1, 'r': 2})
+
+
+def test_ineffective_scope_warns_when_some_bound_pools_are_valid(caplog):
+    """F2②：同一定义绑两个池（一个有效一个无效）→ 只 warning，不抛错。"""
+    import logging
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.pity import PityEngine, PoolPitySpec
+    from gacha_simulator.core.pity_primitives import PityState
+
+    # 池 1：ssr + sr + r（scope='sr' 有更低稀有度 r -> 有效）
+    _p1, sc1, fc1 = _ineffective_pool([
+        ('up1', 'ssr', True, 0.4), ('mid1', 'sr', False, 0.3), ('low1', 'r', False, 0.3)])
+    # 池 2：只有 ssr + sr（scope='sr' 已是池内最低 -> 无效）
+    _p2, sc2, fc2 = _ineffective_pool([
+        ('up2', 'ssr', True, 0.6), ('mid2', 'sr', False, 0.4)])
+    spec1 = PoolPitySpec(scope_cards=sc1, featured_cards=fc1, pity_names=('h',),
+                         ssr_ids={'up'}, featured_ids={'up'})
+    spec2 = PoolPitySpec(scope_cards=sc2, featured_cards=fc2, pity_names=('h',),
+                         ssr_ids={'up2'}, featured_ids={'up2'})
+    with caplog.at_level(logging.WARNING):
+        PityEngine({'p1': spec1, 'p2': spec2},
+                   [PityDef(name='h', btype='hard', scope='sr', threshold=1)],
+                   state=PityState(), rarity_rank={'ssr': 0, 'sr': 1, 'r': 2})
+    assert any('no-op' in r.getMessage() for r in caplog.records), caplog.text
+
+
+def test_target_featured_lowest_scope_is_valid():
+    """F2③：target_featured=true 在最低稀有度仍有 Q（scope 内 >=2 张）→ 不报错。"""
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.pity import PityEngine, PoolPitySpec
+    from gacha_simulator.core.pity_primitives import PityState
+
+    pool, sc, fc = _ineffective_pool([
+        ('up', 'ssr', True, 0.3), ('std', 'ssr', False, 0.2),
+        ('low_a', 'r', False, 0.3), ('low_b', 'r', False, 0.2)])
+    spec = PoolPitySpec(scope_cards=sc, featured_cards=fc, pity_names=('h',),
+                        ssr_ids={'up', 'std'}, featured_ids={'up'})
+    # scope='r'（池内最低）但 r 有 2 张卡 + target_featured -> Q = scope - A 非空
+    eng = PityEngine({'p': spec},
+                     [PityDef(name='h', btype='hard', scope='r', threshold=1,
+                              target_featured=True)],
+                     state=PityState(), rarity_rank={'ssr': 0, 'sr': 1, 'r': 2})
+    assert eng.behaviors['h'] is not None

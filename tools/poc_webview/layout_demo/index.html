@@ -145,6 +145,7 @@ body{
   transition:transform .34s cubic-bezier(.25,.8,.35,1);
 }
 .pane-analysis.open{transform:translateX(0)}
+.params-body{padding:2px 0}
 
 .wb-empty{height:100%;display:flex;align-items:center;justify-content:center;color:var(--ink-3)}
 
@@ -748,7 +749,6 @@ body{
           <button class="cfg-tab" :class="{on: cfgTab==='target'}" @click="cfgTab='target'"><svg viewBox="0 0 32 32" width="16" height="16" fill="currentColor"><path d="M16,6.52l2.76,5.58.46,1,1,.15,6.16.89L22,18.44l-.75.73.18,1,1.05,6.13-5.51-2.89L16,23l-.93.49L9.56,26.34l1-6.13.18-1L10,18.44,5.58,14.09l6.16-.89,1-.15.46-1L16,6.52M16,2l-4.55,9.22L1.28,12.69l7.36,7.18L6.9,30,16,25.22,25.1,30,23.36,19.87l7.36-7.17L20.55,11.22Z"/></svg><span>目标卡</span></button>
           <button class="cfg-tab" :class="{on: cfgTab==='weights'}" @click="cfgTab='weights'"><svg viewBox="0 0 32 32" width="16" height="16" fill="currentColor"><path d="M16,4A12,12,0,1,0,28,16,12,12,0,0,0,16,4ZM26,15H17V6.05A10,10,0,0,1,26,15ZM15.42,26A10,10,0,0,1,15,6.05v9a2,2,0,0,0,2,2h9A10,10,0,0,1,15.42,26Z"/></svg><span>权重配置</span></button>
           <button class="cfg-tab" :class="{on: cfgTab==='overflow'}" @click="cfgTab='overflow'"><svg viewBox="0 0 32 32" width="16" height="16" fill="currentColor"><path d="M16 14L6 24 7.4 25.4 16 16.8 24.6 25.4 26 24zM4 8H28V10H4z"/></svg><span>满突溢出</span></button>
-          <button class="cfg-tab" :class="{on: cfgTab==='analysis_params'}" @click="cfgTab='analysis_params'"><svg viewBox="0 0 32 32" width="16" height="16" fill="currentColor"><path d="M16 4a12 12 0 100 24 12 12 0 000-24zm0 2a10 10 0 110 20 10 10 0 010-20zm0 4l1.8 3.6 4 .6-2.9 2.8.7 4-3.6-1.9-3.6 1.9.7-4-2.9-2.8 4-.6z"/></svg>分析参数</button>
           </div>
 
             <div class="cfg-pane" v-show="cfgTab==='cards'">
@@ -1110,125 +1110,7 @@ body{
             </div>
           
 
-            <div class="cfg-pane" v-show="cfgTab==='analysis_params'">
-              <div class="sub-tabrow">
-                <button class="sub-tab" :class="{on: apSub==='simple'}" @click="apSub='simple'">简单参数</button>
-                <button class="sub-tab" :class="{on: apSub==='target'}" @click="apSub='target'">目标卡组</button>
-                <button class="sub-tab" :class="{on: apSub==='weight'}" @click="apSub='weight'">权重组</button>
-              </div>
 
-              <div v-show="apSub==='simple'" class="ap-pane-simple">
-                <el-table :data="sharedParamRows" size="small">
-                  <el-table-column prop="label" label="参数" width="140"></el-table-column>
-                  <el-table-column label="默认值" width="190">
-                    <template #default="{row}">
-                      <el-input-number :model-value="sharedParams[row.key]" size="small"
-                                       :min="row.key==='conf'?0.5:0.01" :max="row.key==='conf'?0.999:0.5"
-                                       :step="0.01" :controls="false"
-                                       @change="(v)=>sharedParams[row.key]=v" style="width:100%"></el-input-number>
-                    </template>
-                  </el-table-column>
-                  <el-table-column prop="uses" label="被哪些方法使用" min-width="240"></el-table-column>
-                  <el-table-column prop="unfollow" label="未跟随" width="90"></el-table-column>
-                </el-table>
-                <p class="tmeta" style="margin-top:8px">
-                  这里改的是默认值。分析页里指向「继承」的对象自动跟着变；指向「自定义」或「运行时」的对象不受影响。
-                </p>
-              </div>
-
-              <div v-show="apSub==='target'" class="bone-md bone-fill ap-pane-target">
-                <div class="bone-list">
-                  <div class="bone-scroll">
-                    <button class="bone-line" :class="{on: targetSel==='@runtime'}"
-                            @click="targetSel='@runtime'">〈继承自数据集运行时参数〉</button>
-                    <button v-for="g in targetGroups" :key="g.id" class="bone-line"
-                            :class="{on: targetSel===g.id}" @click="targetSel=g.id">{{ g.name }}</button>
-                  </div>
-                  <div class="bone-ops">
-                    <el-button size="small" @click="addTargetGroup">添加</el-button>
-                    <el-button size="small" :disabled="targetSel==='@runtime'"
-                               @click="removeTargetGroup">移除选中</el-button>
-                  </div>
-                </div>
-                <div class="bone-detail">
-                  <div class="bone-f"><label>组名</label>
-                    <el-input v-if="targetSel!=='@runtime'" v-model="curTargetGroup().name"
-                              size="small"></el-input>
-                    <span v-else class="kv-readonly">继承自数据集运行时参数，只读</span></div>
-                  <el-table :data="curTargetCards()" size="small" max-height="240">
-                    <el-table-column prop="id" label="卡ID" width="110"></el-table-column>
-                    <el-table-column prop="name" label="名称" min-width="120"></el-table-column>
-                    <el-table-column width="60">
-                      <template #default="{row}">
-                        <el-button size="small" text type="danger" :disabled="targetSel==='@runtime'"
-                                   @click="removeTargetCard(row.id)">✕</el-button>
-                      </template>
-                    </el-table-column>
-                  </el-table>
-                  <div class="bind-bar" style="margin-top:6px">
-                    <el-select v-model="newTargetCard" size="small" placeholder="选择卡牌"
-                               style="width:200px" :disabled="targetSel==='@runtime'">
-                      <el-option v-for="c in draft.cards" :key="c.id" :value="c.id"
-                                 :label="c.id + '（' + c.name + '）'"></el-option>
-                    </el-select>
-                    <el-button size="small" :disabled="targetSel==='@runtime'"
-                               @click="addTargetCard">添加卡</el-button>
-                  </div>
-                </div>
-              </div>
-
-              <div v-show="apSub==='weight'" class="bone-md bone-fill ap-pane-weight">
-                <div class="bone-list">
-                  <div class="bone-scroll">
-                    <button class="bone-line" :class="{on: weightSel==='@runtime'}"
-                            @click="weightSel='@runtime'">〈继承自数据集运行时参数〉</button>
-                    <button v-for="g in weightGroups" :key="g.id" class="bone-line"
-                            :class="{on: weightSel===g.id}" @click="weightSel=g.id">{{ g.name }}</button>
-                  </div>
-                  <div class="bone-ops">
-                    <el-button size="small" @click="addWeightGroup">添加</el-button>
-                    <el-button size="small" :disabled="weightSel==='@runtime'"
-                               @click="removeWeightGroup">移除选中</el-button>
-                  </div>
-                </div>
-                <div class="bone-detail">
-                  <div class="bone-f"><label>组名</label>
-                    <el-input v-if="weightSel!=='@runtime'" v-model="curWeightGroup().name"
-                              size="small"></el-input>
-                    <span v-else class="kv-readonly">继承自数据集运行时参数，只读</span></div>
-                  <el-table :data="curWeightItems()" size="small" max-height="240">
-                    <el-table-column prop="card" label="卡ID" width="110"></el-table-column>
-                    <el-table-column label="抽取意愿权重" width="150">
-                      <template #default="{row}">
-                        <el-input-number v-model="row.desire" size="small" :min="0" :step="0.1"
-                                         :controls="false" :disabled="weightSel==='@runtime'"></el-input-number>
-                      </template>
-                    </el-table-column>
-                    <el-table-column label="错失代价权重" width="150">
-                      <template #default="{row}">
-                        <el-input-number v-model="row.miss" size="small" :min="0" :step="0.1"
-                                         :controls="false" :disabled="weightSel==='@runtime'"></el-input-number>
-                      </template>
-                    </el-table-column>
-                    <el-table-column width="60">
-                      <template #default="{row}">
-                        <el-button size="small" text type="danger" :disabled="weightSel==='@runtime'"
-                                   @click="removeWeightItem(row.card)">✕</el-button>
-                      </template>
-                    </el-table-column>
-                  </el-table>
-                  <div class="bind-bar" style="margin-top:6px">
-                    <el-select v-model="newWeightCard" size="small" placeholder="选择卡牌"
-                               style="width:200px" :disabled="weightSel==='@runtime'">
-                      <el-option v-for="c in draft.cards" :key="c.id" :value="c.id"
-                                 :label="c.id + '（' + c.name + '）'"></el-option>
-                    </el-select>
-                    <el-button size="small" :disabled="weightSel==='@runtime'"
-                               @click="addWeightItem">添加卡</el-button>
-                  </div>
-                </div>
-              </div>
-            </div>
           <p class="tmeta" style="margin-top:14px">
             这是可编辑的详情页，按 tag 组织，与 GUI 配置面板的 11 个标签页同名同序。
             按 P87 §3.10，保存是可感知动作；若本配置已被数据集引用或正被任务持有，
@@ -1404,21 +1286,11 @@ body{
           </p>
           </template>
 
-          <!-- 分析参数：被多个方法共用的参数。改这里只同步仍指向继承的对象 -->
-          <div v-if="analysisTab !== 'dispatch'" class="shared-bar">
-            <span class="shared-lbl">分析参数</span>
-            <span class="shared-item">显著性 α
-              <el-input-number v-model="sharedParams.alpha" size="small" :min="0.01" :max="0.5"
-                               :step="0.01" :controls="false" style="width:76px"
-                               @change="anSyncInherit"></el-input-number>
-            </span>
-            <span class="unfollowed" v-if="unfollowed.total"
-                  :title="unfollowed.names.join('、')">{{ unfollowedText }}</span>
-            <span class="tmeta" v-else>全部跟随</span>
-            <span class="tmeta">改动只同步仍指向继承的对象，选过自定义或运行时的对象不动</span>
-          </div>
-
           <div class="an-tabrow">
+            <button class="an-tab" :class="{on: analysisTab==='params'}"
+                    @click="analysisTab='params'">
+              <span>分析参数</span>
+            </button>
             <button class="an-tab" v-for="c in activeCategories" :key="c.key"
                     :class="{on: analysisTab===c.key}"
                     @click="analysisTab=c.key">
@@ -1435,6 +1307,130 @@ body{
             </button>
           </div>
 
+          <div class="an-pane" v-show="analysisTab==='params'">
+            <div class="params-body">
+
+              <div class="sub-tabrow">
+                <button class="sub-tab" :class="{on: apSub==='simple'}" @click="apSub='simple'">简单参数</button>
+                <button class="sub-tab" :class="{on: apSub==='target'}" @click="apSub='target'">目标卡组</button>
+                <button class="sub-tab" :class="{on: apSub==='weight'}" @click="apSub='weight'">权重组</button>
+              </div>
+
+              <div v-show="apSub==='simple'" class="ap-pane-simple">
+                <el-table :data="sharedParamRows" size="small">
+                  <el-table-column prop="label" label="参数" width="140"></el-table-column>
+                  <el-table-column label="默认值" width="190">
+                    <template #default="{row}">
+                      <el-input-number :model-value="sharedParams[row.key]" size="small"
+                                       :min="row.key==='conf'?0.5:0.01" :max="row.key==='conf'?0.999:0.5"
+                                       :step="0.01" :controls="false"
+                                       @change="(v)=>sharedParams[row.key]=v" style="width:100%"></el-input-number>
+                    </template>
+                  </el-table-column>
+                  <el-table-column prop="uses" label="被哪些方法使用" min-width="240"></el-table-column>
+                  <el-table-column prop="unfollow" label="未跟随" width="90"></el-table-column>
+                </el-table>
+                <p class="tmeta" style="margin-top:8px">
+                  这里改的是默认值。分析页里指向「继承」的对象自动跟着变；指向「自定义」或「运行时」的对象不受影响。
+                </p>
+              </div>
+
+              <div v-show="apSub==='target'" class="bone-md bone-fill ap-pane-target">
+                <div class="bone-list">
+                  <div class="bone-scroll">
+                    <button class="bone-line" :class="{on: targetSel==='@runtime'}"
+                            @click="targetSel='@runtime'">〈继承自数据集运行时参数〉</button>
+                    <button v-for="g in targetGroups" :key="g.id" class="bone-line"
+                            :class="{on: targetSel===g.id}" @click="targetSel=g.id">{{ g.name }}</button>
+                  </div>
+                  <div class="bone-ops">
+                    <el-button size="small" @click="addTargetGroup">添加</el-button>
+                    <el-button size="small" :disabled="targetSel==='@runtime'"
+                               @click="removeTargetGroup">移除选中</el-button>
+                  </div>
+                </div>
+                <div class="bone-detail">
+                  <div class="bone-f"><label>组名</label>
+                    <el-input v-if="targetSel!=='@runtime'" v-model="curTargetGroup().name"
+                              size="small"></el-input>
+                    <span v-else class="kv-readonly">继承自数据集运行时参数，只读</span></div>
+                  <el-table :data="curTargetCards()" size="small" max-height="240">
+                    <el-table-column prop="id" label="卡ID" width="110"></el-table-column>
+                    <el-table-column prop="name" label="名称" min-width="120"></el-table-column>
+                    <el-table-column width="60">
+                      <template #default="{row}">
+                        <el-button size="small" text type="danger" :disabled="targetSel==='@runtime'"
+                                   @click="removeTargetCard(row.id)">✕</el-button>
+                      </template>
+                    </el-table-column>
+                  </el-table>
+                  <div class="bind-bar" style="margin-top:6px">
+                    <el-select v-model="newTargetCard" size="small" placeholder="选择卡牌"
+                               style="width:200px" :disabled="targetSel==='@runtime'">
+                      <el-option v-for="c in draft.cards" :key="c.id" :value="c.id"
+                                 :label="c.id + '（' + c.name + '）'"></el-option>
+                    </el-select>
+                    <el-button size="small" :disabled="targetSel==='@runtime'"
+                               @click="addTargetCard">添加卡</el-button>
+                  </div>
+                </div>
+              </div>
+
+              <div v-show="apSub==='weight'" class="bone-md bone-fill ap-pane-weight">
+                <div class="bone-list">
+                  <div class="bone-scroll">
+                    <button class="bone-line" :class="{on: weightSel==='@runtime'}"
+                            @click="weightSel='@runtime'">〈继承自数据集运行时参数〉</button>
+                    <button v-for="g in weightGroups" :key="g.id" class="bone-line"
+                            :class="{on: weightSel===g.id}" @click="weightSel=g.id">{{ g.name }}</button>
+                  </div>
+                  <div class="bone-ops">
+                    <el-button size="small" @click="addWeightGroup">添加</el-button>
+                    <el-button size="small" :disabled="weightSel==='@runtime'"
+                               @click="removeWeightGroup">移除选中</el-button>
+                  </div>
+                </div>
+                <div class="bone-detail">
+                  <div class="bone-f"><label>组名</label>
+                    <el-input v-if="weightSel!=='@runtime'" v-model="curWeightGroup().name"
+                              size="small"></el-input>
+                    <span v-else class="kv-readonly">继承自数据集运行时参数，只读</span></div>
+                  <el-table :data="curWeightItems()" size="small" max-height="240">
+                    <el-table-column prop="card" label="卡ID" width="110"></el-table-column>
+                    <el-table-column label="抽取意愿权重" width="150">
+                      <template #default="{row}">
+                        <el-input-number v-model="row.desire" size="small" :min="0" :step="0.1"
+                                         :controls="false" :disabled="weightSel==='@runtime'"></el-input-number>
+                      </template>
+                    </el-table-column>
+                    <el-table-column label="错失代价权重" width="150">
+                      <template #default="{row}">
+                        <el-input-number v-model="row.miss" size="small" :min="0" :step="0.1"
+                                         :controls="false" :disabled="weightSel==='@runtime'"></el-input-number>
+                      </template>
+                    </el-table-column>
+                    <el-table-column width="60">
+                      <template #default="{row}">
+                        <el-button size="small" text type="danger" :disabled="weightSel==='@runtime'"
+                                   @click="removeWeightItem(row.card)">✕</el-button>
+                      </template>
+                    </el-table-column>
+                  </el-table>
+                  <div class="bind-bar" style="margin-top:6px">
+                    <el-select v-model="newWeightCard" size="small" placeholder="选择卡牌"
+                               style="width:200px" :disabled="weightSel==='@runtime'">
+                      <el-option v-for="c in draft.cards" :key="c.id" :value="c.id"
+                                 :label="c.id + '（' + c.name + '）'"></el-option>
+                    </el-select>
+                    <el-button size="small" :disabled="weightSel==='@runtime'"
+                               @click="addWeightItem">添加卡</el-button>
+                  </div>
+                </div>
+              </div>
+            
+                      </div>
+          </div>
+
           <div class="an-pane"
                v-show="analysisTab===cat.key" v-for="cat in activeCategories" :key="cat.key">
             <div class="ao-split">
@@ -1442,6 +1438,8 @@ body{
                 <div class="ao-side-h">
                   <span>{{ cat.name }}</span>
                   <span class="ao-cnt">{{ anObjs(cat).length }} 个对象 · {{ cat.items.length }} 个方法</span>
+                <span class="unfollowed" v-if="cat.key===analysisTab && unfollowed.total"
+                      :title="unfollowed.names.join('、')">{{ unfollowedText }}</span>
                 </div>
                 <div class="ao-list">
                   <div v-for="m in cat.items" :key="m.key" class="ao-group" :class="{empty: !anItems(cat,m).length}">
@@ -1698,6 +1696,9 @@ body{
 
         <div v-else class="wb-empty">该节点不能作为分析锚点（需选中某个一级配置节点）</div>
         </div><!-- /第 2 页 -->
+
+
+
 
        </div><!-- /strip -->
 

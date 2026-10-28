@@ -229,6 +229,37 @@ body{
   border-bottom:1px solid var(--panel);position:relative;z-index:1}
 .cfg-tab.on svg{color:var(--accent)}
 .cfg-pane{padding-top:14px}
+/* ── 参数骨架对照：卡牌的两种画法 + 保底的多态行 ───────────── */
+.bone-bar{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:6px 9px;
+  background:#f7f9fc;border:1px solid var(--line);border-radius:4px}
+.bone-bar .bone-lbl{font-size:10.5px;color:var(--ink-3);white-space:nowrap}
+.bone-bar .tmeta{flex:1;min-width:0;font-size:11px;color:var(--ink-3)}
+.bone-md{display:flex;gap:12px;align-items:flex-start}
+.bone-list{flex:0 0 220px;display:flex;flex-direction:column;gap:2px;
+  border:1px solid var(--line);border-radius:4px;overflow:hidden;background:#fff}
+.bone-item{display:flex;flex-direction:column;align-items:flex-start;gap:2px;
+  padding:7px 10px;border:0;background:transparent;text-align:left;cursor:pointer;font:inherit}
+.bone-item b{font-size:12px;color:var(--ink);font-weight:600}
+.bone-item span{font-size:10px;color:var(--ink-3)}
+.bone-item:hover{background:#f4f7fb}
+.bone-item.on{background:var(--accent-soft)}
+.bone-detail{flex:1;min-width:0;max-width:520px;border:1px solid var(--line);
+  border-radius:4px;padding:10px 12px;background:#fff}
+.bone-f{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.bone-f label{flex:0 0 60px;font-size:11.5px;color:var(--ink-2)}
+.bone-f .el-input,.bone-f .el-select,.bone-f .el-input-number{flex:1;min-width:0}
+.bone-add{display:block;width:100%;padding:7px 10px;border:0;border-top:1px dashed var(--line2);
+  background:#fbfcfe;color:var(--accent);font:inherit;font-size:11.5px;text-align:left;cursor:pointer}
+.bone-add:hover{background:#f2f6fd}
+.kv-block{align-items:flex-start}
+.kv-box{flex:1;min-width:0}
+.kv-row{display:flex;align-items:center;gap:6px;margin-bottom:5px}
+.kv-k{flex:0 0 52px;font-size:11px;color:var(--ink-3);text-align:right}
+.kv-newkey{flex:0 0 90px}
+.kv-readonly{flex:1;min-width:0;font-size:11.5px;color:var(--ink-2);line-height:1.6}
+.kv-hint{font-style:normal;font-size:10.5px;color:var(--ink-3);margin-left:6px}
+/* 数字统一左对齐：数字框默认居中，扫读时会跳 */
+.el-input-number .el-input__inner{text-align:left}
 
 
 /* ---------- 嵌入件（各归各家）：配置详情页里只显示与该 tag 相关的图 ---------- */
@@ -675,13 +706,54 @@ body{
           </div>
 
             <div class="cfg-pane" v-show="cfgTab==='cards'">
-              <el-table :data="draft.cards" size="small">
-                <el-table-column prop="id" label="id" width="110"></el-table-column>
-                <el-table-column prop="name" label="名称" min-width="140"></el-table-column>
-                <el-table-column prop="rarity" label="稀有度" width="90"></el-table-column>
-                <el-table-column prop="tags" label="tags" min-width="140"></el-table-column>
-                <el-table-column prop="pools" label="所属池" min-width="150"></el-table-column>
-              </el-table>
+              <div class="bone-bar">
+                <span class="bone-lbl">列表 + 详情</span>
+                <span class="tmeta">左边选卡，右边改这张卡的字段。标签是键值对；所属池由池配置推断，只读</span>
+              </div>
+              <div class="bone-md">
+                <div class="bone-list">
+                  <button v-for="c in draft.cards" :key="c.id" class="bone-item"
+                          :class="{on: cardSel===c.id}" @click="cardSel=c.id">
+                    <b>{{ c.name }}</b><span>{{ c.id }} · {{ c.rarity }}</span>
+                  </button>
+                </div>
+                <div class="bone-detail" v-if="cardById(cardSel)">
+                  <div class="bone-f"><label>id</label>
+                    <el-input :model-value="cardById(cardSel).id" size="small" disabled></el-input></div>
+                  <div class="bone-f"><label>名称</label>
+                    <el-input v-model="cardById(cardSel).name" size="small"></el-input></div>
+                  <div class="bone-f"><label>稀有度</label>
+                    <el-select v-model="cardById(cardSel).rarity" size="small">
+                      <el-option value="ssr" label="SSR"></el-option>
+                      <el-option value="sr" label="SR"></el-option>
+                      <el-option value="r" label="R"></el-option>
+                    </el-select></div>
+                  <div class="bone-f"><label>期望权重</label>
+                    <el-input-number v-model="cardById(cardSel).desire_weight" size="small"
+                                     :min="0" :step="0.1" :controls="false"></el-input-number></div>
+                  <div class="bone-f"><label>缺卡权重</label>
+                    <el-input-number v-model="cardById(cardSel).miss_cost_weight" size="small"
+                                     :min="0" :step="0.1" :controls="false"></el-input-number></div>
+                  <div class="bone-f kv-block"><label>标签</label>
+                    <div class="kv-box">
+                      <div class="kv-row" v-for="(v,k) in cardById(cardSel).tags" :key="k">
+                        <span class="kv-k">{{ k }}</span>
+                        <el-input v-model="cardById(cardSel).tags[k]" size="small"></el-input>
+                        <el-button size="small" text type="danger" @click="delTag(k)">✕</el-button>
+                      </div>
+                      <div class="kv-row">
+                        <el-input v-model="newTagKey" size="small" placeholder="键" class="kv-newkey"></el-input>
+                        <el-input v-model="newTagVal" size="small" placeholder="值"></el-input>
+                        <el-button size="small" @click="addTag">添加</el-button>
+                      </div>
+                    </div></div>
+                  <div class="bone-f"><label>多值标签</label>
+                    <span class="kv-readonly">{{ listTagsText(cardById(cardSel)) || '无' }}</span></div>
+                  <div class="bone-f"><label>所属池</label>
+                    <span class="kv-readonly">{{ cardById(cardSel).pools.join('、') }}
+                      <i class="kv-hint">由池配置中的卡牌引用推断，不可直接编辑</i></span></div>
+                </div>
+              </div>
             </div>
             <div class="cfg-pane" v-show="cfgTab==='resdef'">
               <el-table :data="draft.resDefs" size="small">
@@ -740,13 +812,42 @@ body{
                   <span>横轴＝距上次出货的累计抽数，纵轴＝该抽命中率（0–100%）。软保底段逐步抬升，到阈值起为 100%；基础段是贴着底的平台，所以另注 0.6%</span></div>
                 <gs-chart :spec="CHARTS.pity" :height="168"></gs-chart>
               </div>
-              <el-table :data="draft.pities" size="small">
-                <el-table-column prop="scope" label="适用稀有度" width="110"></el-table-column>
-                <el-table-column prop="type" label="类型" width="120"></el-table-column>
-                <el-table-column prop="threshold" label="阈值" width="80"></el-table-column>
-                <el-table-column prop="counter" label="计数器初始" width="110"></el-table-column>
-                <el-table-column prop="guaranteed" label="保证初始" width="100"></el-table-column>
-              </el-table>
+              <div class="bone-bar">
+                <span class="bone-lbl">列表 + 详情</span>
+                <span class="tmeta">左边选一条规则，右边改参数。类型决定参数集合，换类型会按新类型重建参数</span>
+              </div>
+              <div class="bone-md">
+                <div class="bone-list">
+                  <button v-for="(r,i) in draft.pities" :key="i" class="bone-item"
+                          :class="{on: pitySel===i}" @click="pitySel=i">
+                    <b>{{ r.type }}</b><span>{{ r.scope }} · {{ pityShape(r.type).length }} 个参数</span>
+                  </button>
+                  <button class="bone-add" @click="addPity">＋ 新增规则</button>
+                </div>
+                <div class="bone-detail" v-if="draft.pities[pitySel]">
+                  <div class="bone-f"><label>适用稀有度</label>
+                    <el-select v-model="draft.pities[pitySel].scope" size="small">
+                      <el-option value="ssr" label="SSR"></el-option>
+                      <el-option value="sr" label="SR"></el-option>
+                    </el-select></div>
+                  <div class="bone-f"><label>类型</label>
+                    <el-select v-model="draft.pities[pitySel].type" size="small"
+                               @change="onPityTypeChange(draft.pities[pitySel])">
+                      <el-option v-for="(shape,t) in PITY_SHAPES" :key="t" :value="t" :label="t"></el-option>
+                    </el-select></div>
+                  <div class="bone-f" v-for="f in pityShape(draft.pities[pitySel].type)" :key="f.k">
+                    <label>{{ f.label }}</label>
+                    <el-select v-if="f.t==='sel'" v-model="draft.pities[pitySel].p[f.k]" size="small">
+                      <el-option v-for="o in f.opts" :key="o" :value="o" :label="o"></el-option>
+                    </el-select>
+                    <el-switch v-else-if="f.t==='bool'" v-model="draft.pities[pitySel].p[f.k]"></el-switch>
+                    <el-input v-else-if="f.t==='txt'" v-model="draft.pities[pitySel].p[f.k]" size="small"></el-input>
+                    <el-input-number v-else v-model="draft.pities[pitySel].p[f.k]" size="small"
+                                     :min="f.min" :step="f.step || 1" :controls="false"></el-input-number>
+                  </div>
+                  <el-button size="small" text type="danger" @click="delPity">删除这条规则</el-button>
+                </div>
+              </div>
             </div>
             <div class="cfg-pane" v-show="cfgTab==='milestone'">
               <div class="embed">
@@ -1923,6 +2024,76 @@ const app = createApp({
     const subjectKind = ref('config');
     const analysisDatasetId = ref('ds1');
     const cfgTab = ref('cards');             // 配置详情的 tag，与 GUI 的 11 个标签页同名同序
+    /* 卡牌用「列表 + 详情」。标签是键值对（config_store.CardDefEntry.tags 是 Dict[str,str]），
+       所属池是从池配置里的卡牌引用推断出来的，只读。 */
+    const cardSel = ref('yayi');
+    const newTagKey = ref('');
+    const newTagVal = ref('');
+    function cardById(id) {
+      return (draft.cards || []).find(function (c) { return c.id === id; });
+    }
+    function addTag() {
+      const c = cardById(cardSel.value);
+      const k = newTagKey.value.trim();
+      if (!c || !k) return;
+      c.tags[k] = newTagVal.value;
+      newTagKey.value = '';
+      newTagVal.value = '';
+    }
+    function delTag(k) {
+      const c = cardById(cardSel.value);
+      if (c) delete c.tags[k];
+    }
+    function listTagsText(c) {
+      if (!c || !c.list_tags) return '';
+      return Object.keys(c.list_tags).map(function (k) {
+        return k + '：' + (c.list_tags[k] || []).join('、');
+      }).join('；');
+    }
+    /* 保底参数取自 BEHAVIOR_REGISTRY（core/pity.py）。真实 13 类，这里取 5 类示范。
+       列表只显示「类型 + 适用稀有度」，参数在右侧详情里，多态因此不落到表格列上。 */
+    const PITY_SHAPES = {
+      '区间软保底': [
+        { k: 'start', label: '起始抽数', t: 'num', min: 1, default: 80 },
+        { k: 'end', label: '结束抽数', t: 'num', min: 1, default: 90 },
+        { k: 'func', label: '爬升函数', t: 'sel', opts: ['linear'], default: 'linear' },
+      ],
+      '累加软保底': [
+        { k: 'start', label: '起始抽数', t: 'num', min: 1, default: 74 },
+        { k: 'increment', label: '每抽增量(%)', t: 'num', min: 0.1, step: 0.1, default: 6.0 },
+      ],
+      '分段软保底': [
+        { k: 'deltas', label: 'RLE 分段表', t: 'txt', default: '(73, 0.0) (17, 5.88)' },
+      ],
+      '硬保底': [
+        { k: 'threshold', label: '保底抽数', t: 'num', min: 1, default: 90 },
+      ],
+      '定轨保底': [
+        { k: 'fate_threshold', label: '命定值阈值', t: 'num', min: 0, default: 1 },
+        { k: 'switch_allowed', label: '允许中途切换', t: 'bool', default: true },
+        { k: 'switch_resets_progress', label: '切换后清零进度', t: 'bool', default: true },
+      ],
+    };
+    const pitySel = ref(0);
+    function pityShape(t) { return PITY_SHAPES[t] || []; }
+    /* 换类型时按新类型重建参数：这就是「联动」的最小演示。 */
+    function onPityTypeChange(row) {
+      const np = {};
+      pityShape(row.type).forEach(function (f) { np[f.k] = f.default; });
+      row.p = np;
+    }
+    function addPity() {
+      draft.pities.push({ scope: 'ssr', type: '硬保底', p: { threshold: 90 } });
+      pitySel.value = draft.pities.length - 1;
+    }
+    function delPity() {
+      draft.pities.splice(pitySel.value, 1);
+      pitySel.value = Math.max(0, pitySel.value - 1);
+    }
+    /* 卡牌的「所属池」候选：就是配置里已有的池名，不需要另建一份清单。 */
+    const poolNames = computed(function () {
+      return (draft.pools || []).map(function (x) { return x.name; });
+    });
     const poolSubTab = ref('pool');          // 「卡池管理」下的二级 tag：池 / 生命周期
     const analysisTab = ref(_demoP('tab') || 'gdr');
     const taskDrawer = ref(false);
@@ -1963,9 +2134,9 @@ const app = createApp({
         { name: '常驻池', type: '角色', pity: 'hard', rate: '0.6%', from: '第 0 天', until: '不下架' },
       ],
       pities: [
-        { scope: 'ssr', type: 'rotating', threshold: '90', counter: '0', guaranteed: 'false' },
-        { scope: 'ssr', type: 'targeted', threshold: '80', counter: '0', guaranteed: 'false' },
-        { scope: 'sr', type: 'soft_step', threshold: '10', counter: '8', guaranteed: 'false' },
+        { scope: 'ssr', type: '区间软保底', p: { start: 80, end: 90, func: 'linear' } },
+        { scope: 'ssr', type: '硬保底', p: { threshold: 90 } },
+        { scope: 'sr', type: '定轨保底', p: { fate_threshold: 1, switch_allowed: true, switch_resets_progress: true } },
       ],
       lifecycles: [
         { cond: 'pool_draws ≥ 200', act: 'switch_to：武器池 UP' },
@@ -1979,10 +2150,18 @@ const app = createApp({
         { res: '限时兑换券', expire: '随「武器池 UP」下架', act: 'convert_to 抽卡资源（每 1 换 160）' },
       ],
       cards: [
-        { id: 'yayi', name: '雷电芽衣', rarity: 'ssr', tags: '角色 / 雷', pools: '角色池 UP' },
-        { id: 'kiana', name: '琪亚娜', rarity: 'ssr', tags: '角色 / 火', pools: '常驻池' },
-        { id: 'sword1', name: '雷刀·芽衣', rarity: 'ssr', tags: '武器 / 太刀', pools: '武器池 UP' },
-        { id: 'mat1', name: '合成玉', rarity: 'sr', tags: '材料', pools: '全部' },
+        { id: 'yayi', name: '雷电芽衣', rarity: 'ssr',
+          tags: { 阵营: '雷', 类型: '角色' }, list_tags: { 来源: ['限定', 'UP'] },
+          desire_weight: 1.0, miss_cost_weight: 1.0, pools: ['角色池 UP'] },
+        { id: 'kiana', name: '琪亚娜', rarity: 'ssr',
+          tags: { 阵营: '火', 类型: '角色' }, list_tags: { 来源: ['常驻'] },
+          desire_weight: 1.0, miss_cost_weight: 1.0, pools: ['常驻池'] },
+        { id: 'sword1', name: '雷刀·芽衣', rarity: 'ssr',
+          tags: { 类型: '武器', 子类: '太刀' }, list_tags: { 来源: ['限定', 'UP'] },
+          desire_weight: 0.5, miss_cost_weight: 1.0, pools: ['武器池 UP'] },
+        { id: 'mat1', name: '合成玉', rarity: 'sr',
+          tags: { 类型: '材料' }, list_tags: {},
+          desire_weight: 0.2, miss_cost_weight: 0.5, pools: ['全部'] },
       ],
       resDefs: [
         { id: 'draw_resource', name: '抽卡资源', kind: '货币', init: '66420' },
@@ -2710,6 +2889,8 @@ const app = createApp({
       subject, subjectLabel, subjectSub, anchorLabel, anchorDatasets, curDataset,
       datasetOptions, excludedDatasets, anchorHint,
       canAnalyze, canRun, runDisabledReason, cfgTab, poolSubTab, activeCategories,
+      cardSel, newTagKey, newTagVal, addTag, delTag, listTagsText, cardById,
+      PITY_SHAPES, pityShape, onPityTypeChange, pitySel, addPity, delPity,
       catName, catCount, AN_ICONS,
       anStore, anObjs, anItems, anOpen, anToggleGroup, anSel, anSelect,
       anAdd, anCopy, anRemove, anLabel, anSummary, anStatusText, anCanRun, anNote,

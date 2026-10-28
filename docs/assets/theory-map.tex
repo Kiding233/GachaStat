@@ -1,0 +1,59 @@
+% 抽卡模拟与分析：核心图（TikZ 源码）
+% 编译：XeLaTeX（需要 ctex 宏包）。无 ctex 时把中文标签换成英文。
+% 记号：Gen = 生成；Emp = 经验化（经验测度）；Φ_* = 推前；T = 统计泛函。
+\documentclass[tikz,border=12pt]{standalone}
+\usepackage{ctex}
+\usepackage{amsmath,amssymb}
+\usetikzlibrary{positioning,arrows.meta,calc}
+
+\begin{document}
+\begin{tikzpicture}[
+  obj/.style={draw, rounded corners=2pt, align=center,
+              minimum height=9mm, inner sep=5pt, fill=blue!4},
+  arr/.style={->, thick, >=Stealth},
+  lab/.style={font=\footnotesize, align=center},
+  note/.style={font=\footnotesize, align=left},
+]
+
+\node[obj] (A) at (0,0)      {$(\theta,\pi,\tau)$};
+\node[obj] (B) at (3.6,0)    {$P\in\mathcal P(\Omega)$};
+\node[obj] (C) at (7.4,0)    {$Q\in\mathcal P(\mathcal Y)$};
+\node[obj] (D) at (11.4,0)   {$\hat Q_N\in\mathcal P(\mathcal Y)$};
+\node[obj] (E) at (14.4,0)   {$Z$};
+\node[obj] (Bp) at (3.6,-2.8) {$\hat P_N\in\mathcal P(\Omega)$};
+
+\draw[arr] (A) -- node[above,lab]{Gen}
+                   node[below,lab]{$K_\theta,\ \pi,\ \tau$} (B);
+\draw[arr] (B) -- node[above,lab]{$\Phi_*$}
+                   node[below,lab]{$Q=P\circ\Phi^{-1}$} (C);
+\draw[arr] (C) -- node[above,lab]{Emp}
+                   node[below,lab]{$\hat Q_N$} (D);
+\draw[arr] (D) -- node[above,lab]{$T$}
+                   node[below,lab]{$T(\hat Q_N)$} (E);
+\draw[arr] (B)  -- node[right,lab]{Emp} (Bp);
+\draw[arr] (Bp) -- node[below,lab,sloped]{$\Phi_*$} (D);
+
+\node[note, above=8pt of B]  {$\Phi:\Omega\to\mathcal Y$};
+\node[note, below=8pt of C]  {$\Phi_*:\mathcal P(\Omega)\to\mathcal P(\mathcal Y)$};
+\node[note, above=8pt of D]  {$T:\mathcal P(\mathcal Y)\to\mathcal Z$};
+
+\node[draw, rounded corners, fill=green!4, align=left,
+      anchor=north west, font=\footnotesize] at (-0.3,-4.4) {
+  \textbf{合法复合}\\[2pt]
+  $\Phi_2\circ\Phi_1:\ \Omega\to\mathcal Y_1\to\mathcal Y_2$\\
+  $h\circ\Phi:\ \Omega\to\mathcal Y\to\mathbb R$\\
+  $T\circ\Phi_*:\ \mathcal P(\Omega)\to\mathcal P(\mathcal Y)\to\mathcal Z$\\
+  $T\circ\Phi_*\circ\hat P_N:\ \text{样本}\to Z$
+};
+
+\node[draw, rounded corners, fill=orange!4, align=left,
+      anchor=north west, font=\footnotesize] at (7.6,-4.4) {
+  \textbf{方块交换}\\[2pt]
+  $\hat Q_N=\Phi_*\hat P_N
+   =\dfrac1N\sum_{i=1}^{N}\delta_{\Phi(X_i)}$\\[2pt]
+  $T(Q)$：估量\\
+  $T(\hat Q_N)$：统计量
+};
+
+\end{tikzpicture}
+\end{document}

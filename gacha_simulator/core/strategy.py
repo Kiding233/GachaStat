@@ -181,8 +181,15 @@ class StrategyContext:
         # 自行填 `sim`：`StrategyContext` 持有 `GachaState`（`self.state`），
         # 视图由它就地自产，与通道 A 共用同一 `GachaState` 源（§六 的「两通道必须
         # 共用同一 GachaState / `_initial_counts` 源」）。漏填即构造期 `TypeError`。
-        result = self._pity_engine.get_probabilities(
-            pool_id, self._pity_state, probs, self.state.sim_view())
+        # 2026-10-28（查询下一抽语义，审查修订版）：切到「下一抽」入口——
+        # 推演一次 counter 推进，不写 state、不消费随机数。
+        # 旁路池（excludes_all_pity）保底不生效：返回基础分布，与真实抽卡同口径
+        # （旁路判断留在策略层，引擎侧拿不到该事实）。
+        if getattr(pool, 'excludes_all_pity', False):
+            result = dict(probs)
+        else:
+            result = self._pity_engine.next_draw_probabilities(
+                pool_id, self._pity_state, probs, self.state.sim_view())
         self._pity_cache[pool_id] = result
         return result
 

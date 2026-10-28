@@ -68,6 +68,9 @@ class RetreatConfigBuilder:
         truncated.banner.banners = []
         for b in original_store.banner.banners:
             b_from_day = b.available_from // DAY if b.available_from is not None else 0
+            # 2026-10-28（E 面 F8）：既有口径是「起始日早于截断点的 banner 一律视为已消耗」，
+            # 该口径有测试钉住（test_truncate_permanent_banner_offset）。「长驻池在退路点
+            # 仍开放却被删」属口径待裁决项，本轮只登记、不改语义。
             if b_from_day < offset_day:
                 continue  # 该 banner 在退避点之前，截断
             pools = [

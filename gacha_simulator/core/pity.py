@@ -703,6 +703,9 @@ _validate_registry()
 # P64 S3-1：StateView 薄版（§3.10.3）+ 统一 Pity 骨架（§3.1.4）
 # ══════════════════════════════════════════════════════════════════
 
+_MISSING = object()
+
+
 class StateView:
     """限定在单个保底命名空间内的只读视图（§3.10.3；**S3 落薄版 / S9 收紧**）。
 
@@ -720,11 +723,18 @@ class StateView:
     的接线确认、`ctx.state` 通道的存量读取迁移（§3.10.3 的三处）与验收面。
     """
 
-    def __init__(self, state: 'PityState', name: str):
+    def __init__(self, state: 'PityState', name: str, overrides=None):
         self._state = state
         self._name = name
+        # 2026-10-28（查询下一抽语义，审查修订版）：覆盖值按 (namespace, key) 构造，
+        # 只影响本 view 自己的命名空间——裸键会同时注入 X_soft 等零件 view，
+        # 破坏「view 只暴露自身命名空间」的声明面。
+        self._overrides = overrides or {}
 
     def get(self, key, default=None):
+        _ov = self._overrides.get((self._name, key), _MISSING)
+        if _ov is not _MISSING:
+            return _ov
         return self._state.data.get(self._name, {}).get(key, default)
 
 
@@ -863,19 +873,25 @@ class Pity(PityBehavior):
         # ISSUE-407：零件命名空间 view **同批重建**（否则与 ISSUE-004 同一失效模式）。
         self._ns_views = {_ns: StateView(state, _ns) for _ns in self._namespaces}
 
-    def _view_for(self, part):
+    def _view_for(self, part, overrides=None):
         """零件级 view 取值（ISSUE-407）：声明了 `namespace` 的零件拿它自己的 view，
         其余拿默认 view。**遍历 `trackers` / `modifiers` 时一律经本方法，不得写死
         `self._view`。**
 
+        `overrides` 非空时返回**临时视图**（查询推演用；不写 state、不污染持久 view）。
+
         注意：Tracker 的 `advance` / `prepare` / `commit` / `did_reset` 形参是**原始
         `state`**（§3.1.1 协议表），故本方法只用于 Modifier 的 `view` 形参。
         """
+        if overrides:
+            _ns = getattr(part, 'namespace', None)
+            return StateView(self._state, _ns or self._name, overrides)
         return self._ns_views.get(getattr(part, 'namespace', None)) or self._view
 
     # ── N1 相位：before_draw ──
 
-    def before_draw(self, ctx: 'PityContext', readonly: bool = False) -> Dict[str, float]:
+    def before_draw(self, ctx: 'PityContext', readonly: bool = False,
+                   overrides=None) -> Dict[str, float]:
         """`is_active` 早退 → `advance` 循环 → **`prepare` 循环** → Modifier 链。
 
         `prepare` 相位（2026-10-10，裁决 6B′）位于 `advance` 之后、本保底 Modifier
@@ -955,7 +971,7 @@ class Pity(PityBehavior):
         for mod in self._modifiers:
             # ISSUE-407 / ISSUE-505：按零件命名空间取 view，**不得写死 `self._view`**
             # （声明了 `namespace` 的零件必须读到自己的命名空间）。
-            d = mod.compute_delta(self._view_for(mod), out, ctx)
+            d = mod.compute_delta(self._view_for(mod, overrides), out, ctx)
             if d is not None:
                 if checker is not None:
                     # 增量层：判在「p 与 δ 同时在手、尚未归一化」处（§3.13）。
@@ -1820,6 +1836,46 @@ class PityEngine:
             if new_probs is not None:
                 ctx.current = new_probs
 
+        return ctx.current
+
+    def next_draw_probabilities(self, pool_id: str, state: PityState,
+                                 base_probabilities: Dict[str, float],
+                                 sim: 'SimView') -> Dict[str, float]:
+        """查询「若现在对该池抽一抽」的首抽分布（下一抽语义，2026-10-28）。
+
+        与 `get_probabilities`（当前 counter 的只读分布）的区别：本入口把 counter 型
+        保底的计数器**推演 +1**，使 `hard(90)` 在 counter=89 时返回 100%。
+
+        **纯推演**：不写真实 `PityState`、不消费随机数——通过 `StateView` 的
+        `(namespace, key)` 覆盖值实现，沿用 `readonly` 链（`advance`/`prepare` 照旧早退）。
+        与 `get_probabilities` 同口径：不体现 `rotating_cr` 的随机拦截（M2 只读语义）；
+        不写 `ctx.invariants`（在四层覆盖边界之外）。
+        """
+        self._rebind_state(state)          # P75 纪律 4：带 state 的公开入口首行 rebind（只一次）
+        spec = self.pool_specs.get(pool_id)
+        if spec is None:
+            return _normalize_dist(base_probabilities)
+
+        draw_info = DrawInfo(
+            pool_id=pool_id, pool_instance_id=pool_id,
+            reward_id="", reward_rarity="", is_featured=False,
+            scope_cards=spec.scope_cards,
+            featured_cards=spec.featured_cards,
+            base_probabilities=base_probabilities,
+            rarity_rank=self._rarity_rank,
+        )
+        ctx = PityContext(draw=draw_info,
+                          current=_normalize_dist(base_probabilities),
+                          state=state, sim=sim)
+        for pname, bh in self._behaviors_for_pool(pool_id):
+            overrides = None
+            # counter 型：把「下一抽会推进的 +1」作为覆盖值（不写 state）。
+            if 'counter' in (getattr(bh, '_declared_keys', {}) or {}).get('trackers', ()):
+                _next = state.get(pname, 'counter', 0) + 1
+                overrides = {(pname, 'counter'): _next}
+            new_probs = bh.before_draw(ctx, readonly=True, overrides=overrides)
+            if new_probs is not None:
+                ctx.current = new_probs
         return ctx.current
 
     def before_draw(self, pool_id: str, state: PityState,

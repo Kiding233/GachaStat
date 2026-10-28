@@ -1025,19 +1025,20 @@ def test_channel_b_fills_sim_view():
     )
 
     seen = {}
-    orig = engine.get_probabilities
+    # 2026-10-28：通道 B 已切到「下一抽」入口 next_draw_probabilities。
+    orig = engine.next_draw_probabilities
 
     def spy(pool_id, st, base, sim):
         seen['sim'] = sim
         return orig(pool_id, st, base, sim)
 
-    engine.get_probabilities = spy
+    engine.next_draw_probabilities = spy
     try:
         result = ctx.get_pity_probabilities(pool.id)
     finally:
-        engine.get_probabilities = orig
+        engine.next_draw_probabilities = orig
 
-    assert 'sim' in seen, '通道 B 未走到 PityEngine.get_probabilities（夹具失效）'
+    assert 'sim' in seen, '通道 B 未走到 PityEngine.next_draw_probabilities（夹具失效）'
     sim = seen['sim']
     assert isinstance(sim, SimView),         f'通道 B 的 sim 实参须是 SimView，实测 {type(sim).__name__}'
     assert sim.owns('f1') == gacha_state.total_holding('f1') == 2,         'sim 须指向当场的那个 GachaState（含初始持有），不是另建的空 state'
@@ -1801,3 +1802,38 @@ def test_retired_dependent_is_not_revived_by_source():
     assert st.get('dep', '_retired', False) is True, st.data.get('dep')
     eng.after_draw('k.main', st, 'up', sim=sim)    # 源再次触发 → 不得复活
     assert st.get('dep', '_active', False) is False, st.data.get('dep')
+
+
+def test_next_draw_probabilities_pushes_counter_without_side_effects():
+    """2026-10-28：下一抽查询推演 counter+1，但不写 state、不消费随机数。"""
+    import random
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.pity import PityEngine, PoolPitySpec, compute_scope_mappings
+    from gacha_simulator.core.pity_primitives import PityState
+    from gacha_simulator.core.state import GachaState
+    from gacha_simulator.core.pool import Pool, Reward
+
+    pool = Pool(id='p', name='池', cost={'gem': 1}, rewards=[
+        (Reward(id='up', name='UP', extra_info={'rarity': 'ssr', 'featured': True}), 0.5),
+        (Reward(id='std', name='STD', extra_info={'rarity': 'ssr', 'featured': False}), 0.5),
+        (Reward(id='r1', name='R1', extra_info={'rarity': 'r', 'featured': False}), 0.5),
+        (Reward(id='r2', name='R2', extra_info={'rarity': 'r', 'featured': False}), 0.5),
+    ])
+    sc, fc = compute_scope_mappings(pool)
+    spec = PoolPitySpec(scope_cards=sc, featured_cards=fc, pity_names=('p',),
+                        ssr_ids={'up', 'std'}, featured_ids={'up'})
+    st = PityState()
+    eng = PityEngine({'k.main': spec},
+                     [PityDef(name='p', btype='hard', scope='ssr', threshold=2,
+                              counter_init=1)],
+                     state=st, rarity_rank={'ssr': 1, 'sr': 2, 'r': 3})
+    base = {'up': 0.25, 'std': 0.25, 'r1': 0.25, 'r2': 0.25}
+    before = st.to_dict()
+    rng_before = random.getstate()
+    probs = eng.next_draw_probabilities('k.main', st, base, GachaState().sim_view())
+    assert probs['up'] + probs['std'] == pytest.approx(1.0), probs
+    assert st.to_dict() == before, '查询不得写 state'
+    assert random.getstate() == rng_before, '查询不得消费随机数'
+    # 泄漏守卫：紧跟真实 before_draw，counter 只 +1（1→2，不是 3）
+    eng.before_draw('k.main', st, base, GachaState().sim_view())
+    assert st.get('p', 'counter') == 2

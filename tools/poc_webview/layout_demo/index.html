@@ -539,6 +539,9 @@ body{
 .ao-ibtn:disabled{opacity:.28;cursor:default}
 .ao-ibtn:disabled:hover{background:none;color:var(--ink-3)}
 .ao-params{padding:6px 10px 8px 24px;background:#fafbfd;border-top:1px solid #eef1f5}
+.grp-row{flex:1;min-width:0;display:flex;align-items:center;gap:2px}
+.grp-row .el-select{flex:1;min-width:0}
+.grp-row .el-button{padding:0 6px}
 .ao-params.locked{opacity:.5;pointer-events:none}
 .ao-p{display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap}
 .ao-p:last-child{margin-bottom:0}
@@ -1487,6 +1490,28 @@ body{
                           </span>
                         </div>
                         <div class="ao-params" :class="{locked: o.status==='running'}" v-show="o.expanded">
+                          <div class="ao-p">
+                            <label>目标卡组</label>
+                            <div class="grp-row">
+                              <el-select v-model="o.targetGroupId" size="small"
+                                         :disabled="o.status==='running'" style="flex:1;min-width:0">
+                                <el-option value="@runtime" label="〈继承自数据集运行时参数〉"></el-option>
+                                <el-option v-for="g in targetGroups" :key="g.id" :value="g.id" :label="g.name"></el-option>
+                              </el-select>
+                              <el-button size="small" text @click="anOpenGroup('target', o)">↗</el-button>
+                            </div>
+                          </div>
+                          <div class="ao-p">
+                            <label>权重组</label>
+                            <div class="grp-row">
+                              <el-select v-model="o.weightGroupId" size="small"
+                                         :disabled="o.status==='running'" style="flex:1;min-width:0">
+                                <el-option value="@runtime" label="〈继承自数据集运行时参数〉"></el-option>
+                                <el-option v-for="g in weightGroups" :key="g.id" :value="g.id" :label="g.name"></el-option>
+                              </el-select>
+                              <el-button size="small" text @click="anOpenGroup('weight', o)">↗</el-button>
+                            </div>
+                          </div>
                           <div class="ao-p" v-for="f in (m.fields || [])" :key="f.k"
                                :class="{bad: !!anFieldErr(o,f)}">
                             <label>{{ f.k }}</label>
@@ -3294,6 +3319,18 @@ const app = createApp({
        运行完成 → 运行时值写入本次参数，指针切到运行时；
        编辑 → 指针切到自定义；切回继承或运行时是无损的。 */
     const sharedParams = reactive({ alpha: 0.05, conf: 0.95 });
+    function anGroupLabel(id, groups) {
+      if (!id || id === '@runtime') return '〈继承自数据集运行时参数〉';
+      const g = (groups || []).find(function (x) { return x.id === id; });
+      return g ? g.name : id;
+    }
+    /* 跳到分析参数 tab 并选中该子 tag，同时定位到对象引用的组 */
+    function anOpenGroup(kind, o) {
+      analysisTab.value = 'params';
+      apSub.value = kind;
+      if (kind === 'target') targetSel.value = o.targetGroupId || '@runtime';
+      else weightSel.value = o.weightGroupId || '@runtime';
+    }
     /* 声明驱动：字段名 → 共享参数。命中即自动套三容器控件，
        不需要在每个方法的 fields 里逐个写 inheritKey。 */
     const SHARED_PARAM_MAP = {
@@ -3402,6 +3439,7 @@ const app = createApp({
       });
       const o = {
         id: 'ao' + (anNextId++), itemKey: it.key, params: params,
+        targetGroupId: '@runtime', weightGroupId: '@runtime',
         applied: JSON.parse(JSON.stringify(params)),
         result: null, status: 'new', expanded: false,
         warnings: [], error: null, retried: false, interrupted: false,
@@ -3683,7 +3721,7 @@ const app = createApp({
       anStore, anObjs, anItems, anOpen, anToggleGroup, anSel, anSelect,
       anAdd, anCopy, anRemove, anLabel, anSummary, anStatusText, anCanRun, anNote,
       anRun, anRunOne, anDispatch, anRetry, anReconnect, anFault,
-      sharedParams, SHARED_PARAM_MAP, anInheritKey, anParamSrc, anParamVal, anSetParam, anSwitchSrc, anSyncInherit,
+      sharedParams, SHARED_PARAM_MAP, anInheritKey, anGroupLabel, anOpenGroup, anParamSrc, anParamVal, anSetParam, anSwitchSrc, anSyncInherit,
       anSrcLabel, anSrcClass, anSrcTitle, unfollowed, unfollowedText,
       anFieldErr, anObjInvalid, anObjErrorCount,
       anRunnable, anInvalid, anFailed,

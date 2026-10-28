@@ -474,6 +474,16 @@ body{
    一个对象 = 方法 + 参数 + 结果，一个对象一份输出。左栏方法行常驻，
    空方法行就是新建入口；右栏只读结果。运行只让结果追上参数，重跑覆盖。
    K1 / H2 两版只换左栏的圆角与内缩，结构不变（demo 切换用）。 */
+.shared-bar{display:flex;align-items:center;gap:10px;margin:8px 0 0;
+  padding:6px 10px;background:#f7f9fc;border:1px solid var(--line);border-radius:4px}
+.shared-bar .shared-lbl{font-size:10.5px;color:var(--ink-3);white-space:nowrap}
+.shared-bar .shared-item{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--ink-2)}
+.src-wrap{flex:1;min-width:0}
+.src-tabs{display:flex;gap:2px;margin-top:3px}
+.src-tab{padding:1px 7px;border:1px solid var(--line);background:#fff;border-radius:3px;
+  font:inherit;font-size:10px;color:var(--ink-3);cursor:pointer}
+.src-tab.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+.src-tab:disabled{opacity:.45;cursor:default}
 .ao-split{display:flex;gap:12px;align-items:stretch;flex:1 1 auto;min-height:0}
 .ao-side{flex:0 0 300px;min-width:300px;display:flex;flex-direction:column;
   background:#fff;border:1px solid var(--line);border-radius:var(--radius);
@@ -1264,6 +1274,17 @@ body{
           </p>
           </template>
 
+          <!-- 分析参数：被多个方法共用的参数。改这里只同步仍指向继承的对象 -->
+          <div v-if="analysisTab !== 'dispatch'" class="shared-bar">
+            <span class="shared-lbl">分析参数</span>
+            <span class="shared-item">显著性 α
+              <el-input-number v-model="sharedParams.alpha" size="small" :min="0.01" :max="0.5"
+                               :step="0.01" :controls="false" style="width:76px"
+                               @change="anSyncInherit"></el-input-number>
+            </span>
+            <span class="tmeta">被多个方法共用；改动只同步仍指向继承的对象，选过自定义或运行时的对象不动</span>
+          </div>
+
           <div class="an-tabrow">
             <button class="an-tab" v-for="c in activeCategories" :key="c.key"
                     :class="{on: analysisTab===c.key}"
@@ -1351,6 +1372,30 @@ body{
                                                :disabled="o.status==='running'" size="small">
                               <el-checkbox v-for="opt in f.opts" :key="opt" :label="opt">{{ opt }}</el-checkbox>
                             </el-checkbox-group>
+                            <div v-else-if="f.t==='num' && f.inheritKey" class="src-wrap">
+                              <el-input-number :model-value="o.params[f.k]" size="small"
+                                               :min="f.min!==undefined?f.min:0" :max="f.max!==undefined?f.max:100000"
+                                               :step="f.step!==undefined?f.step:1" :controls="false"
+                                               :disabled="o.status==='running'"
+                                               @change="(v)=>anSetParam(o,f,v)"
+                                               style="width:100%"></el-input-number>
+                              <div class="src-tabs">
+                                <button class="src-tab"
+                                        :class="{on: anParamSrc(o,f).active==='inherit'}"
+                                        :disabled="o.status==='running'"
+                                        :title="'继承自分析参数：' + sharedParams[f.inheritKey]"
+                                        @click="anSwitchSrc(o,f,'inherit')">继承</button>
+                                <button class="src-tab"
+                                        :class="{on: anParamSrc(o,f).active==='custom'}"
+                                        :disabled="o.status==='running'"
+                                        @click="anSwitchSrc(o,f,'custom')">自定义</button>
+                                <button class="src-tab"
+                                        :class="{on: anParamSrc(o,f).active==='runtime'}"
+                                        :disabled="o.status==='running' || anParamSrc(o,f).runtime==null"
+                                        :title="anParamSrc(o,f).runtime!=null ? ('上次运行的值：' + anParamSrc(o,f).runtime) : '还没有运行过'"
+                                        @click="anSwitchSrc(o,f,'runtime')">运行时</button>
+                              </div>
+                            </div>
                             <el-input-number v-else-if="f.t==='num'" v-model="o.params[f.k]" size="small"
                                              :min="f.min!==undefined?f.min:0" :max="f.max!==undefined?f.max:100000"
                                              :step="f.step!==undefined?f.step:1" :controls="false"
@@ -1902,7 +1947,8 @@ const categories = [
   { key: 'risk', name: '风险分析', items: [
     { key: 'risk_var_cvar', name: 'VaR / CVaR', shape: 'sync', chart: 'bars',
       needsStream: true,
-      fields: [{ k: '显著性 α', t: 'num', v: 0.05, min: 0.01, max: 0.5, step: 0.01 },
+      fields: [{ k: '显著性 α', t: 'num', v: 0.05, min: 0.01, max: 0.5, step: 0.01,
+                 inheritKey: 'alpha' },
                { k: 'GDR 指标', t: 'sel', v: '简单目标达成率',
                  opts: ['简单目标达成率', '目标卡达成率(可达)', '加权满足度', '总卡数价值'] }] },
     { key: 'risk_worst_case', name: '最差情形分析', shape: 'sync', chart: 'bars',
@@ -3022,16 +3068,64 @@ const app = createApp({
       list.forEach(function (cat) { anStore[cat.key] = []; });
     });
 
+    /* ══ 参数三容器（2026-10-28 定稿）═══════════════════════════
+       自定义值 / 默认继承值 / 运行时值三个容器互不写入；
+       生效值是一个指针（active），指向其中一个。
+       运行完成 → 运行时值写入本次参数，指针切到运行时；
+       编辑 → 指针切到自定义；切回继承或运行时是无损的。 */
+    const sharedParams = reactive({ alpha: 0.05 });
+    function anParamSrc(o, f) {
+      return (o._src && o._src[f.k]) || { active: 'inherit', custom: null, runtime: null };
+    }
+    function anParamVal(o, f) {
+      const sv = f.inheritKey ? sharedParams[f.inheritKey] : f.v;
+      return (o._src && o._src[f.k]) ? o.params[f.k] : sv;
+    }
+    function anSetParam(o, f, v) {
+      const s = anParamSrc(o, f);
+      s.custom = v;
+      s.active = 'custom';
+      o.params[f.k] = v;
+    }
+    function anSwitchSrc(o, f, src) {
+      const s = anParamSrc(o, f);
+      if (src === 'runtime' && s.runtime == null) return;
+      if (src === 'custom' && s.custom == null) s.custom = o.params[f.k];
+      s.active = src;
+      if (src === 'inherit') o.params[f.k] = sharedParams[f.inheritKey];
+      else if (src === 'custom') o.params[f.k] = s.custom;
+      else o.params[f.k] = s.runtime;
+    }
+    /* 共享参数改动：只同步仍指向继承的对象，指向自定义/运行时的原样不动 */
+    function anSyncInherit() {
+      (activeCategories.value || []).forEach(function (cat) {
+        anObjs(cat).forEach(function (o) {
+          const it = anItem(cat, o);
+          (it && it.fields || []).forEach(function (f) {
+            if (!f.inheritKey) return;
+            const s = anParamSrc(o, f);
+            if (s.active === 'inherit') o.params[f.k] = sharedParams[f.inheritKey];
+          });
+        });
+      });
+    }
     function anMake(it, withResult) {
       const params = {};
+      const src = {};
       (it.fields || []).forEach(function (f) {
-        params[f.k] = Array.isArray(f.v) ? f.v.slice() : f.v;
+        if (f.inheritKey) {
+          params[f.k] = sharedParams[f.inheritKey];
+          src[f.k] = { custom: null, runtime: null, active: 'inherit' };
+        } else {
+          params[f.k] = Array.isArray(f.v) ? f.v.slice() : f.v;
+        }
       });
       const o = {
         id: 'ao' + (anNextId++), itemKey: it.key, params: params,
         applied: JSON.parse(JSON.stringify(params)),
         result: null, status: 'new', expanded: false,
         warnings: [], error: null, retried: false, interrupted: false,
+        _src: src,
       };
       if (withResult) { o.result = anResultOf(it); o.status = 'ok'; }
       return o;
@@ -3229,6 +3323,13 @@ const app = createApp({
             o.retried = true;
             return;
           }
+          /* 运行成功：本次生效值写入运行时容器，指针切到运行时 */
+          if (o._src) {
+            Object.keys(o._src).forEach(function (k) {
+              o._src[k].runtime = o.params[k];
+              o._src[k].active = 'runtime';
+            });
+          }
           if (it && it.shape === 'dispatch') dispatch(it);
           o.result = anResultOf(it);
           /* 形态 4：可继续警示，结果照出，块内挂黄条。 */
@@ -3298,6 +3399,7 @@ const app = createApp({
       anStore, anObjs, anItems, anOpen, anToggleGroup, anSel, anSelect,
       anAdd, anCopy, anRemove, anLabel, anSummary, anStatusText, anCanRun, anNote,
       anRun, anRunOne, anDispatch, anRetry, anReconnect, anFault,
+      sharedParams, anParamSrc, anParamVal, anSetParam, anSwitchSrc, anSyncInherit,
       anFieldErr, anObjInvalid, anObjErrorCount,
       anRunnable, anInvalid, anFailed,
       allPools, vulnPool, vulnOnly, vulnShown, vulnCur, vulnCount, vulnOverview,

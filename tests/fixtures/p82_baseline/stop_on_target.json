@@ -7,7 +7,7 @@
     "sim_start_date": "2026-09-12",
     "end_time": 14515200.0,
     "num_pools": 8,
-    "generated_at": 1793157477.9455776,
+    "generated_at": 1793191456.5843108,
     "wiring": "pre",
     "note": "P82 接线前基线（`_resolve_order` 的排序结果尚未接入概率管道）。对照口径见 scripts/p82_baseline.py 的 --verify 模式与 P64 §1.5。"
   },
@@ -1038,7 +1038,7 @@
       "draw_resource": 13120.0
     },
     "total_gained": {
-      "draw_resource": 11420.0,
+      "draw_resource": 11480.0,
       "exchange_currency": 258.0
     },
     "card_counts": {
@@ -1082,7 +1082,7 @@
     "iterations": 250,
     "warnings": [],
     "final_resources": {
-      "draw_resource": 53300.0,
+      "draw_resource": 53360.0,
       "exchange_currency": 258.0
     },
     "final_time": 14515200.0,
@@ -1124,7 +1124,7 @@
         "exchange_currency": 258.0
       },
       "pool_c8": {
-        "draw_resource": 53300.0,
+        "draw_resource": 53360.0,
         "exchange_currency": 258.0
       }
     },
@@ -1289,6 +1289,6 @@
     "strategy_name": "StopOnTargetStrategy",
     "strategy_key": "stop_on_target",
     "result_version": 3,
-    "generated_at": 1793157477.9455776
+    "generated_at": 1793191456.5843108
   }
 }

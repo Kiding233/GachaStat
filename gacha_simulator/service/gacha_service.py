@@ -591,9 +591,10 @@ class GachaService:
 
             elif _isinstance(action, _WaitAction):
                 rt_before = real_time
-                real_time += action.duration
-                state.real_time = real_time
-
+                # 2026-10-28（O5 §8.6 附带发现）：收益区间必须按**推进前**的时刻算。
+                # `ScheduleResourceGain.compute` 用 `state.real_time` 作区间起点、再加
+                # `elapsed_time` 作终点；此前先推进 `state.real_time` 再 compute，区间整体
+                # 后移一个 duration（实测：0 点等 9.5 天、每日 100，得 0 而非 900）。
                 rg = {}
                 if _resource_gain:
                     rg = _resource_gain.compute(action.duration, state)
@@ -602,6 +603,9 @@ class GachaService:
                     for k, v in rg.items():
                         total_gained[k] = total_gained.get(k, 0) + v
                         _pending_wait_gains[k] = _pending_wait_gains.get(k, 0) + v
+
+                real_time += action.duration
+                state.real_time = real_time
 
                 # ── 等待期纯时间条件评估（ISSUE-003）：仅 time_window 可能在此满足 ──
                 for b in active_banners:

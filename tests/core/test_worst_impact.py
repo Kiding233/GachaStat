@@ -959,13 +959,15 @@ def test_pity_coverage_golden_default_config():
         aggregates, checker.is_success, resource=analyzer._resource_name)
     worst_resource = dist.get_worst_case_resource('success', 0.05)
 
-    assert worst_resource == 3380.0, (
-        f'分子漂移：成功组 α=0.05 分位期望 3380，实际 {worst_resource}'
+    # 2026-10-28：等待期收益区间错位修复后，资源曲线整体上移（少算的那一段补回），
+    # 成功组 α=0.05 分位从 3380 变为 3440。这是有意修复，不是分子漂移。
+    assert worst_resource == 3440.0, (
+        f'分子漂移：成功组 α=0.05 分位期望 3440，实际 {worst_resource}'
         f'（n_failure={len(dist.failure_resources)}）')
     assert analyzer._get_pity_cost() == 14400, (
         f'分母漂移：期望 90 × 160 = 14400，实际 {analyzer._get_pity_cost()}')
-    assert analyzer._compute_pity_coverage(worst_resource) == pytest.approx(3380.0 / 14400.0), (
-        f'覆盖倍数漂移：期望 3380 / 14400 = 0.234722，'
+    assert analyzer._compute_pity_coverage(worst_resource) == pytest.approx(3440.0 / 14400.0), (
+        f'覆盖倍数漂移：期望 3440 / 14400 = 0.238889，'
         f'实际 {analyzer._compute_pity_coverage(worst_resource)}')
 
 

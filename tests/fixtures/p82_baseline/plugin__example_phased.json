@@ -7,7 +7,7 @@
     "sim_start_date": "2026-09-12",
     "end_time": 14515200.0,
     "num_pools": 8,
-    "generated_at": 1793157478.0394397,
+    "generated_at": 1793191456.8048267,
     "wiring": "pre",
     "note": "P82 接线前基线（`_resolve_order` 的排序结果尚未接入概率管道）。对照口径见 scripts/p82_baseline.py 的 --verify 模式与 P64 §1.5。"
   },
@@ -192,7 +192,7 @@
     ],
     "total_consumed": {},
     "total_gained": {
-      "draw_resource": 11420.0,
+      "draw_resource": 11480.0,
       "exchange_currency": 250.0
     },
     "card_counts": {},
@@ -206,7 +206,7 @@
     "iterations": 168,
     "warnings": [],
     "final_resources": {
-      "draw_resource": 66420.0,
+      "draw_resource": 66480.0,
       "exchange_currency": 250.0
     },
     "final_time": 14515200.0,
@@ -247,7 +247,7 @@
         "exchange_currency": 250.0
       },
       "pool_c8": {
-        "draw_resource": 66420.0,
+        "draw_resource": 66480.0,
         "exchange_currency": 250.0
       }
     },
@@ -323,6 +323,6 @@
     "strategy_name": "PhasedPlanStrategy",
     "strategy_key": "plugin/example_phased",
     "result_version": 3,
-    "generated_at": 1793157478.0394397
+    "generated_at": 1793191456.8048267
   }
 }

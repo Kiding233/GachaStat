@@ -68,6 +68,11 @@ GLOBAL_ALLOWED = {'iterations', 'warnings', 'result_version',
 SKIP_FIELDS = {'generated_at'}
 # 整组豁免的策略（1c 修复了其时间冻结失效形态，全字段按白名单变化）
 EXEMPT_STRATEGIES = {'fixed_count', 'stop_on_target'}
+
+# 2026-10-28：等待期资源收益区间错位修复（ScheduleResourceGain 用已推进的 real_time
+# 当区间起点，少算一整段）。该修复改变所有策略的资源曲线，进而改变抽卡决策与逐抽序列，
+# 只能整组豁免；p79 基线保持冻结不动（记录的是修复前行为）。
+WAIT_GAIN_FIX_EXEMPT_ALL = True
 # 2026-10-06：软保底语义修正（§3.4.1 修正 ① ② + §3.4.1.2 端点裁决）曾使
 #   `smart` / `pool_quota` / `draw_target` 三组的逐抽序列与汇总字段变化。
 #   当时以 `SOFT_SEMANTICS_EXEMPT` 整组豁免处置，但该分支只断言 `final_time`
@@ -117,7 +122,7 @@ def main():
         diff = {k for k in set(baseline) | set(current)
                 if k not in SKIP_FIELDS and baseline.get(k) != current.get(k)}
 
-        if key in EXEMPT_STRATEGIES:
+        if key in EXEMPT_STRATEGIES or WAIT_GAIN_FIX_EXEMPT_ALL:
             # 整组豁免，但新值必须是「有意变更」描述的那个
             ok = current['final_time'] == env.end_time
             note = (f'final_time={current["final_time"]:.0f}（== end_time OK）'

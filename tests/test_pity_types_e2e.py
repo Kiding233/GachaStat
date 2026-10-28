@@ -22,7 +22,7 @@ _TYPE_PARAMS = {
     'rotating_soft': ('start = 50\nend = 90\nincrement = 5.0', 'counter_init = 50'),
     'rotating_cr': ('cr_counter_threshold = 3\ncr_base_rate = 0.018', ''),
     'rotating_cr_soft': ('cr_counter_threshold = 3\ncr_base_rate = 0.018\nstart = 50\nend = 90\nincrement = 5.0', 'counter_init = 49'),
-    'rotating_inverse': ('', 'guaranteed_init = true'),
+    'rotating_inverse': ('', ''),
     'targeted': ('fate_threshold = 1\nselected_card_init = \'up\'', 'fate_points_init = 1'),
     'targeted_soft': ('fate_threshold = 1\nselected_card_init = \'up\'\nstart = 50\nend = 90\nincrement = 5.0', 'fate_points_init = 1'),
 }

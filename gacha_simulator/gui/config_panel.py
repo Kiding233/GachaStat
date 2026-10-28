@@ -1435,6 +1435,10 @@ class ConfigPanel(QWidget):
 
     def _flush_banner_current_detail(self):
         """从右栏基础字段读取 → 写回 _banner_defs[current]（仿 _flush_pity_current_detail）。"""
+        # 2026-10-28（04-问题 问-6）：刷新期回填不得回写定义——
+        # 与 _flush_pity_current_detail 等处同口径（此前漏守卫，刷新会覆盖用户编辑）。
+        if self._refreshing:
+            return
         bidx = self._current_banner_row
         if bidx < 0 or bidx >= len(self._banner_defs):
             return
@@ -2733,6 +2737,10 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
 
     def _flush_milestone_current_detail(self):
         """从右侧控件读取当前值 → 实时写回 self._milestone_defs[row]。"""
+        # 2026-10-28（04-问题 问-6）：刷新期回填不得回写定义——
+        # 与 _flush_pity_current_detail 等处同口径（此前漏守卫，刷新会覆盖用户编辑）。
+        if self._refreshing:
+            return
         # REVIEW-R1-FIX: ISSUE-001 —— 读 _current_milestone_row（追踪的旧行）而非 currentRow()
         row = self._current_milestone_row
         if row < 0 or row >= len(self._milestone_defs):
@@ -5451,6 +5459,10 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
 
     def _flush_resource_detail(self):
         """从右侧控件读取当前值 → 写回 self.resource_defs[idx]。"""
+        # 2026-10-28（04-问题 问-6）：刷新期回填不得回写定义——
+        # 与 _flush_pity_current_detail 等处同口径（此前漏守卫，刷新会覆盖用户编辑）。
+        if self._refreshing:
+            return
         if self._current_resource_idx < 0 or self._current_resource_idx >= len(self.resource_defs):
             return
         res = self.resource_defs[self._current_resource_idx]
@@ -5874,6 +5886,10 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
 
     def _flush_current_detail(self):
         """从右侧控件读取当前值 → 写回 self._card_defs[idx]"""
+        # 2026-10-28（04-问题 问-6）：刷新期回填不得回写定义——
+        # 与 _flush_pity_current_detail 等处同口径（此前漏守卫，刷新会覆盖用户编辑）。
+        if self._refreshing:
+            return
         if self._current_card_idx < 0 or self._current_card_idx >= len(self._card_defs):
             return
         card = self._card_defs[self._current_card_idx]

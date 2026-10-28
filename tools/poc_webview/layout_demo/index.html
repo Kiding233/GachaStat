@@ -478,12 +478,15 @@ body{
   padding:6px 10px;background:#f7f9fc;border:1px solid var(--line);border-radius:4px}
 .shared-bar .shared-lbl{font-size:10.5px;color:var(--ink-3);white-space:nowrap}
 .shared-bar .shared-item{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--ink-2)}
-.src-wrap{flex:1;min-width:0}
-.src-tabs{display:flex;gap:2px;margin-top:3px}
-.src-tab{padding:1px 7px;border:1px solid var(--line);background:#fff;border-radius:3px;
-  font:inherit;font-size:10px;color:var(--ink-3);cursor:pointer}
-.src-tab.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:600}
-.src-tab:disabled{opacity:.45;cursor:default}
+.src-row{flex:1;min-width:0;display:flex;align-items:center;gap:6px}
+.src-tag{padding:1px 7px;border:1px solid var(--line);background:#fff;border-radius:3px;
+  font:inherit;font-size:10px;color:var(--ink-3);cursor:pointer;white-space:nowrap}
+.src-tag.inherit{color:var(--ink-3)}
+.src-tag.custom{color:#2f6fd0;border-color:#c9d9f2;background:#f2f7ff}
+.src-tag.runtime{color:#2f8f5b;border-color:#c6e6d4;background:#f1fbf5}
+.src-tag.diverged{color:#b06a00;border-color:#f0dcb0;background:#fff8ec}
+.unfollowed{font-size:10.5px;color:#b06a00;cursor:default;
+  border-bottom:1px dashed #e5c98a;white-space:nowrap}
 .ao-split{display:flex;gap:12px;align-items:stretch;flex:1 1 auto;min-height:0}
 .ao-side{flex:0 0 300px;min-width:300px;display:flex;flex-direction:column;
   background:#fff;border:1px solid var(--line);border-radius:var(--radius);
@@ -1282,7 +1285,10 @@ body{
                                :step="0.01" :controls="false" style="width:76px"
                                @change="anSyncInherit"></el-input-number>
             </span>
-            <span class="tmeta">被多个方法共用；改动只同步仍指向继承的对象，选过自定义或运行时的对象不动</span>
+            <span class="unfollowed" v-if="unfollowed.total"
+                  :title="unfollowed.names.join('、')">{{ unfollowedText }}</span>
+            <span class="tmeta" v-else>全部跟随</span>
+            <span class="tmeta">改动只同步仍指向继承的对象，选过自定义或运行时的对象不动</span>
           </div>
 
           <div class="an-tabrow">
@@ -1372,29 +1378,29 @@ body{
                                                :disabled="o.status==='running'" size="small">
                               <el-checkbox v-for="opt in f.opts" :key="opt" :label="opt">{{ opt }}</el-checkbox>
                             </el-checkbox-group>
-                            <div v-else-if="f.t==='num' && f.inheritKey" class="src-wrap">
+                            <div v-else-if="f.t==='num' && f.inheritKey" class="src-row">
                               <el-input-number :model-value="o.params[f.k]" size="small"
                                                :min="f.min!==undefined?f.min:0" :max="f.max!==undefined?f.max:100000"
                                                :step="f.step!==undefined?f.step:1" :controls="false"
                                                :disabled="o.status==='running'"
                                                @change="(v)=>anSetParam(o,f,v)"
-                                               style="width:100%"></el-input-number>
-                              <div class="src-tabs">
-                                <button class="src-tab"
-                                        :class="{on: anParamSrc(o,f).active==='inherit'}"
-                                        :disabled="o.status==='running'"
-                                        :title="'继承自分析参数：' + sharedParams[f.inheritKey]"
-                                        @click="anSwitchSrc(o,f,'inherit')">继承</button>
-                                <button class="src-tab"
-                                        :class="{on: anParamSrc(o,f).active==='custom'}"
-                                        :disabled="o.status==='running'"
-                                        @click="anSwitchSrc(o,f,'custom')">自定义</button>
-                                <button class="src-tab"
-                                        :class="{on: anParamSrc(o,f).active==='runtime'}"
-                                        :disabled="o.status==='running' || anParamSrc(o,f).runtime==null"
-                                        :title="anParamSrc(o,f).runtime!=null ? ('上次运行的值：' + anParamSrc(o,f).runtime) : '还没有运行过'"
-                                        @click="anSwitchSrc(o,f,'runtime')">运行时</button>
-                              </div>
+                                               style="flex:1;min-width:0"></el-input-number>
+                              <el-dropdown trigger="click" :disabled="o.status==='running'"
+                                           @command="(c)=>anSwitchSrc(o,f,c)">
+                                <button class="src-tag" :class="anSrcClass(o,f)"
+                                        :title="anSrcTitle(o,f)">{{ anSrcLabel(o,f) }}</button>
+                                <template #dropdown>
+                                  <el-dropdown-menu>
+                                    <el-dropdown-item command="inherit">
+                                      继承（{{ sharedParams[f.inheritKey] }}）</el-dropdown-item>
+                                    <el-dropdown-item command="custom">
+                                      自定义（{{ anParamSrc(o,f).custom==null ? '未设置' : anParamSrc(o,f).custom }}）</el-dropdown-item>
+                                    <el-dropdown-item command="runtime"
+                                                      :disabled="anParamSrc(o,f).runtime==null">
+                                      运行时（{{ anParamSrc(o,f).runtime==null ? '未运行' : anParamSrc(o,f).runtime }}）</el-dropdown-item>
+                                  </el-dropdown-menu>
+                                </template>
+                              </el-dropdown>
                             </div>
                             <el-input-number v-else-if="f.t==='num'" v-model="o.params[f.k]" size="small"
                                              :min="f.min!==undefined?f.min:0" :max="f.max!==undefined?f.max:100000"
@@ -3097,6 +3103,53 @@ const app = createApp({
       else o.params[f.k] = s.runtime;
     }
     /* 共享参数改动：只同步仍指向继承的对象，指向自定义/运行时的原样不动 */
+    const unfollowedText = computed(function () {
+      const u = unfollowed.value;
+      if (!u.total) return '';
+      const parts = [];
+      if (u.runtime) parts.push(u.runtime + ' 运行时');
+      if (u.custom) parts.push(u.custom + ' 自定义');
+      return u.total + ' 项未跟随（' + parts.join(' / ') + '）';
+    });
+    function anSrcLabel(o, f) {
+      const a = anParamSrc(o, f).active;
+      return a === 'inherit' ? '继承' : (a === 'custom' ? '已改' : '运行时');
+    }
+    function anSrcClass(o, f) {
+      const s = anParamSrc(o, f);
+      const shared = sharedParams[f.inheritKey];
+      /* 分叉：当前生效值与继承值不同时才提示，同步时不打扰 */
+      const diverged = s.active !== 'inherit' && o.params[f.k] !== shared;
+      return (s.active === 'inherit' ? 'inherit' : (s.active === 'custom' ? 'custom' : 'runtime'))
+        + (diverged ? ' diverged' : '');
+    }
+    function anSrcTitle(o, f) {
+      const s = anParamSrc(o, f);
+      const parts = ['继承 ' + sharedParams[f.inheritKey]];
+      if (s.custom != null) parts.push('自定义 ' + s.custom);
+      if (s.runtime != null) parts.push('运行时 ' + s.runtime);
+      return parts.join(' / ');
+    }
+    /* 未跟随：指针不在继承、且生效值与继承值不同 */
+    const unfollowed = computed(function () {
+      const res = { total: 0, runtime: 0, custom: 0, names: [] };
+      const cat = (activeCategories.value || []).find(function (c) { return c.key === analysisTab.value; });
+      if (!cat) return res;
+      anObjs(cat).forEach(function (o) {
+        const it = anItem(cat, o);
+        (it && it.fields || []).forEach(function (f) {
+          if (!f.inheritKey) return;
+          const s = anParamSrc(o, f);
+          if (s.active === 'inherit') return;
+          if (o.params[f.k] === sharedParams[f.inheritKey]) return;
+          res.total += 1;
+          if (s.active === 'runtime') res.runtime += 1;
+          else if (s.active === 'custom') res.custom += 1;
+          if (res.names.indexOf(anLabel(cat, o)) < 0) res.names.push(anLabel(cat, o));
+        });
+      });
+      return res;
+    });
     function anSyncInherit() {
       (activeCategories.value || []).forEach(function (cat) {
         anObjs(cat).forEach(function (o) {
@@ -3400,6 +3453,7 @@ const app = createApp({
       anAdd, anCopy, anRemove, anLabel, anSummary, anStatusText, anCanRun, anNote,
       anRun, anRunOne, anDispatch, anRetry, anReconnect, anFault,
       sharedParams, anParamSrc, anParamVal, anSetParam, anSwitchSrc, anSyncInherit,
+      anSrcLabel, anSrcClass, anSrcTitle, unfollowed, unfollowedText,
       anFieldErr, anObjInvalid, anObjErrorCount,
       anRunnable, anInvalid, anFailed,
       allPools, vulnPool, vulnOnly, vulnShown, vulnCur, vulnCount, vulnOverview,

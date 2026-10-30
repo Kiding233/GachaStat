@@ -2,7 +2,7 @@
 
 > 定位：记号索引、类型表、核心图的 TikZ 源码。
 > 图的可编译文件：[theory-map.tex](../assets/theory-map.tex)；等价 SVG：[theory-map.svg](../assets/theory-map.svg)。
-> 状态：2026-10-31 记号表与类型表已按 00 至 03 的新记号更新；`theory-map.tex` 已按 C.3 更新，SVG 待重新生成后同步。
+> 状态：2026-10-31 记号表与类型表已按 00 至 03 的新记号更新；`theory-map.tex` 与 `theory-map.svg` 已同步到新链。SVG 由 `tools/theory_map_svg.py` 生成，`.tex` 为 LaTeX 源。
 
 ---
 
@@ -168,8 +168,8 @@ $$
 
 ## C.5 维护
 
-1. 改图先改 `.tex`，再同步 SVG 与本文源码。
+1. 改图先改 `.tex` 与 `tools/theory_map_svg.py`，再同步 SVG 与本文源码。
 2. 记号新增时补 C.1 与 [00-总纲 §0.5](00-总纲.md#05-记号)。
 3. 图的类型关系是硬约束，不因展示方便而改。
 4. 图的中文标签只在图例与正文解释，链上统一用拉丁符号。
-5. 【待办】`theory-map.svg` 仍是旧图；`docs/assets/theory-map.tex` 已按 C.3 更新。当前环境没有 LaTeX 引擎，SVG 暂不重绘。
+5. SVG 由 `tools/theory_map_svg.py` 生成；`.tex` 为 LaTeX 源。两者均已按 C.3 更新。

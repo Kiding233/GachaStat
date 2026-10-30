@@ -69,7 +69,7 @@ git clone --depth 1 https://github.com/OneBST/GGanalysis.git "$env:TEMP\GGanalys
 
 ---
 
-## 2. 表示层：`FiniteDist` 与两个二元运算
+## 2. 路径映射层：`FiniteDist` 与两个二元运算
 
 ### 2.1 对象【事实】
 
@@ -92,10 +92,10 @@ git clone --depth 1 https://github.com/OneBST/GGanalysis.git "$env:TEMP\GGanalys
 
 `__pow__` 的分布指数分支有一处需要注意：`if pow_times[i] == 0: continue`（`distribution_1d.py:520-521`）会**丢掉 $P(K=0)$ 的质量**。因此 `a ** O` 只有在 $\mathrm{supp}(O)\subseteq\{1,2,\dots\}$ 时才是概率测度；否则结果是一个质量小于 1 的次概率测度。抽卡层的 overlay 分布恰好都以 1 为最小支撑（每层至少消耗一个下游单位），所以层内使用是安全的，但这是一个必须写进不变式的隐含前提【推导】。
 
-### 2.3 表示层的问题【事实加推导】
+### 2.3 路径映射层的问题【事实加推导】
 
 1. **`exp`/`var` 可以是断言值而非导出值。** `BernoulliLayer._forward` 末尾直接写 `output_dist.exp = output_E; output_dist.var = output_D`（`gacha_layers.py:135-136`），`PityLayer`、`MarkovLayer`、`CouponCollectorLayer` 同样如此（`gacha_layers.py:70-71, 195-196, 386-388`）。因此对象状态是三元组（数组，期望，方差），三者可以不互相一致；`calc_dist_attribution` 的 `p_sum` 检查在层内被绕过。
-2. **`__getattr__` 对未知属性返回 `None` 而不是抛 `AttributeError`**（`distribution_1d.py:342-362` 无兜底分支）。我实测 `hasattr(fd, "no_such_attr") == True` 且取值为 `None`。任何拼写错误都会静默变成 `None`，这是一个真实的表示层风险，也是第 5.3 节那个截断 bug 的直接成因。
+2. **`__getattr__` 对未知属性返回 `None` 而不是抛 `AttributeError`**（`distribution_1d.py:342-362` 无兜底分支）。我实测 `hasattr(fd, "no_such_attr") == True` 且取值为 `None`。任何拼写错误都会静默变成 `None`，这是一个真实的路径映射层风险，也是第 5.3 节那个截断 bug 的直接成因。
 3. **分布本身是截断的。** 对无限支撑层（伯努利、集齐），数组只保留到某个截断长度，尾部质量被丢弃且不归一化。我实测 `PityBernoulliModel(PITY_5STAR, 1/3)(1)` 的数组总和为 `0.99999999999857`（尾部质量 $1.4\times10^{-12}$），而 `exp` 属性仍是解析值 `186.891996`。
 
 ---
@@ -405,7 +405,7 @@ $$
 
 **层代数能否写成组合律**：能，且有两个层次。等待时间层是单子 $(\mathcal M,\circledast,\delta_1)$ 的作用（命题 L2）；层栈是它的自由积 $\Phi_{O_m}\circ\cdots\circ\Phi_{O_1}$。这与本项目 P64 的保底算子复合（作用在单抽概率向量上）是**不同的两个代数**，不能混写在一个“层代数”标题下【推导】。
 
-### 6.2 表示层：$F_T$、$F_G$ 与计数对偶【推导】
+### 6.2 路径映射层：$F_T$、$F_G$ 与计数对偶【推导】
 
 GGanalysis 的输出就是首达时间或 $k$ 次到达时间的**完整分布**，不是矩：
 
@@ -413,7 +413,7 @@ $$
 T^{(k)}=\inf\{t:N_t\ge k\},\qquad N_t=\#\{\text{目标在 }1..t\text{ 出现}\},
 $$
 
-$k=1$ 时 $T^{(1)}=\inf\{t:\text{目标达成}\}$，正是本项目表示层的首达时间。取 $G=T^{(k)}$（或 $G=-T^{(k)}$ 统一方向），则 $F_G=F_{T^{(k)}}$，GGanalysis 直接给出 $F_G$，**绕过 Emp 层**。这在项目的主链路上是一个“跳过 $\hat Q_N$”的精确分支：它给的是 $Q$，不是 $\hat Q_N$。
+$k=1$ 时 $T^{(1)}=\inf\{t:\text{目标达成}\}$，正是本项目路径映射层的首达时间。取 $G=T^{(k)}$（或 $G=-T^{(k)}$ 统一方向），则 $F_G=F_{T^{(k)}}$，GGanalysis 直接给出 $F_G$，**绕过 Emp 层**。这在项目的主链路上是一个“跳过 $\hat Q_N$”的精确分支：它给的是 $Q$，不是 $\hat Q_N$。
 
 第二个输出族是固定抽数的计数分布 $P(N_n=k)$。两者由点过程对偶连接：
 

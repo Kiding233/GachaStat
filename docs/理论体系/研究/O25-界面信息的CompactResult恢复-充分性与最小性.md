@@ -2,9 +2,9 @@
 
 > 状态：工作稿，2026-10-28
 > 范围：把「GUI/WebUI 各分析面板展示的信息能否由 `CompactResult` 恢复」写成一个可证明的命题，给出充分性定理、最小充分集及其极小性/最小性证明、计算量对比表，以及诚实的不可恢复清单。不改代码与既有文档。
-> 依据：`gacha_simulator/core/result_types.py`（32 字段）、`core/collector.py`（写入点）、`core/streaming.py`（17 键聚合与两条提取器）、`core/gdr.py`（21 条 GDR 与累积路径）、`core/process_trace.py`、`core/vulnerability.py`、`core/worst_impact.py`、`gui/*.py`、`webui/*.py`、`tests/fixtures/` 金标。与 [O3](O3-压缩充分性.md) 共用记号并显式对齐。
+> 依据：`gacha_simulator/core/result_types.py`（32 字段）、`core/collector.py`（写入点）、`core/streaming.py`（17 键聚合与两条提取器）、`core/gdr.py`（21 条 GDR 与累积轨道）、`core/process_trace.py`、`core/vulnerability.py`、`core/worst_impact.py`、`gui/*.py`、`webui/*.py`、`tests/fixtures/` 金标。与 [O3](O3-压缩充分性.md) 共用记号并显式对齐。
 > 标记：【定理】已证；【命题】已证但规模较小或依赖已声明的实现事实；【引理】证明中的构件；【反例】构造性否证并附实测输出；【事实】可在代码、金标或探针中核对；【推测】尚无充分证据。**定义与约定不加标记**（它们是记号而非结论）。O3 用的【推导】在本系列拆成前三类，不留独立类别。
-> **编号（2026-10-28 用户裁定：按顺序排列）**：`docs/理论体系/05-验证与议程.md` §5.4 与 [02-路径映射](../02-路径映射.md) §2.7 已把 **O4 分配给「GDR 空间的最小公理集」**，且 05 §5.7 规定「新增开放问题先编号 O25 起，不插入已有编号」。本文按任务要求落在 `O25-...` 文件名下，但正文自称 **O25**，两者语义不同，建议改名 **O25-界面信息的CompactResult恢复**（见 §8.3 待裁决 1）。
+> **编号（2026-10-28 用户裁定：按顺序排列）**：`docs/理论体系/05-验证与议程.md` §5.4 与 [02-轨道映射](../02-轨道映射.md) §2.7 已把 **O4 分配给「GDR 空间的最小公理集」**，且 05 §5.7 规定「新增开放问题先编号 O25 起，不插入已有编号」。本文按任务要求落在 `O25-...` 文件名下，但正文自称 **O25**，两者语义不同，建议改名 **O25-界面信息的CompactResult恢复**（见 §8.3 待裁决 1）。
 
 ---
 
@@ -22,7 +22,7 @@ $$
 
 3. **【定理】等价意义必须是「逐样本数值相等」，不能放宽到「分布相等」。** 面板显示的是同一份数据集的**经验**分布与**逐样本**散点，两个同分布但实现不同的数据集给出的经验均值或散点不同（命题 1.1）。位级相等在原则上不成立（浮点加法非结合，02 §2.5.5）。
 
-4. **【事实】当前实现的聚合投影 `\Phi_{\mathrm{agg}}` 已不是充分集。** 17 键缺 `initial_counts`（2026-10-28 新增）与 `pool_types`。实测同一份「初始已持有 1 张目标卡」的数据，compact 路径目标达成率 `1.0`，聚合路径 `0.0`。这是可恢复性缺口，不是显示问题。
+4. **【事实】当前实现的聚合投影 `\Phi_{\mathrm{agg}}` 已不是充分集。** 17 键缺 `initial_counts`（2026-10-28 新增）与 `pool_types`。实测同一份「初始已持有 1 张目标卡」的数据，compact 轨道目标达成率 `1.0`，聚合轨道 `0.0`。这是可恢复性缺口，不是显示问题。
 
 5. **【事实】「最小集 + 重算」在存储上不经济。** `\Phi_{\min}` 已包含 6 个 `O(T)` 的逐抽列，删去 `O(P+C)` 的聚合量不改变渐近空间（命题 5.1）。最小集的真正价值是接口契约与下界证明；值得保留的冗余是**聚合量与数据集层缓存**，它把 `O(N\cdot T)` 的重放降为 `O(N)` 的读取（实测 217.8 µs 对 0.08 µs，累积快照 1.12 ms 对 0.08 µs）。
 
@@ -74,7 +74,7 @@ $$
 
 | 层 | 对象 | 规模 | 代码位置 |
 |----|------|------|----------|
-| L1 路径 | `\omega\in\Omega`，一次模拟 | `O(T)` | `service/gacha_service.py:343` |
+| L1 轨道 | `\omega\in\Omega`，一次模拟 | `O(T)` | `service/gacha_service.py:343` |
 | L2 表示 | `y=\Phi_{\mathrm{full}}(\omega)\in\mathcal Y` | 32 字段，`O(T)` | `core/result_types.py:13` |
 | L3 数据集 | `D=(y_1,\dots,y_N;\ \psi)` | `O(N\cdot T)` | `core/result_store.py:81` |
 
@@ -84,7 +84,7 @@ $$
 
 O3 把侧信息分 S1/S2/S3，本文沿用并补「UI 参数」类，因为界面族依赖一批只有界面才知道的量：
 
-| 类 | 内容 | 来源 | 随样本变 | 随路径变 |
+| 类 | 内容 | 来源 | 随样本变 | 随轨道变 |
 |----|------|------|----------|----------|
 | `\psi_{\mathrm{spec}}` | `target_specs`、`ssr_ids`、三种权重、`weapon_character_map`、`resource_id` | 用户分析设置 | 否 | 否 |
 | `\psi_{\theta}` | `store`（池类型、开放日历、成本、资源定义）、`pool_end_times`、`initial_resources`、`t_0` | `ConfigStore` | 否 | 否 |
@@ -192,7 +192,7 @@ $$
 
 | 编号 | 界面项 | 逐样本核读集 | 侧信息 | 聚合算子 | 恢复复杂度 |
 |------|--------|--------------|--------|----------|------------|
-| T1 | 时间序列（20 条随机样本路径） | `A` | `target_specs` 加随机数 | 随机子样本 | `O(T)`，非确定（R4） |
+| T1 | 时间序列（20 条随机样本轨道） | `A` | `target_specs` 加随机数 | 随机子样本 | `O(T)`，非确定（R4） |
 | T2 | 时间热力图（达成率/资源/SSR 三行） | `A`, `K`, `G` | `initial_resources`, `n_heatmap_bins`, `ssr_ids` | 分箱直方图累加 | `O(N\cdot T\cdot\text{bins})` |
 | T3 | 3D 瀑布图 | `A` | `target_specs` | 时间步分箱 | `O(N\cdot T)` |
 | T4 | 2D 压缩瀑布图 | `A` | 同上 | 同上 | 同上 |
@@ -252,7 +252,7 @@ $$
 
 **引理 3.2（时间基恒等）【引理】** `draw_times` 单调不减；`final_time = t_0+\sum_k \text{wait\_durations}_k`，其中 `t_0` 为初始 `real_time`；且 `final_time\ge\max(\text{draw\_times})`。
 
-*证明*：`real_time` 只在等待动作（`real_time += action.duration`，`service/gacha_service.py:594`）与收尾处被赋值，抽卡不推进时间；`draw_times` 记录当抽的 `real_time`（`core/collector.py:78`），故单调。`final_time` 在收尾处取 `real_time`（`service/gacha_service.py:672`），等于初值加全部等待时长。【事实】产品路径上 `t_0=0`（`service/batch_simulator.py:592` 的 `GachaState(resources=...)` 不传 `real_time`），9 个金标上 `final_time` 与等待时长之和逐位相等（如 `smart`：14515200.0 对 14515200.0）。`\square`
+*证明*：`real_time` 只在等待动作（`real_time += action.duration`，`service/gacha_service.py:594`）与收尾处被赋值，抽卡不推进时间；`draw_times` 记录当抽的 `real_time`（`core/collector.py:78`），故单调。`final_time` 在收尾处取 `real_time`（`service/gacha_service.py:672`），等于初值加全部等待时长。【事实】产品轨道上 `t_0=0`（`service/batch_simulator.py:592` 的 `GachaState(resources=...)` 不传 `real_time`），9 个金标上 `final_time` 与等待时长之和逐位相等（如 `smart`：14515200.0 对 14515200.0）。`\square`
 
 推论：**`final_time` 与 `wait_durations` 互为载体**（相差 `t_0`，而 `t_0` 在 `\psi_\theta` 里）。这就是定义 2.4 与「代码读集」的不同：代码里「模拟天数」只读 `final_time`，但信息上 `wait_durations` 同样能给出它。定理 4.2 的载体类 C11 正是这一对。
 
@@ -262,7 +262,7 @@ $$
 
 *证明*：`W` 是无随机性的单循环：先按 `\Gamma` 建 `draw_index\to` 赠卡索引（`:56-58`），再按序合并九个平行数组（`:60-81`），然后单遍累加并在 `t>\text{pool\_end\_time}` 时落快照（`:350-370`），最后对未越过的池补落快照（`:373-391`）。读取集恰为左列，全为 `\Phi_{\min}` 成员（`pool_end_times` 属 `\psi_\theta`）。`\square`
 
-【事实】此处有一个必须记录的边界：**两条提取器实现不是同一个函数**。`WorkerLocalExtractor` 的快照含 `pool_end_time` 与 `pool_id`，`DrawSequenceExtractor._update_cumulative` 的同名快照**不含** `pool_end_time`，且两者对「越过结束时刻的那一抽」是否计入不同（前者先累加后判、后者先判后累加）。实测同一 compact 两条路径的快照键集差异为 `{pool_end_time}`。
+【事实】此处有一个必须记录的边界：**两条提取器实现不是同一个函数**。`WorkerLocalExtractor` 的快照含 `pool_end_time` 与 `pool_id`，`DrawSequenceExtractor._update_cumulative` 的同名快照**不含** `pool_end_time`，且两者对「越过结束时刻的那一抽」是否计入不同（前者先累加后判、后者先判后累加）。实测同一 compact 两条轨道的快照键集差异为 `{pool_end_time}`。
 
 后果：`compute_gdr_from_cumulative` 把 `cum_snapshot.get('pool_end_time', 0)` 当作 `final_time`（`core/gdr.py:812`）用于可达过滤，故走 `DrawSequenceExtractor` 的数据集上可达变体 GDR 的 `final_time` 退化为 0，分母只剩永久开放的池。这不影响定理 3.1（定理指定用 `W` 重放），但影响「恢复出来的对象是否等于面板当时看到的对象」，故列入 §6.2 G5。
 
@@ -282,7 +282,7 @@ $$
 
 （即摘要第 1 条列出的 16 字段）。则对附表 A 的全部 28 个界面项 `j` 中的 27 个，存在可计算 `R_j` 使定义 2.2 成立（`\psi` 取 §1.4 的四类）。即 `\Phi_{\min}` 在 E1 意义下对界面族充分。
 
-*证明*：按恢复路径分四组构造 `R_j`。
+*证明*：按恢复轨道分四组构造 `R_j`。
 
 **(i) 聚合组**（S1-S12、P1-P5、V3、W1、W2、C1）。这些项的核只读 `\Phi_{\mathrm{agg}}` 的键与其派生。先构造 `\rho:\mathcal Y_{\Phi_{\min}}\to\mathcal Y_{\Phi_{\mathrm{agg}}}`：
 
@@ -306,7 +306,7 @@ $$
 
 **推论 3.3【命题】** `\Phi_{\mathrm{agg}}`（17 键）不充分，且不可由自身修补。两个独立理由：
 
-1. **缺 `initial_counts`**。17 键中没有它，也没有任何键能推出它（`card_counts` 只含本次新获得，`final_resources` 是资源不是卡）。反例 6.4 给出实测：compact 路径 1.0、聚合路径 0.0。
+1. **缺 `initial_counts`**。17 键中没有它，也没有任何键能推出它（`card_counts` 只含本次新获得，`final_resources` 是资源不是卡）。反例 6.4 给出实测：compact 轨道 1.0、聚合轨道 0.0。
 2. **缺逐抽列**。T2-T4、S13、S11 需要逐抽顺序或时间切分，`\Phi_{\mathrm{agg}}` 把它们压成计数后不可逆（R5）。
 
 推论 3.3 的直接后果：**当前 GUI 的摘要与 GDR 面板走 `\Phi_{\mathrm{agg}}`，因此对「初始持有」场景显示错误值**。这不是精度问题，是可恢复性缺口。
@@ -449,7 +449,7 @@ C16 的载体只列两个：另两项池级输出的载体分别是 `\{P,\text{p
 - **可重算冗余**（12、14、15、16、17、19）：能从 `\Phi_{\min}` 推出，代价是 `O(T)` 重放。
 - **无消费方冗余**（11、18、20、21、24、29、30）：推不出，但当前没有界面项读它。
 
-后者不可删的理由与 O3 §6.2 相同：`CompactResult` 同时是**序列化格式**与**复算输入**。删「无消费方」字段会让旧数据集无法与新结果对比（`total_gained` 是累积路径伪终值的回退输入，`final_pity_state` 是早停场景唯一的终局保底证据）。故本文的 `\Phi_{\min}` 是**信息基**，不是**建议删除的字段表**。
+后者不可删的理由与 O3 §6.2 相同：`CompactResult` 同时是**序列化格式**与**复算输入**。删「无消费方」字段会让旧数据集无法与新结果对比（`total_gained` 是累积轨道伪终值的回退输入，`final_pity_state` 是早停场景唯一的终局保底证据）。故本文的 `\Phi_{\min}` 是**信息基**，不是**建议删除的字段表**。
 
 
 ---
@@ -482,18 +482,18 @@ C16 的载体只列两个：另两项池级输出的载体分别是 `\{P,\text{p
 | 直读 3 个标量字段 | 0.080 µs | `O(1)` | `final_resources`、`final_time`、`banner_end_resources` |
 | `compute_gdr_from_compact`（compact 入参） | 1.5 µs | `O(P+C)` | 单指标单样本 |
 | 同上（aggregate 入参） | 2.1 µs | `O(P+C)` | 略慢，因 `pool_types` 缺失走默认分支 |
-| `infer_events`（序列路径） | 113.2 µs | `O(T)` | 读 6 个逐抽列 |
-| `infer_events`（聚合路径） | 16.3 µs | `O(P+C)` | 读 5 个聚合键 |
+| `infer_events`（序列轨道） | 113.2 µs | `O(T)` | 读 6 个逐抽列 |
+| `infer_events`（聚合轨道） | 16.3 µs | `O(P+C)` | 读 5 个聚合键 |
 | `extract_aggregate` | 217.8 µs | `O(T)` | 17 键 |
 | `_build_merged_draw_arrays` | 239.5 µs | `O(T+B)` | 9 个平行数组 |
 | `_update_cumulative` | 1.12 ms | `O(T\cdot P)` | 嵌套循环 |
 | `_update_heatmap` | 3.33 ms | `O(T\cdot\text{bins})` | 每抽两次 `np.digitize` |
-| `WorkerLocalExtractor.process`（单遍） | 2.83 ms | `O(T\cdot\text{bins}+T\cdot P)` | 生产路径，一次拿全 |
+| `WorkerLocalExtractor.process`（单遍） | 2.83 ms | `O(T\cdot\text{bins}+T\cdot P)` | 生产轨道，一次拿全 |
 | 累积快照 `dict` 拷贝 | 0.08 µs | `O(P+C)` | 已存快照的读取成本 |
 
 ### 5.3 「最小集 + 重算」对「扩展集 + 直读」
 
-【事实】下表逐界面项给出两条路径的复杂度与 `N=1000` 的估计耗时。估计值由实测单次成本线性外推（标「估」），不是实测总量。左列的语义须先说明：**「最小集 + 重算」指数据集只持久化 `\Phi_{\min}`（不存聚合量、不存缓存）**，这是一种假想的存储格式；当前实现持久化的是 `\Phi_{\mathrm{agg}}` 加三个缓存，故右列才对应现状。
+【事实】下表逐界面项给出两条轨道的复杂度与 `N=1000` 的估计耗时。估计值由实测单次成本线性外推（标「估」），不是实测总量。左列的语义须先说明：**「最小集 + 重算」指数据集只持久化 `\Phi_{\min}`（不存聚合量、不存缓存）**，这是一种假想的存储格式；当前实现持久化的是 `\Phi_{\mathrm{agg}}` 加三个缓存，故右列才对应现状。
 
 **表 5.3：「最小集 + 重算」对「扩展集 + 直读」的复杂度与估计耗时（N=1000）**
 
@@ -565,7 +565,7 @@ $$
 | 追加字段 | 空间 | 换来的 | 结论 |
 |----------|------|--------|------|
 | `card_counts`、`pool_draw_counts`、`pool_card_counts`、`pool_pity_counts`、`total_draws`、`pity_triggers` | `\Theta(P+C)` | 省 `O(N\cdot T)`（S1、S12、P1 约 2000 倍） | **必留** |
-| `total_gained` | `O(1)` | 累积路径伪终值的回退输入 | **必留**（虽无面板读它） |
+| `total_gained` | `O(1)` | 累积轨道伪终值的回退输入 | **必留**（虽无面板读它） |
 | `pool_counter_max`、`pool_pity_names` | `\Theta(P)` | 过程面板免去 `O(T)` 重算（113 µs 降到 16 µs） | **必留** |
 | 数据集层 `cumulative_snapshots` | `\Theta(N\cdot P\cdot(P+C))` | 省 `O(N\cdot T\cdot P)`（1.12 s 降到 0.08 ms） | **必留**（若用 S13/P3） |
 | 数据集层 `heatmap` 直方图 | `\Theta(N\cdot\text{bins})` | 省 `O(N\cdot T\cdot\text{bins})`（3.33 s 降到 0） | **必留**（若用 T2） |
@@ -622,7 +622,7 @@ R5 是定理 3.1 必须分四组证明的根因，也是「最小集」不能收
 | G2 | `\Phi_{\mathrm{agg}}` 缺 `pool_types` | S3（抽数转化效率）、P1 | 口径漂移 | 与 O3 G1 同源 |
 | G3 | WebUI 数据集写 `pool_types={}` | P1（资源池被当角色池） | 前后端不一致 | `webui/api.py:442` |
 | G4 | 逐池伪 compact 语义偏差 | P4 单池模式 | 语义不一致 | `core/process_trace.py:299-309` |
-| G5 | 两条提取器快照键集不同 | S13、S11 | 两路径不同像 | `core/streaming.py:650-659` 对 `:354-366` |
+| G5 | 两条提取器快照键集不同 | S13、S11 | 两轨道不同像 | `core/streaming.py:650-659` 对 `:354-366` |
 | G6 | 未到期 banner 的快照写入未来 `pool_end_time` | S13、S11 的可达变体 | 虚构信息 | `core/streaming.py:373-391`、`core/gdr.py:812` |
 | G7 | 金标缺 `initial_counts`（29 或 31 键） | 旧数据集重放 | 版本边界 | `tests/fixtures/p79_golden/*.json` |
 
@@ -634,7 +634,7 @@ R5 是定理 3.1 必须分四组证明的根因，也是「最小集」不能收
 
 **G4【反例 6.5】** `compute_pool_gdr_single_pool` 用 `pool_card_counts[pid]` 造伪 compact：`card_counts` 换成该池卡数、`total_draws` 换成该池抽数、`final_resources` 换成该池 `pool_resources_gained`（语义上不是「剩余」）、且不含 `initial_counts` 与 `pool_types`（`core/process_trace.py:299-309`）。实测同一份数据「全局资源剩余 = 500」而「逐池资源剩余 = 0」。故 P4 的单池模式与 S3 不是同一个泛函，面板把两者并列展示会在数值上自相矛盾（O3 §5.5 已指出同 key 在两表示上不是同一泛函，此处是第三例）。
 
-**G5【事实】** 见 §3.3。`DrawSequenceExtractor` 的快照不含 `pool_end_time`，`compute_gdr_from_cumulative` 取默认 0，可达过滤退化为「只算 `start\le 0` 的池」。单线程路径与并行路径因此对同一 compact 给出不同的可达 GDR。
+**G5【事实】** 见 §3.3。`DrawSequenceExtractor` 的快照不含 `pool_end_time`，`compute_gdr_from_cumulative` 取默认 0，可达过滤退化为「只算 `start\le 0` 的池」。单线程轨道与并行轨道因此对同一 compact 给出不同的可达 GDR。
 
 **G6【反例 6.6】** 单遍算法对「未越过的池」补落快照，`pool_end_time` 取该池的计划结束时刻（未来）（`core/streaming.py:373-391`）。`compute_gdr_from_cumulative` 把它当 `final_time` 传给可达过滤（`core/gdr.py:812`），于是「模拟在第 30 天早停、某池第 100 天才开放」的数据集上，该池的目标卡会被算作可达，分母虚增、达成率被压低。这是**虚构信息**：不是少了一个值，而是多了一个不存在的时刻。按项目「可达性不作为免责理由」的口径，它落在「存在语义合理的配置即可触发」的范围内。
 
@@ -659,7 +659,7 @@ R5 是定理 3.1 必须分四组证明的根因，也是「最小集」不能收
 
 1. **记号**：`\Phi_{\mathrm{full}}`、`\Phi_{\mathrm{agg}}`、`\Phi_{\mathrm{cum}}`、`\pi` 全部沿用，只在 §1.2 补了 `\Phi_{\mathrm{agg}}` 的 `(\pi_S,\delta)` 分解。
 2. **信息层面与接口层面的二分**：本文把它扩成三层（信息 `P_{\mathrm{inf}}`、接口自足 `P_{\mathrm{iface}}`、界面可恢复 `P_{\mathrm{rec}}`）。
-3. **O3 定理 1 是本文定理 3.1 的特例**：把 `J` 限制为 21 个 GDR，则 `\Phi_{\min}` 的聚合组路径与 O3 的证明同构，且本文的 `\rho` 比 O3 的「逐字段读取集合」更强（它显式构造了 `\Phi_{\mathrm{agg}}`，从而覆盖了 O3 未处理的侧信息之外的字段依赖）。
+3. **O3 定理 1 是本文定理 3.1 的特例**：把 `J` 限制为 21 个 GDR，则 `\Phi_{\min}` 的聚合组轨道与 O3 的证明同构，且本文的 `\rho` 比 O3 的「逐字段读取集合」更强（它显式构造了 `\Phi_{\mathrm{agg}}`，从而覆盖了 O3 未处理的侧信息之外的字段依赖）。
 4. **「冗余」的两义**：O3 §6.2 区分「对 GDR 族冗余」与「对分析全体不冗余」，本文 §4.3 细化为「可重算冗余」与「无消费方冗余」。
 
 ### 7.2 修正
@@ -672,7 +672,7 @@ $$
 
 （10 个，用 AST 复算，核验清单第 2 条）。**但修改是部分的**：`resource_efficiency`、`resource_per_card`、`target_card_draws`、`total_card_value`、`weapon_character_ratio`、`per_pool_draw_rate` 仍只读 `card_counts`，不含初始持有（`core/gdr.py:117-152, 184-199`）。于是「初始已持有的目标」在 `target_achievement` 里算满足、在 `resource_efficiency` 里算未满足。这是【事实】层面的口径不一致，O3 未覆盖（当时尚无 `initial_counts`），建议单列一条缺口。
 
-**修正 2（`\Phi_{\mathrm{agg}}` 不再充分）【事实】** O3 命题 2 断言「`\Phi_{\mathrm{agg}}` 信息无损（固定 `\theta` 时）」。该结论在 2026-10-28 之后不成立：17 键缺 `initial_counts`，故 `target_achievement` 在聚合路径上系统性低估（反例 6.4）。O3 的结论需加一句前提「截至引入初始持有之前」。
+**修正 2（`\Phi_{\mathrm{agg}}` 不再充分）【事实】** O3 命题 2 断言「`\Phi_{\mathrm{agg}}` 信息无损（固定 `\theta` 时）」。该结论在 2026-10-28 之后不成立：17 键缺 `initial_counts`，故 `target_achievement` 在聚合轨道上系统性低估（反例 6.4）。O3 的结论需加一句前提「截至引入初始持有之前」。
 
 **修正 3（判据从 `P_{\mathrm{iface}}` 改为 `P_{\mathrm{rec}}`）【命题】** O3 用「零额外实参」判「能不能单独算出」，这对 GDR 函数合适，对界面不合适：面板天然持有 `store`、`target_specs`、`\alpha`（它们从配置面板与设置里直接取），若按 `P_{\mathrm{iface}}` 判定，则 28 个界面项里几乎全部「不能」，结论没有信息量。正确的判据是「存在 `R_j`」（定义 2.2）。
 
@@ -716,7 +716,7 @@ $$
 ### 8.3 待裁决
 
 1. **编号**：已按用户 2026-10-28 裁定「按顺序排列」定为 **O25**（原 O4′ 自称作废；05 §5.4 的 O4 是「GDR 空间的最小公理集」，本文不占用它）。05 的表已同步新增 O25 一行。
-2. **`\Phi_{\mathrm{agg}}` 是否补键**：G1（`initial_counts`）与 G2（`pool_types`）是「补进 17 键」还是「改为每次 GDR 调用显式传参」？前者一次修好、体积 `O(C+P)`；后者要求所有分析路径都持有 compact 或 `store`。建议前者，且 `\Phi_{\mathrm{agg}}` 的键数从 17 变 19。
+2. **`\Phi_{\mathrm{agg}}` 是否补键**：G1（`initial_counts`）与 G2（`pool_types`）是「补进 17 键」还是「改为每次 GDR 调用显式传参」？前者一次修好、体积 `O(C+P)`；后者要求所有分析轨道都持有 compact 或 `store`。建议前者，且 `\Phi_{\mathrm{agg}}` 的键数从 17 变 19。
 3. **早停数据集的脆弱性/退路/方案搜索**：R1 导致面板静默为空。三种处置：显式置灰并说明原因（推荐，与 O3 §7.4 对累积 GDR 的建议同构）、改用「最终时刻」快照并改标签、在数据集层拒绝分析。需要裁决，因为它影响用户对「空结果」的解读。
 
 ---
@@ -738,7 +738,7 @@ $$
 
 ## 参考文献
 
-本文不引外部文献，理由是结论形态：全部定理都是对**有限代码路径与有限字段集**的穷举核对与构造性反例，不依赖外部理论。这一点与 O3 的立场一致（O3 §10 末段）。若后续要把「投影对泛函族充分」上升为一般命题（例如「逐抽列对某类路径泛函族是充分统计量」），则需补充统计充分性的文献依据，届时按【待核】标注。
+本文不引外部文献，理由是结论形态：全部定理都是对**有限代码轨道与有限字段集**的穷举核对与构造性反例，不依赖外部理论。这一点与 O3 的立场一致（O3 §10 末段）。若后续要把「投影对泛函族充分」上升为一般命题（例如「逐抽列对某类轨道泛函族是充分统计量」），则需补充统计充分性的文献依据，届时按【待核】标注。
 
 **A. 项目内来源（逐条可核对）**
 
@@ -746,7 +746,7 @@ $$
 2. `gacha_simulator/core/collector.py:71-103, 105-137`（逐个字段的写入点、赠卡合并、期末快照）。
 3. `gacha_simulator/service/gacha_service.py:61-70, 246-252, 363-369, 537-538, 558-562, 594-604, 614-620, 636-642, 651-657, 659-731`（池类型推导、到期记账、初始持有、抽数与保底计数、时间推进、期末快照、结果组装）。
 4. `gacha_simulator/core/streaming.py:7-85, 157-205, 241-400, 402-429, 500-702`（合并数组、17 键聚合、单遍提取器、draw-only 判定、旧提取器）。
-5. `gacha_simulator/core/gdr.py:49-52, 55-238, 245-329, 346-495, 606-640, 643-720, 775-823`（持有口径、21 条计算、可达过滤、注册表、两个入口、累积路径）。
+5. `gacha_simulator/core/gdr.py:49-52, 55-238, 245-329, 346-495, 606-640, 643-720, 775-823`（持有口径、21 条计算、可达过滤、注册表、两个入口、累积轨道）。
 6. `gacha_simulator/core/process_trace.py:24-64, 98-203, 206-266, 281-319`（事件推断两路、逐池伪 compact）。
 7. `gacha_simulator/core/process_analysis.py:17-31, 250-490`（Wilson 区间、四种交叉统计）。
 8. `gacha_simulator/core/per_pool_analysis.py:15-33, 48-102`（每池统计、转移矩阵）。
@@ -756,12 +756,12 @@ $$
 12. `gacha_simulator/core/result_store.py:81-136`（数据集字段）。
 13. `gacha_simulator/gui/analysis_panel.py:201-1447, 2311-2416`（全部图表的逐样本核与聚合）、`:775`（无种子抽样）。
 14. `gacha_simulator/gui/gacha_panel.py:406-458`（摘要快速统计）、`:384`（warnings 呈现）。
-15. `gacha_simulator/gui/process_analysis_panel.py:291-311, 479-482`（过程面板入口与聚合路径）。
+15. `gacha_simulator/gui/process_analysis_panel.py:291-311, 479-482`（过程面板入口与聚合轨道）。
 16. `gacha_simulator/gui/main_window.py:412-427, 497-519`（GUI 数据集的 `pool_types` 与字段写入）。
 17. `gacha_simulator/webui/analysis_service.py:90-116, 794-829`、`webui/process_service.py:80-101`、`webui/api.py:353-444`（WebUI 的服务层与数据集构造）。
 18. `tests/fixtures/p79_golden/*.json`、`tests/fixtures/p82_baseline/*.json`（金标；用于恒等式与早停反例）。
 19. `docs/理论体系/研究/O3-压缩充分性.md`（记号与判据的先例；§2.1、命题 2、§5.4、§6.2 被本文修正或细化）。
-20. `docs/理论体系/02-路径映射.md` §2.5.1、§2.5.5（充分性与浮点位级）、`05-验证与议程.md` §5.3、§5.4、§5.7（选择误差、问题编号、维护约定）。
+20. `docs/理论体系/02-轨道映射.md` §2.5.1、§2.5.5（充分性与浮点位级）、`05-验证与议程.md` §5.3、§5.4、§5.7（选择误差、问题编号、维护约定）。
 
 **B. 外部文献**
 

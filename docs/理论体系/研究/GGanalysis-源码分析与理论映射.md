@@ -2,7 +2,7 @@
 
 > 状态：工作稿，2026-10-28
 > 范围：只依据仓库源码重建 GGanalysis 的数学结构，判定其精确性，并给出能否纳入本项目理论体系的结论。不改代码、不改既有文档，源码只放在系统临时目录。
-> 依据：GGanalysis 仓库 commit `2c88eab33ddeea3352da13ba4d84da6f88d92306`（2026-01-30），`setup.py:9` 声明版本 `0.5.0`。引用格式为 `仓库相对路径:行号`，仓库根为 `%TEMP%\GGanalysis-src`。
+> 依据：GGanalysis 仓库 commit `2c88eab33ddeea3352da13ba4d84da6f88d92306`（2026-01-30），`setup.py:9` 声明版本 `0.5.0`。引用格式为 `仓库相对轨道:行号`，仓库根为 `%TEMP%\GGanalysis-src`。
 > 标记：【事实】可在源码或本项目文档中核对；【推导】本文推导；【待验证】尚无证据或需进一步核对。
 
 ---
@@ -69,7 +69,7 @@ git clone --depth 1 https://github.com/OneBST/GGanalysis.git "$env:TEMP\GGanalys
 
 ---
 
-## 2. 路径映射层：`FiniteDist` 与两个二元运算
+## 2. 轨道映射层：`FiniteDist` 与两个二元运算
 
 ### 2.1 对象【事实】
 
@@ -92,10 +92,10 @@ git clone --depth 1 https://github.com/OneBST/GGanalysis.git "$env:TEMP\GGanalys
 
 `__pow__` 的分布指数分支有一处需要注意：`if pow_times[i] == 0: continue`（`distribution_1d.py:520-521`）会**丢掉 $P(K=0)$ 的质量**。因此 `a ** O` 只有在 $\mathrm{supp}(O)\subseteq\{1,2,\dots\}$ 时才是概率测度；否则结果是一个质量小于 1 的次概率测度。抽卡层的 overlay 分布恰好都以 1 为最小支撑（每层至少消耗一个下游单位），所以层内使用是安全的，但这是一个必须写进不变式的隐含前提【推导】。
 
-### 2.3 路径映射层的问题【事实加推导】
+### 2.3 轨道映射层的问题【事实加推导】
 
 1. **`exp`/`var` 可以是断言值而非导出值。** `BernoulliLayer._forward` 末尾直接写 `output_dist.exp = output_E; output_dist.var = output_D`（`gacha_layers.py:135-136`），`PityLayer`、`MarkovLayer`、`CouponCollectorLayer` 同样如此（`gacha_layers.py:70-71, 195-196, 386-388`）。因此对象状态是三元组（数组，期望，方差），三者可以不互相一致；`calc_dist_attribution` 的 `p_sum` 检查在层内被绕过。
-2. **`__getattr__` 对未知属性返回 `None` 而不是抛 `AttributeError`**（`distribution_1d.py:342-362` 无兜底分支）。我实测 `hasattr(fd, "no_such_attr") == True` 且取值为 `None`。任何拼写错误都会静默变成 `None`，这是一个真实的路径映射层风险，也是第 5.3 节那个截断 bug 的直接成因。
+2. **`__getattr__` 对未知属性返回 `None` 而不是抛 `AttributeError`**（`distribution_1d.py:342-362` 无兜底分支）。我实测 `hasattr(fd, "no_such_attr") == True` 且取值为 `None`。任何拼写错误都会静默变成 `None`，这是一个真实的轨道映射层风险，也是第 5.3 节那个截断 bug 的直接成因。
 3. **分布本身是截断的。** 对无限支撑层（伯努利、集齐），数组只保留到某个截断长度，尾部质量被丢弃且不归一化。我实测 `PityBernoulliModel(PITY_5STAR, 1/3)(1)` 的数组总和为 `0.99999999999857`（尾部质量 $1.4\times10^{-12}$），而 `exp` 属性仍是解析值 `186.891996`。
 
 ---
@@ -405,7 +405,7 @@ $$
 
 **层代数能否写成组合律**：能，且有两个层次。等待时间层是单子 $(\mathcal M,\circledast,\delta_1)$ 的作用（命题 L2）；层栈是它的自由积 $\Phi_{O_m}\circ\cdots\circ\Phi_{O_1}$。这与本项目 P64 的保底算子复合（作用在单抽概率向量上）是**不同的两个代数**，不能混写在一个“层代数”标题下【推导】。
 
-### 6.2 路径映射层：$F_T$、$F_G$ 与计数对偶【推导】
+### 6.2 轨道映射层：$F_T$、$F_G$ 与计数对偶【推导】
 
 GGanalysis 的输出就是首达时间或 $k$ 次到达时间的**完整分布**，不是矩：
 
@@ -413,7 +413,7 @@ $$
 T^{(k)}=\inf\{t:N_t\ge k\},\qquad N_t=\#\{\text{目标在 }1..t\text{ 出现}\},
 $$
 
-$k=1$ 时 $T^{(1)}=\inf\{t:\text{目标达成}\}$，正是本项目路径映射层的首达时间。取 $G=T^{(k)}$（或 $G=-T^{(k)}$ 统一方向），则 $F_G=F_{T^{(k)}}$，GGanalysis 直接给出 $F_G$，**绕过 Emp 层**。这在项目的主链路上是一个“跳过 $\hat Q_N$”的精确分支：它给的是 $Q$，不是 $\hat Q_N$。
+$k=1$ 时 $T^{(1)}=\inf\{t:\text{目标达成}\}$，正是本项目轨道映射层的首达时间。取 $G=T^{(k)}$（或 $G=-T^{(k)}$ 统一方向），则 $F_G=F_{T^{(k)}}$，GGanalysis 直接给出 $F_G$，**绕过 Emp 层**。这在项目的主链路上是一个“跳过 $\hat Q_N$”的精确分支：它给的是 $Q$，不是 $\hat Q_N$。
 
 第二个输出族是固定抽数的计数分布 $P(N_n=k)$。两者由点过程对偶连接：
 
@@ -426,7 +426,7 @@ $$
 映射的边界很明确【推导】：
 
 - 对“目标达成时间”族（含分位数、$P(T\le n)$、期望抽数），GGanalysis 给出的是**精确 $Q$**，可作 oracle。
-- 对需要路径细节的 GDR（资源效率、事件序列、池子成败、溢出、里程碑），它**没有对象可给**，因为它的表示里没有资源、没有事件、没有池。
+- 对需要轨道细节的 GDR（资源效率、事件序列、池子成败、溢出、里程碑），它**没有对象可给**，因为它的表示里没有资源、没有事件、没有池。
 
 用 O3 的语言说：GGanalysis 的表示 $(f,c)$（或数组本身）对“$k$ 次到达时间族”是充分的，对项目 21 个 GDR 族不充分。这是一个现成的“充分但不通用”的例子，可用于校准 O3 的判定式 $T(Q)=T'(\Phi_*P)$。
 
@@ -519,7 +519,7 @@ ExactOracleResult:
 2. 任一层的 $O$ 支撑含 0（违反 `**` 的语义，见 2.2）。
 3. `item_pity` 超出定义域（含 `item_pity == 硬保底抽数` 的 NaN 边界，见 5.3）。
 4. 使用 `DynamicProgrammingLayer` 或仓库中标注近似/未验证的游戏模型。
-5. 请求 `multi_dist` 且层栈含 `EpitomizedPathModel` 路径（off by one）。
+5. 请求 `multi_dist` 且层栈含 `EpitomizedPathModel` 轨道（off by one）。
 
 ### 7.3 可以覆盖的片段【推导】
 
@@ -552,7 +552,7 @@ ExactOracleResult:
 ### 7.6 与项目模拟器的交叉验证方案【推导】
 
 1. **选三个可表达配置**：(a) 单池单条 hard 保底（阈值 90，硬保底 90）；(b) 单池大小保底（稀有度链 + `[0,0.5,1]` 类型链）；(c) 保底加伯努利类型（`PityBernoulliModel` 同构配置）。配置要求：无资源收入、无外生事件、无多池、停条件为“获得 $k$ 个目标”。
-2. **三方差值对齐**：GGanalysis oracle 的 $F_{T^{(k)}}$、项目 `PityEngine` 在小状态下的精确矩阵幂、项目模拟器 $N$ 条路径的经验 CDF。前两者比最大绝对差与总变差；第三者用 KS 统计量与同时带。这一步同时充当 P68 独立参考实现的第一个用例。
+2. **三方差值对齐**：GGanalysis oracle 的 $F_{T^{(k)}}$、项目 `PityEngine` 在小状态下的精确矩阵幂、项目模拟器 $N$ 条轨道的经验 CDF。前两者比最大绝对差与总变差；第三者用 KS 统计量与同时带。这一步同时充当 P68 独立参考实现的第一个用例。
 3. **误差分解**：用 oracle 精确值计算项目 GDR（成功率、分位数、期望抽数），与 `CompactResult` 估量比较，量化 $T(\hat Q_N)-T(Q)$ 中的抽样误差与表示误差，直接服务 O3。
 4. **反例回归**：把 5.3 节的六个边界（NaN、`k=1` 崩溃、截断失效、`multi_dist` 长度、`__getattr__` 返回 `None`、`**` 丢质量）写成 oracle 接口的拒绝用例测试，确保 oracle 不把这些缺陷带进项目。
 5. **容差规范**：比较 pmf 用最大绝对差与总变差，不用位级一致；每次比较必须记录 `support_len` 与 `tail_mass`；`tail_mass` 大于阈值时拒绝比较而不是四舍五入。

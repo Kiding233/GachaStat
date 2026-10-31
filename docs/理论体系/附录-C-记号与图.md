@@ -19,30 +19,30 @@
 | \(\rho\) | 角色标记 | 物品的资源、卡、凭证角色 |
 | \(\mathcal A\) | 动作空间 | 抽卡、等待、切换、使用、停止 |
 | \(\mathcal A(s)\) | 可行动作集 | 状态 \(s\) 下可行的动作 |
-| \(\mu_0\) | 初始状态分布 | 路径起点 \(S_0\) 的分布 |
+| \(\mu_0\) | 初始状态分布 | 轨道起点 \(S_0\) 的分布 |
 | \(\theta\in\Theta\) | 机制参数 | 概率、保底、成本 |
 | \(K_\theta(s,a,B)\) | 转移核 | 一步条件分布 |
 | \(\pi\) | 策略 | 信息状态到动作 |
 | \(\mathcal H\) | 历史空间 | 状态与动作的有限序列 |
 | \(\mathcal I_t\) | 信息集 | 时刻 \(t\) 决策者能分辨的事件 |
 | \(E=(E_t)\) | 外生过程 | 卡池日程、收入、版本、公告 |
-| \(\mathcal X=\mathcal S^{\mathbb{N}_0}\) | 路径空间 | 所有可能路径 |
-| \(x=(s_0,s_1,\dots)\) | 路径 | 一条完整轨迹 |
-| \(P_{\theta,\pi}\) | 路径分布 | 机制与策略诱导的分布 |
-| \(S_n(x)=x_n\) | 坐标过程 | 从路径读第 \(n\) 步状态 |
-| \(N\) | 样本量 | 模拟路径条数 |
-| \(\hat P_N\) | 经验路径分布 | \(N\) 条路径的经验分布 |
+| \(\mathcal X=\mathcal S^{\mathbb{N}_0}\) | 轨道空间 | 所有可能轨道 |
+| \(x=(s_0,s_1,\dots)\) | 轨道 | 一条完整轨迹 |
+| \(P_{\theta,\pi}\) | 轨道分布 | 机制与策略诱导的分布 |
+| \(S_n(x)=x_n\) | 坐标过程 | 从轨道读第 \(n\) 步状态 |
+| \(N\) | 样本量 | 模拟轨道条数 |
+| \(\hat P_N\) | 经验轨道分布 | \(N\) 条轨道的经验分布 |
 | \(\mathcal Y\) | 特征空间 | 实数、向量、序列、矩阵 |
-| \(\Phi:\mathcal X\to\mathcal Y\) | 路径映射 | 一条路径到一个特征 |
+| \(\Phi:\mathcal X\to\mathcal Y\) | 轨道映射 | 一条轨道到一个特征 |
 | \(\Phi_*P\) | 诱导特征分布 | 特征在 \(P\) 下的分布 |
 | \(T:\mathcal M(\mathcal Y)\to\mathcal Z\) | 统计泛函 | 一个分布到一个数或向量 |
 | \(\tau(P)=T(\Phi_*P)\) | 目标 | 总体层面的估量 |
 | \(U_N:\mathcal X^N\to\mathcal Z\) | 统计量 | 样本的函数 |
 | \(T(\Phi_*\hat P_N)\) | 估计量 | 样本层面的估计 |
 | \(D_N\) | 流式累加器 | \(\mathrm{init}\oplus\Phi(x_1)\oplus\cdots\) |
-| \(g:\mathcal X\to\mathbb R\) | 路径泛函 | 一条路径到一个实数 |
-| \(G=g(X)\) | 路径泛函随机变量 | 路径泛函在路径分布下的取值 |
-| \(F_G\) | \(G\) 的分布 | 路径泛函的分布 |
+| \(g:\mathcal X\to\mathbb R\) | 轨道泛函 | 一条轨道到一个实数 |
+| \(G=g(X)\) | 轨道泛函随机变量 | 轨道泛函在轨道分布下的取值 |
+| \(F_G\) | \(G\) 的分布 | 轨道泛函的分布 |
 | \(D_G\) | 有定义指示 | \(\mathbf 1\{G\text{ 有定义}\}\) |
 | \(\mathcal M(\mathcal X)\) | 概率分布族 | \(\mathcal X\) 上全体概率分布 |
 | \(W\) | 高斯过程 | delta 方法极限 |
@@ -55,20 +55,20 @@
 | 对象 | 类型 |
 |------|------|
 | 状态 | \(s\in\mathcal S\) |
-| 路径 | \(x\in\mathcal X=\mathcal S^{\mathbb{N}_0}\) |
-| 路径分布 | \(P_{\theta,\pi}\in\mathcal M(\mathcal X)\) |
-| 路径映射 | \(\Phi:\mathcal X\to\mathcal Y\) |
+| 轨道 | \(x\in\mathcal X=\mathcal S^{\mathbb{N}_0}\) |
+| 轨道分布 | \(P_{\theta,\pi}\in\mathcal M(\mathcal X)\) |
+| 轨道映射 | \(\Phi:\mathcal X\to\mathcal Y\) |
 | 诱导特征分布 | \(\Phi_*P\in\mathcal M(\mathcal Y)\) |
 | 统计泛函 | \(T:\mathcal M(\mathcal Y)\to\mathcal Z\) |
 | 目标 | \(\tau(P)=T(\Phi_*P)\in\mathcal Z\) |
 | 统计量 | \(U_N:\mathcal X^N\to\mathcal Z\) |
-| 经验路径分布 | \(\hat P_N\in\mathcal M(\mathcal X)\) |
+| 经验轨道分布 | \(\hat P_N\in\mathcal M(\mathcal X)\) |
 | 估计量 | \(T(\Phi_*\hat P_N)\in\mathcal Z\) |
 
 ### C.2.1 合法复合
 
-- 路径映射链：\(\Phi_2\circ\Phi_1:\mathcal X\to\mathcal Y_1\to\mathcal Y_2\)
-- 路径映射后接函数：\(h\circ\Phi:\mathcal X\to\mathcal Y\to\mathbb R\) 或 \(\mathcal Z\)
+- 轨道映射链：\(\Phi_2\circ\Phi_1:\mathcal X\to\mathcal Y_1\to\mathcal Y_2\)
+- 轨道映射后接函数：\(h\circ\Phi:\mathcal X\to\mathcal Y\to\mathbb R\) 或 \(\mathcal Z\)
 - 推前后接泛函：\(T\circ\Phi_*:\mathcal M(\mathcal X)\to\mathcal M(\mathcal Y)\to\mathcal Z\)
 - 样本到目标：\(T\circ\Phi_*\circ\hat P_N\)
 
@@ -84,7 +84,7 @@ $$
 \frac1N\sum_{i=1}^N\delta_{\Phi(x_i)}.
 $$
 
-先路径映射再经验化，等于先经验化再推前。
+先轨道映射再经验化，等于先经验化再推前。
 
 ---
 
@@ -157,7 +157,7 @@ $$
 | 符号 | 含义 |
 |------|------|
 | 机制 | \((\mathcal S,\mathcal A,\mu_0,K_\theta)\)，策略 \(\pi\) 单独给出 |
-| \(P_{\theta,\pi}\) | 路径分布 |
+| \(P_{\theta,\pi}\) | 轨道分布 |
 | \(\Phi_*\) | 推前：\(\mathcal M(\mathcal X)\to\mathcal M(\mathcal Y)\) |
 | 经验化 | \(P_{\theta,\pi}\mapsto\hat P_N\)，\(\Phi_*P\mapsto\Phi_*\hat P_N\) |
 | \(T\) | 统计泛函：\(\mathcal M(\mathcal Y)\to\mathcal Z\) |

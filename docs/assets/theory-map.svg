@@ -6,13 +6,13 @@
 </marker>
 </defs>
 <rect x="0" y="0" width="1500" height="820" fill="#ffffff"/>
-<text x="60" y="48" font-size="30" fill="#1f2d3d" font-weight="bold" text-anchor="start" dominant-baseline="middle">核心图：机制、路径分布与统计层</text>
-<text x="60" y="84" font-size="18" fill="#555555" font-weight="normal" text-anchor="start" dominant-baseline="middle">机制 (S, A, μ0, Kθ) 生成路径分布；路径映射 Φ 压成特征；统计泛函 T 汇总为目标。</text>
+<text x="60" y="48" font-size="30" fill="#1f2d3d" font-weight="bold" text-anchor="start" dominant-baseline="middle">核心图：机制、轨道分布与统计层</text>
+<text x="60" y="84" font-size="18" fill="#555555" font-weight="normal" text-anchor="start" dominant-baseline="middle">机制 (S, A, μ0, Kθ) 生成轨道分布；轨道映射 Φ 压成特征；统计泛函 T 汇总为目标。</text>
 <rect x="40" y="140" width="230" height="80" rx="8" fill="#eef4ff" stroke="#4a6fa5" stroke-width="2"/>
 <text x="155.0" y="166.0" font-size="20" fill="#1f2d3d" font-weight="normal" text-anchor="middle" dominant-baseline="middle">机制</text>
 <text x="155.0" y="194.0" font-size="20" fill="#1f2d3d" font-weight="normal" text-anchor="middle" dominant-baseline="middle">(S, A, μ0, Kθ)</text>
 <rect x="330" y="140" width="270" height="80" rx="8" fill="#eef4ff" stroke="#4a6fa5" stroke-width="2"/>
-<text x="465.0" y="166.0" font-size="20" fill="#1f2d3d" font-weight="normal" text-anchor="middle" dominant-baseline="middle">路径分布</text>
+<text x="465.0" y="166.0" font-size="20" fill="#1f2d3d" font-weight="normal" text-anchor="middle" dominant-baseline="middle">轨道分布</text>
 <text x="465.0" y="194.0" font-size="20" fill="#1f2d3d" font-weight="normal" text-anchor="middle" dominant-baseline="middle">P(θ,π) ∈ M(X)</text>
 <rect x="670" y="140" width="280" height="80" rx="8" fill="#eef4ff" stroke="#4a6fa5" stroke-width="2"/>
 <text x="810.0" y="166.0" font-size="20" fill="#1f2d3d" font-weight="normal" text-anchor="middle" dominant-baseline="middle">诱导特征分布</text>
@@ -21,7 +21,7 @@
 <text x="1190.0" y="166.0" font-size="20" fill="#1f2d3d" font-weight="normal" text-anchor="middle" dominant-baseline="middle">目标</text>
 <text x="1190.0" y="194.0" font-size="20" fill="#1f2d3d" font-weight="normal" text-anchor="middle" dominant-baseline="middle">τ(P)=T(Φ*P) ∈ Z</text>
 <rect x="330" y="360" width="270" height="80" rx="8" fill="#eef4ff" stroke="#4a6fa5" stroke-width="2"/>
-<text x="465.0" y="386.0" font-size="20" fill="#1f2d3d" font-weight="normal" text-anchor="middle" dominant-baseline="middle">经验路径分布</text>
+<text x="465.0" y="386.0" font-size="20" fill="#1f2d3d" font-weight="normal" text-anchor="middle" dominant-baseline="middle">经验轨道分布</text>
 <text x="465.0" y="414.0" font-size="20" fill="#1f2d3d" font-weight="normal" text-anchor="middle" dominant-baseline="middle">P_N ∈ M(X)</text>
 <rect x="670" y="360" width="280" height="80" rx="8" fill="#eef4ff" stroke="#4a6fa5" stroke-width="2"/>
 <text x="810.0" y="386.0" font-size="20" fill="#1f2d3d" font-weight="normal" text-anchor="middle" dominant-baseline="middle">经验特征分布</text>
@@ -40,7 +40,7 @@
 <text x="985.0" y="198.0" font-size="14" fill="#555555" font-weight="normal" text-anchor="middle" dominant-baseline="middle">汇总</text>
 <line x1="465" y1="220" x2="465" y2="360" stroke="#333333" stroke-width="2" marker-end="url(#arrow)"/>
 <text x="481" y="270" font-size="16" fill="#333333" font-weight="normal" text-anchor="start" dominant-baseline="middle">经验化</text>
-<text x="481" y="300" font-size="14" fill="#555555" font-weight="normal" text-anchor="start" dominant-baseline="middle">N 条路径</text>
+<text x="481" y="300" font-size="14" fill="#555555" font-weight="normal" text-anchor="start" dominant-baseline="middle">N 条轨道</text>
 <line x1="600" y1="400" x2="670" y2="400" stroke="#333333" stroke-width="2" marker-end="url(#arrow)"/>
 <text x="635.0" y="386.0" font-size="16" fill="#333333" font-weight="normal" text-anchor="middle" dominant-baseline="middle">Φ*</text>
 <text x="635.0" y="418.0" font-size="14" fill="#555555" font-weight="normal" text-anchor="middle" dominant-baseline="middle">推前</text>
@@ -61,5 +61,5 @@
 <text x="780" y="596" font-size="18" fill="#333333" font-weight="normal" text-anchor="start" dominant-baseline="middle">Φ*P_N = (1/N) Σ δ_{Φ(x_i)}</text>
 <text x="780" y="624" font-size="18" fill="#333333" font-weight="normal" text-anchor="start" dominant-baseline="middle">T(Φ*P): 目标</text>
 <text x="780" y="652" font-size="18" fill="#333333" font-weight="normal" text-anchor="start" dominant-baseline="middle">T(Φ*P_N): 估计量</text>
-<text x="60" y="780" font-size="18" fill="#555555" font-weight="normal" text-anchor="start" dominant-baseline="middle">状态过程 S_t 是坐标过程；路径分布 P 是主对象。</text>
+<text x="60" y="780" font-size="18" fill="#555555" font-weight="normal" text-anchor="start" dominant-baseline="middle">状态过程 S_t 是坐标过程；轨道分布 P 是主对象。</text>
 </svg>

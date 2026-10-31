@@ -2,7 +2,7 @@
 
 > 状态：工作稿，2026-10-28
 > 范围：只回答一个问题：给定 `CompactResult` $C$ 与截面标识 $k$，能否逐字段精确还原该截面的运行时状态对 $S_k=(G_k,P_k)$。不涉及 GDR（那是 O3 的题目）、不涉及统计等价性证明、不改代码与既有文档。
-> 依据：`gacha_simulator/core/result_types.py`（32 字段）、`core/collector.py`（四个回调的写入面）、`core/state.py`（`GachaState` 六字段）、`core/pity_primitives.py`（`PityState` 三层结构）、`core/pity_tracker.py`（各零件的 `state_keys()`）、`core/pity.py`（骨架相位、preset、`_build_pity_state_init`）、`core/banner.py`（banner 运行时状态）、`core/milestone.py`（里程碑计数器）、`service/gacha_service.py`（`run_simulation` 的初始化与快照时机）、`core/streaming.py`（聚合路径的字段裁剪）、[O3](O3-压缩充分性.md)。
+> 依据：`gacha_simulator/core/result_types.py`（32 字段）、`core/collector.py`（四个回调的写入面）、`core/state.py`（`GachaState` 六字段）、`core/pity_primitives.py`（`PityState` 三层结构）、`core/pity_tracker.py`（各零件的 `state_keys()`）、`core/pity.py`（骨架相位、preset、`_build_pity_state_init`）、`core/banner.py`（banner 运行时状态）、`core/milestone.py`（里程碑计数器）、`service/gacha_service.py`（`run_simulation` 的初始化与快照时机）、`core/streaming.py`（聚合轨道的字段裁剪）、[O3](O3-压缩充分性.md)。
 > 标记：【定理】【命题】【引理】【反例】【事实】【推测】。本文不引用外部文献，理由见 §11；凡标【事实】者均可在本工作区逐行核对，凡标【推测】者均已说明推断依据。
 
 ---
@@ -58,7 +58,7 @@ O3 的结论是「21 个 GDR 全部可由 $\Phi_{\mathrm{full}}$ 算出」，其
 |------|-----------|------------|
 | 输出类型 | 实数（标量泛函值） | 结构化对象（含部分映射与键存在性） |
 | 精度 | 两个实现算出同一个数，允许 $O(T)$ 重算 | 逐字段相等，含类型与浮点位级 |
-| 时间分辨率 | 只问路径末端的值 | 问任意截面 $k$，且要区分 banner 检查点、pool 边界、抽末三种 |
+| 时间分辨率 | 只问轨道末端的值 | 问任意截面 $k$，且要区分 banner 检查点、pool 边界、抽末三种 |
 | 对侧信息的态度 | 侧信息 $\psi$ 固定即可，缺了就「不能单独算出」 | 侧信息里多了**整份配置**，仍可能不够 |
 | 反例强度 | 只需「同 $\Phi$、异 $\psi$」 | 需要「同 $\Phi$、同 $\theta$」才有说服力 |
 
@@ -89,7 +89,7 @@ O3 的结论是「21 个 GDR 全部可由 $\Phi_{\mathrm{full}}$ 算出」，其
 
 两类精度问题必须在这里说清，否则后面的结论会被误读：
 
-**【事实】类 1 的时刻是「越界检查点」，不是名义结束时刻。** 快照在三个位置写入（`service/gacha_service.py:614-620`、`:636-642`、`:651-657`），三处都写作 `if real_time >= bet`。内置策略的 `next_event_wait` 会把等待截到 `available_until - real_time`（`core/strategy.py:241-249`），所以常规路径下 $t^{*}$ 恰好等于关闭时刻；但插件或自定义策略返回任意时长时，$t^{*}$ 会落在越界之后。探针 7 给出实测：步长 3 天、名义关闭 9.5 天时，检查点落在 12 天，快照里已经包含第 10 天到期的资源转换（$\{X:0,\ Y:1600\}$），而 9.5 天之前的最后一个事件（第 9 天）处状态是 $\{X:1600,\ Y:0\}$。这两个状态不是「同一个截面的两种写法」，而是不同时刻的两个状态。
+**【事实】类 1 的时刻是「越界检查点」，不是名义结束时刻。** 快照在三个位置写入（`service/gacha_service.py:614-620`、`:636-642`、`:651-657`），三处都写作 `if real_time >= bet`。内置策略的 `next_event_wait` 会把等待截到 `available_until - real_time`（`core/strategy.py:241-249`），所以常规轨道下 $t^{*}$ 恰好等于关闭时刻；但插件或自定义策略返回任意时长时，$t^{*}$ 会落在越界之后。探针 7 给出实测：步长 3 天、名义关闭 9.5 天时，检查点落在 12 天，快照里已经包含第 10 天到期的资源转换（$\{X:0,\ Y:1600\}$），而 9.5 天之前的最后一个事件（第 9 天）处状态是 $\{X:1600,\ Y:0\}$。这两个状态不是「同一个截面的两种写法」，而是不同时刻的两个状态。
 
 **【事实】类 1 也可能根本不存在。** 早停（目标达成、迭代预算耗尽、零进度兜底）时 banner 未关闭，三处写入都不触发。探针 5A 实测：`banner_end_resources` 与 `banner_end_pity_states` 均为空字典，`final_pity_state` 有值。所以「第 $k$ 个 banner 正常结束」这个截面，在早停轨迹上不存在，不是「存在但不可恢复」。
 
@@ -181,7 +181,7 @@ $9+7+5+3+2+1+5=32$。分组的意义在于：D、E 两组是「对象快照」�
 |------------|----------------|--------------|------|
 | `resources` | 扣费、抽卡收益、溢出、等待收益、赠资源、到期结算 | `draw_resources_consumed/gained`、`total_*`、`bonus_events`、`banner_end_resources` | 初值 $R_0$；到期结算的时刻 |
 | `acquired` | 每次 `add_card` | `draw_card_ids`、`bonus_events`、`card_counts` | 无（单调可前缀） |
-| `acquired_by_path` | 同上 + 路径标记 | 同上（路径由生产者唯一决定） | 无 |
+| `acquired_by_path` | 同上 + 轨道标记 | 同上（轨道由生产者唯一决定） | 无 |
 | `real_time` | 每次等待 | `draw_times`、`wait_durations`、`final_time` | banner 检查点的 $t^{*}$ |
 | `total_actions` | 无（恒不写） | 无 | 值不在 $C$ |
 | `initial_counts` | 无（本场恒定） | `initial_counts` | 无 |
@@ -240,7 +240,7 @@ $9+7+5+3+2+1+5=32$。分组的意义在于：D、E 两组是「对象快照」�
 
 一个必须处理的哨兵：`card_counts` 会把空抽也计进去。`CompactCollector.on_draw` 无条件执行 `cc[card_id] = cc.get(card_id, 0) + 1`（`core/collector.py:85-86`），而 `state.add_card` 只在 `reward.id != _NO_CARD_ID` 时调用（`service/gacha_service.py:542-548`）。资源池的空抽因此会在 `card_counts` 留下 `_no_card` 键而不进 `acquired`。终端的 `acquired` 等于 `card_counts` 去掉该哨兵；若某张配置卡的 id 恰为 `_no_card`（`core/pool.py:8`），该还原不可判定，属配置层禁忌。
 
-**`acquired_by_path`。** 唯一的坏消息是路径词表有四个值（`draw` / `milestone_gift` / `exchange` / `event_gift`，见 `core/state.py:139`），但生产者只有两个。所以「路径不可恢复」这个担心不成立：路径是生产者的函数，不是随机的。这一类分量在 O3 的框架里根本不会被问，因为 GDR 不读它。
+**`acquired_by_path`。** 唯一的坏消息是轨道词表有四个值（`draw` / `milestone_gift` / `exchange` / `event_gift`，见 `core/state.py:139`），但生产者只有两个。所以「轨道不可恢复」这个担心不成立：轨道是生产者的函数，不是随机的。这一类分量在 O3 的框架里根本不会被问，因为 GDR 不读它。
 
 **`real_time`。** 类 3 上它直接等于 `draw_times[k-1]`，精确且 $O(1)$。类 2 上池切换发生在某抽的 `after_draw` 之后（`core/banner.py:288-316` 经 `after_draw` 订阅触发），故边界时刻就是那次抽的 `draw_times`；若切换由 `time_window` 在等待期触发，则时刻是某个等待的结束点，由引理 3 的时间线给出。类 1 上它不在快照里，只能由 $t^{*}$ 反推，而 $t^{*}$ 的判定依赖 `available_until`（配置）。【反例 3】证明仅凭 $C$ 时该值可相差数天。
 
@@ -273,7 +273,7 @@ $9+7+5+3+2+1+5=32$。分组的意义在于：D、E 两组是「对象快照」�
 
 $$G_k.\mathrm{acquired} = \mathrm{Counter}\bigl(\mathrm{draw\_card\_ids}[0..k-1]\setminus\{\text{哨兵}\}\bigr) + \mathrm{Counter}\bigl(\{\text{bonus 卡} \mid \mathrm{draw\_index} < k\}\bigr)$$
 
-`acquired_by_path` 同式，把两个求和项分别打上 `draw` 与 `milestone_gift` 标签即可。路径词表里的 `exchange` / `event_gift` 没有生产者，故不构成不确定性。$\square$
+`acquired_by_path` 同式，把两个求和项分别打上 `draw` 与 `milestone_gift` 标签即可。轨道词表里的 `exchange` / `event_gift` 没有生产者，故不构成不确定性。$\square$
 
 引理 1 的实用价值在于它把「持卡恢复」降成 $O(k)$ 的前缀和，且**不需要重放模拟**。它的两个边界条件必须写进实现：哨兵 `_no_card` 要过滤（否则资源池的空抽会被算成一张卡）；`bonus_events` 的 `draw_index` 是 0 基（传参处已减 1）。
 
@@ -320,7 +320,7 @@ $$F = R_0 + G - S,\qquad\text{即}\qquad R_0 = F - G + S$$
 | `real_time` | `C.final_time` | `:672`，与 `state.real_time` 同源 |
 | `initial_counts` | `dict(C.initial_counts)` | `:679` 写入的正是本场推导值，且本场恒定 |
 | `acquired` | 引理 1 在 $k=T$ 处 | 单调 + 归因唯一 |
-| `acquired_by_path` | 引理 1 的路径版 | 同上 |
+| `acquired_by_path` | 引理 1 的轨道版 | 同上 |
 | `total_actions` | 无 | 【命题 6】：引擎零写入，$S_T$ 的该分量等于 $S_0$ 的该分量，而 $S_0$ 不在 $C$ 内 |
 
 关键是时点对齐：`result.final_resources`、`final_pity_state`、`final_time` 三个赋值都在循环结束之后、并且在收尾到期结算之后（`:644-657` 在 `:659-672` 之前），而收尾结算只可能改 `resources`（`_settle_resource_expiry` 只调用 `state.spend` / `state.gain`）。故三者取到的是同一时刻的状态，不存在「资源是后一刻、保底是前一刻」的错位。$\square$
@@ -337,7 +337,7 @@ $$t^{*}_b=\min\{e\in E: e\ge \mathrm{available\_until}(b)\}$$
 
 $$n^{*}_b=\bigl|\{i: \mathrm{draw\_times}[i]<t^{*}_b\}\bigr|+\mathbb 1\bigl[t^{*}_b\notin\{P_j\}\bigr]\cdot\bigl|\{i: \mathrm{draw\_times}[i]=t^{*}_b\}\bigr|$$
 
-**证明。** 前两个分量的精确性是定义级的：`CompactCollector.on_banner_end` 写入的是 `dict(resources)` 与 `pity_state.to_dict()`（`core/collector.py:101-103`），即快照时刻的逐键副本。`real_time` 由引理 3 的 $E$ 定位：三处写入都是「动作结束后检查」，故 $t^{*}$ 必是某个动作的结束时刻（含初始时刻，当 `max_iterations <= 0` 时收尾块会在 $t_0$ 处直接写快照）。$n^{*}$ 的指示函数处理一个边界：若 $t^{*}$ 同时是某个等待的结束点与某抽的时刻，快照发生在该等待之后、该抽之前（等待分支内的检查在 `collector.on_wait` 与下一轮抽卡之前），故该抽不计入；唯一例外是 $t_0\ge \mathrm{available\_until}$ 且首个动作就是抽卡，此时快照在该抽之后。`acquired` 与路径分量由引理 1 在 $n^{*}$ 处取值。`total_actions` 同【命题 6】。$\square$
+**证明。** 前两个分量的精确性是定义级的：`CompactCollector.on_banner_end` 写入的是 `dict(resources)` 与 `pity_state.to_dict()`（`core/collector.py:101-103`），即快照时刻的逐键副本。`real_time` 由引理 3 的 $E$ 定位：三处写入都是「动作结束后检查」，故 $t^{*}$ 必是某个动作的结束时刻（含初始时刻，当 `max_iterations <= 0` 时收尾块会在 $t_0$ 处直接写快照）。$n^{*}$ 的指示函数处理一个边界：若 $t^{*}$ 同时是某个等待的结束点与某抽的时刻，快照发生在该等待之后、该抽之前（等待分支内的检查在 `collector.on_wait` 与下一轮抽卡之前），故该抽不计入；唯一例外是 $t_0\ge \mathrm{available\_until}$ 且首个动作就是抽卡，此时快照在该抽之后。`acquired` 与轨道分量由引理 1 在 $n^{*}$ 处取值。`total_actions` 同【命题 6】。$\square$
 
 **【命题 3】（$t^{*}$ 与 $n^{*}$ 仅凭 $C$ 不可判定）** 存在两条轨迹使 31 个轨迹字段全同，而 $t^{*}$ 相差 3 天（【反例 3】）。故 $P_{\mathrm{id}}(k_{\mathrm{B}})$ 不成立；相应地，检查点处的 `acquired` 前缀也无法定界。
 
@@ -349,7 +349,7 @@ $$n^{*}_b=\bigl|\{i: \mathrm{draw\_times}[i]<t^{*}_b\}\bigr|+\mathbb 1\bigl[t^{*
 
 - **(H1)** 轨迹中每个抽前掷骰的结果已知。等价地：配置不含 `rotating_cr` / `rotating_cr_soft`，或这些类型的 `cr_intercepted` 已逐抽记录；
 - **(H2)** 轨迹中的 `NonDrawAction` 序列已知（含其发生位置）。等价地：轨迹中不存在 `NonDrawAction`，或它已被记录；
-- **(H3)** $P_0$ 已知。标准装配路径下 $P_0=f(\theta)$（`_build_pity_state_init` 与 `Pity.__init__` 的 `Lifecycle.initialize` 两处写入），故该项零成本。
+- **(H3)** $P_0$ 已知。标准装配轨道下 $P_0=f(\theta)$（`_build_pity_state_init` 与 `Pity.__init__` 的 `Lifecycle.initialize` 两处写入），故该项零成本。
 
 则对类 2 与类 3 的任意截面 $k$，$P_k$、`resources`、`acquired`、`acquired_by_path`、`real_time`、`initial_counts` 均可精确恢复，时间 $O(T\cdot\lvert P\rvert)$、空间 $O(\lvert P\rvert)$。
 
@@ -415,7 +415,7 @@ $$(P_{i-1},G_{i-1})\mapsto(P_i,G_i)$$
 |------|------|------|------------|---------------|
 | 直读快照 $A_T$ | $O(T)$（构造前缀） | $O(\lvert P\rvert+R)$ | 终端六字段 | 否 |
 | 直读快照 $A_B$ | $O(T+W+B)$ | $O(\lvert P\rvert+R)$ | banner 检查点五字段 | 是（$t^{*}$） |
-| 前缀和 | $O(k)$ | $O(1)$ | `acquired`、路径 | 否 |
+| 前缀和 | $O(k)$ | $O(1)$ | `acquired`、轨道 | 否 |
 | 守恒反推 | $O(R)$ | $O(R)$ | `resources` 初值 | 否 |
 | 重放 $A_{\mathrm{replay}}$ | $O(T\cdot\lvert P\rvert)$ | $O(\lvert P\rvert)$ | 全部（H1-H3 下） | 是 |
 | 逐抽快照 | $O(1)$ 查询 | $O(T\cdot\lvert P\rvert)$ | 任意 $k$ | 否（但只限已记录的 $k$） |
@@ -651,11 +651,11 @@ $$S_1^{(1)}:\ \texttt{cr\_intercepted}=\mathrm{True},\qquad S_1^{(2)}:\ \texttt{
 
 ### 8.1 三类截面的结论
 
-**类 1（banner 检查点）。** `pity_state` 与 `resources` 由 `banner_end_pity_states` / `banner_end_resources` 逐字记录，是三类截面里唯一「快照齐备」的一类；`acquired` 与路径分量由引理 1 的前缀给出，但前缀的界 $n^{*}$ 依赖检查点时刻。该时刻不在快照里，只能由 `available_until` 与事件时间线反推，故仅凭 $C$ 时连「第 $k$ 个结束的 banner 是谁」都不可判定（【反例 3】）。补 `banner_end_times` 与 `initial_real_time` 后，除 `total_actions` 外全部可恢复。早停样本上该类截面**不存在**（【反例 4】），恢复器必须能表达「无此截面」。
+**类 1（banner 检查点）。** `pity_state` 与 `resources` 由 `banner_end_pity_states` / `banner_end_resources` 逐字记录，是三类截面里唯一「快照齐备」的一类；`acquired` 与轨道分量由引理 1 的前缀给出，但前缀的界 $n^{*}$ 依赖检查点时刻。该时刻不在快照里，只能由 `available_until` 与事件时间线反推，故仅凭 $C$ 时连「第 $k$ 个结束的 banner 是谁」都不可判定（【反例 3】）。补 `banner_end_times` 与 `initial_real_time` 后，除 `total_actions` 外全部可恢复。早停样本上该类截面**不存在**（【反例 4】），恢复器必须能表达「无此截面」。
 
 **类 2（pool 边界）。** 没有任何快照：P61 把 `on_pool_end` 并入了 `on_banner_end`，池级结束不再落盘。边界位置通常能从 `draw_pool_ids` 的取值变化读出，边界状态只能按定理 3 重放；重放的两个前提（无抽前随机、无非抽卡动作）任一不满足，$P_k$ 即不可恢复（【反例 2】【反例 6】）。实践中这一类是三块里最脆的：它既没有快照兜底，又恰好落在「一批抽刚结束」这个策略最容易做决策的位置。
 
-**类 3（任意第 $k$ 抽之后）。** `real_time` 直接等于 `draw_times[k-1]`，`acquired` 与路径由前缀给出，`resources` 由守恒式加逐抽增量给出，这四项可恢复性最好；`pity_state` 则是三类里最差的：它只能靠重放，且在 CR 配置下有一个键（`cr_intercepted`）在任何输入下都不可判定。【定理 1】说明 $k=T$ 是例外：终端截面有直接快照，故「最后一抽」与「中间任意一抽」的可恢复性有本质差别。
+**类 3（任意第 $k$ 抽之后）。** `real_time` 直接等于 `draw_times[k-1]`，`acquired` 与轨道由前缀给出，`resources` 由守恒式加逐抽增量给出，这四项可恢复性最好；`pity_state` 则是三类里最差的：它只能靠重放，且在 CR 配置下有一个键（`cr_intercepted`）在任何输入下都不可判定。【定理 1】说明 $k=T$ 是例外：终端截面有直接快照，故「最后一抽」与「中间任意一抽」的可恢复性有本质差别。
 
 ### 8.2 命题 7：$S_k$ 不是续跑的充分状态
 
@@ -708,7 +708,7 @@ $$S_1^{(1)}:\ \texttt{cr\_intercepted}=\mathrm{True},\qquad S_1^{(2)}:\ \texttt{
 ### 8.5 对 P91 的三条落地建议
 
 1. **不要把「样本续跑」建在「从 $C$ 恢复」上。** 终端状态可由 $A_T$ 精确恢复（定理 1），但续跑还差 banner、stats、milestone、到期记录、RNG 五类状态。可行路线是「模拟时就地落一份 `ResumeState`」，而不是「事后从结果文件反推」。
-2. **注意流式路径的字段裁剪。** `extract_aggregate` 的 17 个键里有 `banner_end_pity_states`，但**没有** `final_pity_state`、`initial_counts`、`draw_card_ids`（`core/streaming.py:184-205`）。GUI / WebUI 主模拟置 `env.return_compact = False`（`service/batch_simulator.py:600-608` 的注释），此时样本的终端 $P$ 只在 banner 恰好结束时才存在。若 P91 要在该模式下续跑，必须扩 `aggregates.produces`，否则「最差样本的保底状态」根本取不到。
+2. **注意流式轨道的字段裁剪。** `extract_aggregate` 的 17 个键里有 `banner_end_pity_states`，但**没有** `final_pity_state`、`initial_counts`、`draw_card_ids`（`core/streaming.py:184-205`）。GUI / WebUI 主模拟置 `env.return_compact = False`（`service/batch_simulator.py:600-608` 的注释），此时样本的终端 $P$ 只在 banner 恰好结束时才存在。若 P91 要在该模式下续跑，必须扩 `aggregates.produces`，否则「最差样本的保底状态」根本取不到。
 3. **保底不跨池继承的裁定放大了 banner 状态的权重。** 用户已裁定每池独立保底（P91 的「2026-10-27 用户裁定」第 2 条），意味着 `_pool_draws` 的精确恢复直接决定 `pool_draws` 型生命周期规则的触发时机。这一项在 $C$ 里只能由 `pool_draw_counts` 间接反映（且是统计键 `{banner}.{pool}` 的全限定形式），不足以驱动续跑。
 
 ### 8.6 三处附带发现

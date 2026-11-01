@@ -55,6 +55,51 @@
 
 零分母约定：1、3、5、7、13、15、16、21 在分母为零时返回 0；14 返回 \(\inf\)；其余按定义。
 
+### F.1.1 代码位置（2026-11-02 读取）
+
+| # | GDR | 函数 | 行号 |
+|---|---|---|---|
+| 1 | `target_achievement` | `_gdr_target_achievement` | 55–60 |
+| 2 | `target_achievement_obtainable` | `_gdr_target_achievement_obtainable` | 300–304 |
+| 3 | `target_collection` | `_gdr_target_collection` | 63–68 |
+| 4 | `target_collection_obtainable` | `_gdr_target_collection_obtainable` | 307–311 |
+| 5 | `all_targets` | `_gdr_all_targets` | 71–75 |
+| 6 | `all_targets_obtainable` | `_gdr_all_targets_obtainable` | 314–318 |
+| 7 | `ssr_collection` | `_gdr_ssr_collection` | 78–83 |
+| 8 | `resource_remaining` | `_gdr_resource_remaining` | 86–89 |
+| 9 | `resource_consumed` | `_gdr_resource_consumed` | 210–213 |
+| 10 | `extra_target` | `_gdr_extra_target` | 92–100 |
+| 11 | `non_pity_draws` | `_gdr_non_pity_draws` | 107–110 |
+| 12 | `pity_draws` | `_gdr_pity_draws` | 113–114 |
+| 13 | `resource_efficiency` | `_gdr_resource_efficiency` | 117–123 |
+| 14 | `resource_per_card` | `_gdr_resource_per_card` | 192–207 |
+| 15 | `per_pool_draw_rate` | `_gdr_per_pool_draw_rate` | 126–137 |
+| 16 | `weapon_character_ratio` | `_gdr_weapon_character_ratio` | 140–152 |
+| 17 | `target_card_draws` | `_gdr_target_card_draws` | 184–189 |
+| 18 | `weighted_satisfaction` | `_gdr_weighted_satisfaction` | 155–171 |
+| 19 | `weighted_satisfaction_obtainable` | `_gdr_weighted_satisfaction_obtainable` | 321–329 |
+| 20 | `total_card_value` | `_gdr_total_card_value` | 174–181 |
+| 21 | `draw_conversion_efficiency` | `_gdr_draw_conversion_efficiency` | 216–238 |
+
+行号会随代码移动而漂移。补行号的目的是让文档能定位到函数，不是把行号当契约；更稳的做法是只写函数名，由 refcheck 或测试报告生成行号。
+
+### F.1.2 单元测试样例
+
+| 测试 | 构造 | 期望 | 锁定什么 |
+|---|---|---|---|
+| 目标达成含初始 | `initial_counts={A:1}`，`card_counts={A:1}`，`target_specs={A:2}` | 1.0 | 含初始持有 |
+| 目标达成仅新获得 | 同上，但只取 `card_counts` | 0.5 | 两种口径的差异 |
+| 收集率按支撑 | `initial_counts={A:1}`，`card_counts={B:1}`，目标 A、B | 1.0 | 只看是否出现，不看数量 |
+| 全目标按数量 | `initial_counts={A:1}`，`card_counts={A:1}`，目标 A 数量 2 | 1.0 | 不是“种类出现” |
+| 出卡效率仅新获得 | `initial_counts={A:1}`，`card_counts={A:1}`，目标 A 数量 2，`R=100` | 0.01 | 不含初始持有 |
+| 每卡资源零获得 | `card_counts={A:0}`，`R=100` | `inf` | 未定义值 |
+| 非保底抽数 | `total_draws=10`，`pity_triggers=3` | 7 | \(D-P\) |
+| 每池出卡率 | 池 p1 有 10 抽、p2 有 0 抽，p1 目标出卡 5 | 5.0 | 分母是“有抽数池数” |
+| 抽数转化效率 | 角色池 10 抽、其他池 5 抽，`R=1600`，成本 160 | 1.0 | 只算角色池 |
+| 专武角色比 | 角色 \(C=2\)、武器 \(C=1\)，映射存在 | 0.5 | 角色有获得才计武器 |
+
+这些测试不验证“机制是否正确”，只验证“公式是否按文档口径计算”。机制正确性属于另一层验证。
+
 ---
 
 ## F.2 矩阵
@@ -148,8 +193,8 @@
 | 预算内成功率 | \(\mathbf 1\{\text{目标达成且 }R\le B\}\) | 终端集合 + 资源 + 指示 | 预算约束下的成功概率 | 二元、不可加 |
 | 达标时间 | \(\min\{t:\text{目标达成}\}\) | 前缀 + 停时 | 多快完成 | 需要停时约定 |
 | 预算耗尽概率 | \(\mathbf 1\{R\text{ 在达标前耗尽}\}\) | 资源 + 首达 | 预算风险 | 与失败事件相关 |
-| 资源浪费率 | \(\frac{\text{过期或溢出资源}}{\text{总获得资源}}\) | 生命周期 + 比值 | 资源利用效率 | 需要生命周期状态 |
-| 资源流动性 | \(\frac{\text{到期前可用资源}}{\text{总资源}}\) | 生命周期 + 比值 | 资源可用性 | 需要到期时刻 |
+| 资源到期损耗率 | \(\frac{\text{到期清零或转换中作废的量}}{\text{总获得资源}}\) | 生命周期 + 比值 | 到期造成的损失 | 需新增 `expired` 字段 |
+| 资源可用率（流动性） | \(\frac{\sum_j B_{j,t}\mathbf 1\{e_j-t\ge \tau_{\text{next draw}}\}}{\sum_j B_{j,t}}\) | 生命周期 + 状态 + 比值 | 当前余额中有多少能在到期前用掉 | 需定义 \(\tau_{\text{next draw}}\) 与池可用性 |
 | 标签覆盖率 | \(\sum_l w_l\mathbf 1\{l\text{ 被覆盖}\}\) | 标签 + 加权覆盖 | 配队/功能覆盖 | 次模，可贪心 |
 | 角色完整度 | \(\frac{\text{已填角色槽}}{\text{总角色槽}}\) | 集合 + 覆盖 | 队伍完整度 | 需要槽位定义 |
 | 类型多样性 | \(-\sum_j p_j\log p_j\) | 计数 + 熵 | 出卡多样性 | 非线性、置换不变 |
@@ -166,4 +211,12 @@
 | 披露校准误差（统计目标） | \(\lvert\hat p-p_{\text{disclosed}}\rvert\) | 推断 + 披露 | 公示核验 | 不是 GDR |
 | 审计功效（统计目标） | \(P(\text{拒绝违规}\mid\text{违规})\) | 检验 + 设计 | 监管审计 | 不是 GDR |
 
-【判断】最值得优先注册的候选是：预算内成功率、达标时间、资源浪费率、标签覆盖率、协同增益、nk-最高队伍价值、策略后悔。它们分别补上了“预算、时间、生命周期、标签、交互、多队伍、决策质量”七个空白。
+“资源流动性”原来的公式只是占位，不精确。原因：
+
+1. “到期前可用资源”依赖未来抽卡时点与池子可用性，不是单纯余额；
+2. 当前 `_settle_resource_expiry` 把到期清零/转换记入 `total_consumed`，所以 `resource_consumed` 混入了到期结算，不能直接当“抽卡消耗”；
+3. 要算“到期损耗率”，需要新增 `expired` 或 `settled_by_expiry` 字段，把到期结算与抽卡消费分开。
+
+因此候选表拆成两个：**资源到期损耗率**是路径结果，**资源可用率（流动性）**是状态口径。
+
+【判断】最值得优先注册的候选是：预算内成功率、达标时间、资源到期损耗率、标签覆盖率、协同增益、nk-最高队伍价值、策略后悔。它们分别补上了“预算、时间、生命周期、标签、交互、多队伍、决策质量”七个空白。

@@ -1,119 +1,167 @@
-# 附录 F：21 个 GDR 的性质矩阵（首版）
+# 附录 F：21 个 GDR 的性质矩阵（代码核对版）
 
-> 定位：把附录 E 的六轴加参数轴套到 21 个已注册 GDR 上，做案例矩阵。
-> 依据：[附录 B](附录-B-GDR目录.md) 的 21 个 key 与 `UNIFIED_GDR_REGISTRY`。
-> 状态：首版，按名称与附录 B 推断；标注“待核验”的格子需要逐条对照代码公式。
+> 定位：把附录 E 的六轴加参数轴套到 21 个已注册 GDR 上，并用 `gacha_simulator/core/gdr.py` 的实际公式核对。
+> 依据：`UNIFIED_GDR_REGISTRY` 与 `_gdr_*` 函数，2026-11-02 读取。
+> 状态：公式已按代码核对；矩阵中的性质仍是首版判定，标“待核验”的需测试或证明。
 > 用法：矩阵不是结论，是定理入口。同一列或同一行的模式才是理论。
 
 ---
 
-## F.0 轴级别速查
+## F.0 符号
 
-| 轴 | 级别 |
+| 记号 | 含义 |
 |---|---|
-| D 依赖 | D0 全轨道、D1 前缀、D2 局部窗口、D3 事件序列、D4 计数/经验测度、D5 终端状态/集合、D6 标量 |
-| C 组合 | C0 任意、C1 递归、C2 结合、C3 交换幺半群、C4 可加、C5 线性 |
-| S 对称 | S0 无、S1 时间置换、S2 物品置换、S3 时间加物品、S4 图自同构 |
-| R 正则 | R0 可测、R1 连续、R2 Lipschitz、R3 凸/次模、R4 风险一致 |
-| O 计算 | O0 离线、O1 在线、O2 流式、O3 DP/并行 |
-| P 决策 | P0 策略不变、P1 策略敏感、P2 可优化、P3 可归因 |
-| \(\Psi\) 参数 | \(\Psi\)0 无、\(\Psi\)1 外部参数、\(\Psi\)2 可识别/可估计、\(\Psi\)3 可优化/可学习 |
+| \(H_c\) | 最终持有数，\(H_c=I_c+C_c\)，含初始持有 |
+| \(I_c\) | `initial_counts[c]`，初始持有 |
+| \(C_c\) | `card_counts[c]`，本次新获得 |
+| \(a_c\) | `target_specs[c]`，目标数量 |
+| \(T\) | \(\sum_c a_c\) |
+| \(R\) | `total_consumed[resource_id]` |
+| \(D\) | `total_draws` |
+| \(P\) | `pity_triggers` |
+| \(Q_p\) | `pool_draw_counts[p]` |
+| \(C_{p,c}\) | `pool_card_counts[p][c]` |
+| \(K_{\mathrm{ssr}}\) | `ssr_ids` |
+| \(O\) | 可达目标集合，由 `filter_target_specs_by_obtainable` 给出 |
+| \(w^{\mathrm{des}}_c,w^{\mathrm{miss}}_c,w^{\mathrm{val}}_c\) | 三类权重 |
 
 ---
 
-## F.1 矩阵
+## F.1 实际公式
+
+| # | GDR | 公式 | 含初始持有 |
+|---|---|---|---|
+| 1 | `target_achievement` | \(\dfrac{\sum_c\min(H_c,a_c)}{T}\)，\(T=0\) 时 0 | 是 |
+| 2 | `target_achievement_obtainable` | 同 1，但 \(c\) 只取 \(O\) | 是 |
+| 3 | `target_collection` | \(\dfrac{\lvert\{c:a_c>0,\ H_c>0\}\rvert}{\lvert\{c:a_c>0\}\rvert}\) | 是 |
+| 4 | `target_collection_obtainable` | 同 3，但只取 \(O\) | 是 |
+| 5 | `all_targets` | \(\prod_c\mathbf 1\{H_c\ge a_c\}\) | 是 |
+| 6 | `all_targets_obtainable` | 同 5，但只取 \(O\) | 是 |
+| 7 | `ssr_collection` | \(\dfrac{\lvert\{c\in K_{\mathrm{ssr}}:H_c>0\}\rvert}{\lvert K_{\mathrm{ssr}}\rvert}\) | 是 |
+| 8 | `resource_remaining` | `final_resources[resource_id]` | 否 |
+| 9 | `resource_consumed` | `total_consumed[resource_id]` | 否 |
+| 10 | `extra_target` | \(\sum_c\max(H_c-a_c,0)\) | 是 |
+| 11 | `non_pity_draws` | \(D-P\) | 否 |
+| 12 | `pity_draws` | \(P\) | 否 |
+| 13 | `resource_efficiency` | \(\dfrac{\sum_c\min(C_c,a_c)}{R}\)，\(R=0\) 时 0 | 否 |
+| 14 | `resource_per_card` | \(\dfrac{R}{\sum_c\min(C_c,a_c)}\)，分母 \(\le0\) 时 \(\inf\) | 否 |
+| 15 | `per_pool_draw_rate` | \(\dfrac{\sum_p\sum_{c\in\mathrm{target}}C_{p,c}}{\lvert\{p:Q_p>0\}\rvert}\) | 否 |
+| 16 | `weapon_character_ratio` | \(\dfrac{\sum_{w\mapsto c,\ C_c>0}C_w}{\sum_{c\in\mathrm{chars}}C_c}\) | 否 |
+| 17 | `target_card_draws` | \(\sum_{c\in\mathrm{target}}C_c\) | 否 |
+| 18 | `weighted_satisfaction` | \(\sum_c\big[\min(H_c,a_c)w^{\mathrm{des}}_c-\max(a_c-H_c,0)w^{\mathrm{miss}}_c\big]\) | 是 |
+| 19 | `weighted_satisfaction_obtainable` | 同 18，但只取 \(O\) | 是 |
+| 20 | `total_card_value` | \(\sum_c C_c w^{\mathrm{val}}_c\) | 否 |
+| 21 | `draw_conversion_efficiency` | \(\dfrac{D_{\mathrm{draw}}\cdot c}{R}\)，\(D_{\mathrm{draw}}\) 为角色池抽数，零时回退 \(D\) | 否 |
+
+零分母约定：1、3、5、7、13、15、16、21 在分母为零时返回 0；14 返回 \(\inf\)；其余按定义。
+
+---
+
+## F.2 矩阵
 
 | # | GDR | D | C | S | R | O | P | \(\Psi\) | 备注 |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | `target_achievement` | D5 终端集合 | C2 集合比值 | S1 时间 | R0 阶梯 | O1 在线 | P1 敏感 | \(\Psi\)1 目标集 | 目标需求为分母；有限格点 |
-| 2 | `target_achievement_obtainable` | D5 终端集合 + 可达 | C2 集合比值 | S1 时间 | R0 阶梯 | O1 在线 | P1 敏感 | \(\Psi\)1 目标集 + 池日程 | 分母只含可达目标 |
-| 3 | `target_collection` | D5 终端集合 | C2 集合比值 | S1 时间 | R0 阶梯 | O1 在线 | P1 敏感 | \(\Psi\)1 目标集 | 种类收集率 |
-| 4 | `target_collection_obtainable` | D5 终端集合 + 可达 | C2 集合比值 | S1 时间 | R0 阶梯 | O1 在线 | P1 敏感 | \(\Psi\)1 目标集 + 池日程 | 可达版本 |
-| 5 | `all_targets` | D5 终端集合 | C1 指示 | S1 时间 | R0 二元 | O1 在线 | P1 敏感 | \(\Psi\)1 目标集 | 全部目标达成 |
-| 6 | `all_targets_obtainable` | D5 终端集合 + 可达 | C1 指示 | S1 时间 | R0 二元 | O1 在线 | P1 敏感 | \(\Psi\)1 目标集 + 池日程 | 可达版本 |
-| 7 | `ssr_collection` | D5 终端集合 | C2 集合比值 | S1 时间 | R0 阶梯 | O1 在线 | P1 敏感 | \(\Psi\)1 `ssr_ids` | 需 SSR 集合 |
-| 8 | `resource_remaining` | D5 终端库存 | C5 线性 | S1 时间 | R1 连续 | O2 流式 | P1 敏感 | \(\Psi\)1 资源类型 | 单一 `draw_resource` |
-| 9 | `resource_consumed` | D5 终端库存 | C5 线性 | S1 时间 | R1 连续 | O2 流式 | P1 敏感 | \(\Psi\)1 资源类型 | 越低越好 |
-| 10 | `extra_target` | D4 计数 | C5 线性 | S1 时间 | R0 计数 | O2 流式 | P1 敏感 | \(\Psi\)1 目标集 | 额外目标卡数 |
-| 11 | `non_pity_draws` | D4 事件计数 | C4 可加 | S1 时间 | R0 计数 | O2 流式 | P1 敏感 | \(\Psi\)0 无 | 非保底出卡数 |
-| 12 | `pity_draws` | D4 事件计数 | C4 可加 | S1 时间 | R0 计数 | O2 流式 | P1 敏感 | \(\Psi\)0 无 | 保底出卡数 |
-| 13 | `resource_efficiency` | D4 计数 | C0 比值 | S1 时间 | R1 连续 | O2 流式 | P1 敏感 | \(\Psi\)1 资源类型 | 分母为零需约定 |
-| 14 | `resource_per_card` | D4 计数 | C0 比值 | S1 时间 | R2 非光滑/`inf` | O2 流式 | P1 敏感 | \(\Psi\)1 资源类型 | 越低越好；零分母 |
-| 15 | `per_pool_draw_rate` | D4 池级计数 | C0 比值 | S0 池标签 | R1 连续 | O1 在线 | P1 敏感 | \(\Psi\)1 池集合 + 目标集 | 目标出卡数除以有抽数池数 |
-| 16 | `weapon_character_ratio` | D4 类型计数 | C0 比值 | S0 类型映射 | R1 连续 | O2 流式 | P1 敏感 | \(\Psi\)1 武器-角色映射 | 需映射表 |
-| 17 | `target_card_draws` | D4 事件计数 | C4 可加 | S1 时间 | R0 计数 | O2 流式 | P1 敏感 | \(\Psi\)1 目标集 | 不去重计数 |
-| 18 | `weighted_satisfaction` | D4 计数 | C5 线性 | S1 时间 | R1 连续 | O2 流式 | P1 敏感 | \(\Psi\)1 目标集 + 权重 | 可加拟线性效用 |
-| 19 | `weighted_satisfaction_obtainable` | D4 计数 + 可达 | C5 线性 | S1 时间 | R1 连续 | O2 流式 | P1 敏感 | \(\Psi\)1 目标集 + 权重 + 池日程 | 可达版本 |
-| 20 | `total_card_value` | D4 计数 | C5 线性 | S1 时间 | R1 连续 | O2 流式 | P1 敏感 | \(\Psi\)1 卡值权重 | 非目标卡默认权重待核验 |
-| 21 | `draw_conversion_efficiency` | D4 计数 | C0 比值 | S1 时间 | R1 连续 | O2 流式 | P1 敏感 | \(\Psi\)1 资源类型 + 抽数成本 | 抽数乘成本除以资源消耗 |
+| 1 | `target_achievement` | D5 终端持有 | C2 截断计数比值 | S1 时间 | R0 阶梯 | O1 在线 | P1 敏感 | \(\Psi\)1 目标数量 | 含初始持有 |
+| 2 | `target_achievement_obtainable` | D5 + 可达 | C2 截断计数比值 | S1 时间 | R0 阶梯 | O1 在线 | P1 敏感 | \(\Psi\)1 目标数量 + 池日程 | 分母只含可达 |
+| 3 | `target_collection` | D5 支撑集 | C2 支撑计数比值 | S1 时间 | R0 阶梯 | O1 在线 | P1 敏感 | \(\Psi\)1 目标数量 | 含初始持有 |
+| 4 | `target_collection_obtainable` | D5 + 可达 | C2 支撑计数比值 | S1 时间 | R0 阶梯 | O1 在线 | P1 敏感 | \(\Psi\)1 目标数量 + 池日程 | 分母只含可达 |
+| 5 | `all_targets` | D5 终端持有 | C1 指示 | S1 时间 | R0 二元 | O1 在线 | P1 敏感 | \(\Psi\)1 目标数量 | 含初始持有 |
+| 6 | `all_targets_obtainable` | D5 + 可达 | C1 指示 | S1 时间 | R0 二元 | O1 在线 | P1 敏感 | \(\Psi\)1 目标数量 + 池日程 | 分母只含可达 |
+| 7 | `ssr_collection` | D5 支撑集 | C2 支撑计数比值 | S1 时间 | R0 阶梯 | O1 在线 | P1 敏感 | \(\Psi\)1 `ssr_ids` | 含初始持有 |
+| 8 | `resource_remaining` | D5 终值 | C5 线性 | S1 时间 | R1 连续 | O2 流式 | P1 敏感 | \(\Psi\)1 资源类型 | 只看终值 |
+| 9 | `resource_consumed` | D5 终值 | C5 线性 | S1 时间 | R1 连续 | O2 流式 | P1 敏感 | \(\Psi\)1 资源类型 | 越低越好 |
+| 10 | `extra_target` | D4 计数 | C4 可加 | S1 时间 | R0 计数 | O2 流式 | P1 敏感 | \(\Psi\)1 目标数量 | 含初始持有 |
+| 11 | `non_pity_draws` | D4 计数 | C5 线性 | S1 时间 | R0 计数 | O2 流式 | P1 敏感 | \(\Psi\)0 无 | \(D-P\) |
+| 12 | `pity_draws` | D4 计数 | C5 线性 | S1 时间 | R0 计数 | O2 流式 | P1 敏感 | \(\Psi\)0 无 | \(P\) |
+| 13 | `resource_efficiency` | D4 计数 | C0 比值 | S1 时间 | R1 分段 | O2 流式 | P1 敏感 | \(\Psi\)1 资源类型 | 仅新获得 |
+| 14 | `resource_per_card` | D4 计数 | C0 比值 | S1 时间 | R2 非光滑/`inf` | O2 流式 | P1 敏感 | \(\Psi\)1 资源类型 | 仅新获得；越低越好 |
+| 15 | `per_pool_draw_rate` | D4 池级计数 | C0 比值 | S0 池标签 | R1 分段 | O1 在线 | P1 敏感 | \(\Psi\)1 池集合 + 目标 | 需池标签 |
+| 16 | `weapon_character_ratio` | D4 类型计数 | C0 比值 | S0 类型映射 | R1 分段 | O2 流式 | P1 敏感 | \(\Psi\)1 武器-角色映射 | 仅新获得 |
+| 17 | `target_card_draws` | D4 计数 | C5 线性 | S1 时间 | R0 计数 | O2 流式 | P1 敏感 | \(\Psi\)1 目标数量 | 仅新获得 |
+| 18 | `weighted_satisfaction` | D5 终端持有 | C5 线性 | S1 时间 | R1 连续 | O2 流式 | P1 敏感 | \(\Psi\)1 目标 + 权重 | 含初始持有 |
+| 19 | `weighted_satisfaction_obtainable` | D5 + 可达 | C5 线性 | S1 时间 | R1 连续 | O2 流式 | P1 敏感 | \(\Psi\)1 目标 + 权重 + 池日程 | 含初始持有 |
+| 20 | `total_card_value` | D4 计数 | C5 线性 | S1 时间 | R1 连续 | O2 流式 | P1 敏感 | \(\Psi\)1 卡值权重 | 仅新获得 |
+| 21 | `draw_conversion_efficiency` | D4 计数 | C0 比值 | S1 时间 | R1 分段 | O2 流式 | P1 敏感 | \(\Psi\)1 资源类型 + 每抽成本 | 固定 `draw_resource` |
 
 ---
 
-## F.2 读法
+## F.3 代码核对发现
 
-### F.2.1 大量 GDR 落在 D4/C5
-
-多数指标只依赖计数向量，且是线性或比值。这说明：
-
-- 21 个 GDR 中，计数与线性结构占主导；
-- 时间置换不变性很可能对大多数 GDR 成立；
-- 真正非线性的地方集中在比值、指示、可达性与池级聚合。
-
-### F.2.2 参数轴不是空的
-
-至少这些 GDR 需要外部参数：
-
-- 目标集：1 至 7、10、17、18、19；
-- 权重：18、19、20；
-- 资源类型：8、9、13、14、21；
-- 池集合：15；
-- 类型映射：16；
-- 池日程：2、4、6、19。
-
-所以“GDR 可加”这类话必须加限定：固定参数后可加，还是对参数也一致？
-
-### F.2.3 正则轴的弱点
-
-- `target_achievement` 系列是有限格点，R0 阶梯；
-- `all_targets` 是二元，R0；
-- `resource_per_card` 有零分母与 `inf`，R2 非光滑；
-- 比值型 GDR 的连续性依赖分母非零。
-
-这些直接影响 bootstrap、delta 方法与置信区间。
-
-### F.2.4 计算轴的差异
-
-- 集合型 GDR 需要维护集合状态，标 O1；
-- 计数型 GDR 只需累加器，标 O2；
-- 池级聚合需要池标签，标 O1；
-- 没有 GDR 标 O3，因为 DP 兼容性尚未逐条验证。
-
-### F.2.5 决策轴暂时保守
-
-所有 GDR 都标 P1 策略敏感。这是保守默认，不代表都可优化。要标 P2 需要单独证明：
-
-- 目标可写成 Bellman 递推；
-- 或可写成子模/凸优化问题；
-- 或在策略空间中可稳定排序。
+1. **“含初始持有”与“仅新获得”不一致。** 1、2、3、4、5、6、7、10、18、19 使用 `_holding`，含初始持有；13、14、16、17、20 直接使用 `card_counts`，只算新获得。同名“目标卡”在不同 GDR 里口径不同，必须在文档和 UI 里写清。
+2. **零分母约定不统一。** 13、15、16、21 返回 0；14 返回 `inf`；1、3、7 在目标为空时返回 0。未定义值不能混进同一张分布图。
+3. **`draw_conversion_efficiency` 固定使用 `draw_resource`，不读取 `resource_id`。** 多资源场景下这是硬编码，不能按资源类型展开。
+4. **`per_pool_draw_rate` 的分母是“有抽数的池数”，不是“池数”。** 没有抽数的池不进入分母。
+5. **`weapon_character_ratio` 的武器计数有条件：** 只有对应角色 \(C_c>0\) 时，武器 \(C_w\) 才计入分子。
+6. **`target_achievement` 与 `target_collection` 的差别是“数量满足”与“种类出现”。** 前者用 \(\min(H_c,a_c)\)，后者只看 \(H_c>0\)。
+7. **`all_targets` 是逐卡数量全部满足，不是“目标种类全部出现”。**
+8. **`non_pity_draws` 的 \(P\) 是“本抽使某保底回到初始状态”的重置事件数，不是“被保底改动的抽数”。**
 
 ---
 
-## F.3 待核验
+## F.4 公式是否都写进文档
 
-1. `target_achievement` 是否只依赖最终集合，还是依赖达成时刻。
-2. `resource_efficiency` 与 `draw_conversion_efficiency` 的分母定义与零分母约定。
-3. `per_pool_draw_rate` 的池计数口径。
-4. `total_card_value` 对非目标卡的默认权重。
-5. 可达变体的池日程是否进入状态或只进入参数。
-6. 所有 GDR 的 S1 时间置换不变性是否被代码实际保证。
-7. 所有 GDR 的 O2 流式性是否被流式实现支持。
-8. 是否存在可标 P2 的 GDR。
+此前没有。附录 B 只有 key、值域、定向、权重和一句话说明，没有逐条公式。本附录 F.1 是第一次把 21 个公式完整写入理论文档。
+
+仍需补：
+
+1. 每个公式的代码行号或函数名；
+2. 每个公式的零分母与未定义值约定；
+3. “含初始持有/仅新获得”口径；
+4. 公式与 02 §2.2.4 未定义值约定的一致性；
+5. 公式与附录 B 目录的自动同步。
 
 ---
 
-## F.4 下一步
+## F.5 待核验
 
-1. 用代码生成矩阵，避免手写漂移。
-2. 每个格子补“公式依据”与“测试依据”。
-3. 把矩阵接入 05 的 O31。
-4. 对 S1、C4、O2 三条做自动化测试。
+1. `target_achievement` 的 \(T=0\) 分支与空目标语义。
+2. `ssr_collection` 在 `ssr_ids` 为空时返回 0 是否符合语义。
+3. `resource_efficiency` 使用 \(C_c\) 而非 \(H_c\) 是否有意。
+4. `resource_per_card` 返回 `inf` 后如何进入统计泛函。
+5. `per_pool_draw_rate` 的“有抽数池数”是否是想要的归一化。
+6. `weapon_character_ratio` 的条件计数是否符合“专武率”语义。
+7. `draw_conversion_efficiency` 的 `pool_types` 默认“角色”是否合理。
+8. 所有 S1 时间置换不变性是否被公式实际保证。
+9. 所有 O2 流式性是否被流式实现支持。
+10. 是否存在可标 P2 的 GDR。
+
+---
+
+## F.6 下一步
+
+1. 用代码生成 F.1 公式表，避免手写漂移。
+2. 给每个公式补“代码函数 + 行号 + 单元测试”。
+3. 把“含初始持有/仅新获得”做成显式字段，而不是隐含约定。
+4. 统一零分母与 `inf` 的语义，接入 03 的未定义值处理。
+5. 把矩阵接入 05 的 O31，做自动化性质测试。
+
+---
+
+## F.7 候选 GDR（未注册）
+
+下面不是已实现 GDR，而是从性质组合得到的候选。标注“统计目标”的条目不是轨道泛函，不能混进 GDR 目录。
+
+| 候选 | 定义 | 性质组合 | 意义 | 注意 |
+|---|---|---|---|---|
+| 预算内成功率 | \(\mathbf 1\{\text{目标达成且 }R\le B\}\) | 终端集合 + 资源 + 指示 | 预算约束下的成功概率 | 二元、不可加 |
+| 达标时间 | \(\min\{t:\text{目标达成}\}\) | 前缀 + 停时 | 多快完成 | 需要停时约定 |
+| 预算耗尽概率 | \(\mathbf 1\{R\text{ 在达标前耗尽}\}\) | 资源 + 首达 | 预算风险 | 与失败事件相关 |
+| 资源浪费率 | \(\frac{\text{过期或溢出资源}}{\text{总获得资源}}\) | 生命周期 + 比值 | 资源利用效率 | 需要生命周期状态 |
+| 资源流动性 | \(\frac{\text{到期前可用资源}}{\text{总资源}}\) | 生命周期 + 比值 | 资源可用性 | 需要到期时刻 |
+| 标签覆盖率 | \(\sum_l w_l\mathbf 1\{l\text{ 被覆盖}\}\) | 标签 + 加权覆盖 | 配队/功能覆盖 | 次模，可贪心 |
+| 角色完整度 | \(\frac{\text{已填角色槽}}{\text{总角色槽}}\) | 集合 + 覆盖 | 队伍完整度 | 需要槽位定义 |
+| 类型多样性 | \(-\sum_j p_j\log p_j\) | 计数 + 熵 | 出卡多样性 | 非线性、置换不变 |
+| 卡值基尼 | \(\mathrm{Gini}(\{v_c:c\in A\})\) | 集合 + 不等式 | 价值分布不均 | 需要卡值 |
+| 协同增益 | \(V(A)-\sum_{c\in A}v(c)\) | 集合函数 + Möbius | 组合协同 | 需要交互项 |
+| 目标 Shapley | \(\phi_c=\sum_{B\ni c}\hat V(B)/|B|\) | 集合函数 + 归因 | 单卡边际贡献 | 计算随卡集增长 |
+| nk-平均队伍价值 | \(\mathbb E[V(T_1,\dots,T_n)]\) | 集合 + 平均 | 多队伍平均表现 | 需要队伍约束 |
+| nk-最高队伍价值 | \(\max V(T_1,\dots,T_n)\) | 集合 + 最大 | 最优多队伍配置 | 组合优化 |
+| 继承保底价值 | 反事实成本差 | 多池状态 + 反事实 | 继承的实际价值 | 需要反事实基线 |
+| 等待期权价值 | 等未来池 vs 现在抽的差 | 外生过程 + 最优停止 | 等待的价值 | 需要未来日程 |
+| 策略后悔 | \(g(\pi)-g(\pi^\*)\) | 策略 + 比较 | 决策质量 | 需最优策略基线 |
+| 轨道回撤 | \(\max_{s\le t}G_s-G_t\) | 前缀过程 + 尾部 | 过程风险 | 需要 GDR 值过程 |
+| 最坏情形满意度 | \(\min_{\text{scenario}}g\) | 模型集 + 最小 | 稳健性 | 需要模型集 |
+| 披露校准误差（统计目标） | \(\lvert\hat p-p_{\text{disclosed}}\rvert\) | 推断 + 披露 | 公示核验 | 不是 GDR |
+| 审计功效（统计目标） | \(P(\text{拒绝违规}\mid\text{违规})\) | 检验 + 设计 | 监管审计 | 不是 GDR |
+
+【判断】最值得优先注册的候选是：预算内成功率、达标时间、资源浪费率、标签覆盖率、协同增益、nk-最高队伍价值、策略后悔。它们分别补上了“预算、时间、生命周期、标签、交互、多队伍、决策质量”七个空白。

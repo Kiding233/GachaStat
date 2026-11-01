@@ -61,27 +61,29 @@
 
 | # | GDR | D | C | S | R | O | P | \(\Psi\) | 备注 |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | `target_achievement` | D5 终端持有 | C2 截断计数比值 | S1 时间 | R0 阶梯 | O1 在线 | P1 敏感 | \(\Psi\)1 目标数量 | 含初始持有 |
-| 2 | `target_achievement_obtainable` | D5 + 可达 | C2 截断计数比值 | S1 时间 | R0 阶梯 | O1 在线 | P1 敏感 | \(\Psi\)1 目标数量 + 池日程 | 分母只含可达 |
-| 3 | `target_collection` | D5 支撑集 | C2 支撑计数比值 | S1 时间 | R0 阶梯 | O1 在线 | P1 敏感 | \(\Psi\)1 目标数量 | 含初始持有 |
-| 4 | `target_collection_obtainable` | D5 + 可达 | C2 支撑计数比值 | S1 时间 | R0 阶梯 | O1 在线 | P1 敏感 | \(\Psi\)1 目标数量 + 池日程 | 分母只含可达 |
-| 5 | `all_targets` | D5 终端持有 | C1 指示 | S1 时间 | R0 二元 | O1 在线 | P1 敏感 | \(\Psi\)1 目标数量 | 含初始持有 |
-| 6 | `all_targets_obtainable` | D5 + 可达 | C1 指示 | S1 时间 | R0 二元 | O1 在线 | P1 敏感 | \(\Psi\)1 目标数量 + 池日程 | 分母只含可达 |
-| 7 | `ssr_collection` | D5 支撑集 | C2 支撑计数比值 | S1 时间 | R0 阶梯 | O1 在线 | P1 敏感 | \(\Psi\)1 `ssr_ids` | 含初始持有 |
+| 1 | `target_achievement` | D5 终端持有 | C0 截断比值 | S1 时间 | R0 阶梯 | O1 在线 | P1 敏感 | \(\Psi\)1 目标数量 | 含初始持有 |
+| 2 | `target_achievement_obtainable` | D5 + 可达 | C0 截断比值 | S1 时间 | R0 阶梯 | O1 在线 | P1 敏感 | \(\Psi\)1 目标数量 + 池日程 | 分母只含可达 |
+| 3 | `target_collection` | D5 支撑集 | C0 支撑比值 | S1 时间 | R0 阶梯 | O1 在线 | P1 敏感 | \(\Psi\)1 目标数量 | 含初始持有 |
+| 4 | `target_collection_obtainable` | D5 + 可达 | C0 支撑比值 | S1 时间 | R0 阶梯 | O1 在线 | P1 敏感 | \(\Psi\)1 目标数量 + 池日程 | 分母只含可达 |
+| 5 | `all_targets` | D5 终端持有 | C0 指示 | S1 时间 | R0 二元 | O1 在线 | P1 敏感 | \(\Psi\)1 目标数量 | 含初始持有 |
+| 6 | `all_targets_obtainable` | D5 + 可达 | C0 指示 | S1 时间 | R0 二元 | O1 在线 | P1 敏感 | \(\Psi\)1 目标数量 + 池日程 | 分母只含可达 |
+| 7 | `ssr_collection` | D5 支撑集 | C0 支撑比值 | S1 时间 | R0 阶梯 | O1 在线 | P1 敏感 | \(\Psi\)1 `ssr_ids` | 含初始持有 |
 | 8 | `resource_remaining` | D5 终值 | C5 线性 | S1 时间 | R1 连续 | O2 流式 | P1 敏感 | \(\Psi\)1 资源类型 | 只看终值 |
 | 9 | `resource_consumed` | D5 终值 | C5 线性 | S1 时间 | R1 连续 | O2 流式 | P1 敏感 | \(\Psi\)1 资源类型 | 越低越好 |
-| 10 | `extra_target` | D4 计数 | C4 可加 | S1 时间 | R0 计数 | O2 流式 | P1 敏感 | \(\Psi\)1 目标数量 | 含初始持有 |
+| 10 | `extra_target` | D4 计数 | C0 分段可加 | S1 时间 | R0 计数 | O2 流式 | P1 敏感 | \(\Psi\)1 目标数量 | 含初始持有 |
 | 11 | `non_pity_draws` | D4 计数 | C5 线性 | S1 时间 | R0 计数 | O2 流式 | P1 敏感 | \(\Psi\)0 无 | \(D-P\) |
 | 12 | `pity_draws` | D4 计数 | C5 线性 | S1 时间 | R0 计数 | O2 流式 | P1 敏感 | \(\Psi\)0 无 | \(P\) |
-| 13 | `resource_efficiency` | D4 计数 | C0 比值 | S1 时间 | R1 分段 | O2 流式 | P1 敏感 | \(\Psi\)1 资源类型 | 仅新获得 |
-| 14 | `resource_per_card` | D4 计数 | C0 比值 | S1 时间 | R2 非光滑/`inf` | O2 流式 | P1 敏感 | \(\Psi\)1 资源类型 | 仅新获得；越低越好 |
-| 15 | `per_pool_draw_rate` | D4 池级计数 | C0 比值 | S0 池标签 | R1 分段 | O1 在线 | P1 敏感 | \(\Psi\)1 池集合 + 目标 | 需池标签 |
-| 16 | `weapon_character_ratio` | D4 类型计数 | C0 比值 | S0 类型映射 | R1 分段 | O2 流式 | P1 敏感 | \(\Psi\)1 武器-角色映射 | 仅新获得 |
+| 13 | `resource_efficiency` | D4 计数 | C0 比值 | S1 时间 | R0 可测/跳变 | O2 流式 | P1 敏感 | \(\Psi\)1 资源类型 | 仅新获得 |
+| 14 | `resource_per_card` | D4 计数 | C0 比值 | S1 时间 | R0 可测/`inf` | O2 流式 | P1 敏感 | \(\Psi\)1 资源类型 | 仅新获得；越低越好 |
+| 15 | `per_pool_draw_rate` | D4 池级计数 | C0 比值 | S0 池标签 | R0 可测/跳变 | O1 在线 | P1 敏感 | \(\Psi\)1 池集合 + 目标 | 需池标签 |
+| 16 | `weapon_character_ratio` | D4 类型计数 | C0 比值 | S0 类型映射 | R0 可测/跳变 | O2 流式 | P1 敏感 | \(\Psi\)1 武器-角色映射 | 仅新获得 |
 | 17 | `target_card_draws` | D4 计数 | C5 线性 | S1 时间 | R0 计数 | O2 流式 | P1 敏感 | \(\Psi\)1 目标数量 | 仅新获得 |
-| 18 | `weighted_satisfaction` | D5 终端持有 | C5 线性 | S1 时间 | R1 连续 | O2 流式 | P1 敏感 | \(\Psi\)1 目标 + 权重 | 含初始持有 |
-| 19 | `weighted_satisfaction_obtainable` | D5 + 可达 | C5 线性 | S1 时间 | R1 连续 | O2 流式 | P1 敏感 | \(\Psi\)1 目标 + 权重 + 池日程 | 含初始持有 |
+| 18 | `weighted_satisfaction` | D5 终端持有 | C5 分段线性 | S1 时间 | R1 连续 | O2 流式 | P1 敏感 | \(\Psi\)1 目标 + 权重 | 含初始持有 |
+| 19 | `weighted_satisfaction_obtainable` | D5 + 可达 | C5 分段线性 | S1 时间 | R1 连续 | O2 流式 | P1 敏感 | \(\Psi\)1 目标 + 权重 + 池日程 | 含初始持有 |
 | 20 | `total_card_value` | D4 计数 | C5 线性 | S1 时间 | R1 连续 | O2 流式 | P1 敏感 | \(\Psi\)1 卡值权重 | 仅新获得 |
-| 21 | `draw_conversion_efficiency` | D4 计数 | C0 比值 | S1 时间 | R1 分段 | O2 流式 | P1 敏感 | \(\Psi\)1 资源类型 + 每抽成本 | 固定 `draw_resource` |
+| 21 | `draw_conversion_efficiency` | D4 计数 | C0 比值 | S1 时间 | R0 可测/跳变 | O2 流式 | P1 敏感 | \(\Psi\)1 资源类型 + 每抽成本 | 固定 `draw_resource` |
+
+读表约定：C0 表示“没有结合或可加结构”，比值型 GDR 标 C0 不是“不可组合”，而是组合算子不是加法；C5 线性只对固定截断区间成立。R0 可测/跳变表示零分母或分段跳变，不能直接套 delta 方法。
 
 ---
 

@@ -1178,7 +1178,7 @@ body{
               <tr><td>产生它的配置</td><td>{{ subject.fromConfig }}（身份 = 相对路径）</td></tr>
               <tr><td>配置内容哈希</td><td class="tmeta">9f3ac1…（判等用，不作身份）</td></tr>
               <tr><td>策略</td><td>smart</td></tr>
-              <tr><td>目标卡规格</td><td>雷电芽衣 ×1</td></tr>
+              <tr><td>目标卡规格</td><td>限定角色1 ×1</td></tr>
               <tr><td>初始资源</td><td>抽卡资源 66420 / 兑换券 250</td></tr>
               <tr><td>池子</td><td>角色池 UP、武器池 UP、常驻池</td></tr>
             </table>
@@ -1494,29 +1494,8 @@ body{
                           </span>
                         </div>
                         <div class="ao-params" :class="{locked: o.status==='running'}" v-show="o.expanded">
-                          <div class="ao-p">
-                            <label>目标卡组</label>
-                            <div class="grp-row">
-                              <el-select v-model="o.targetGroupId" size="small"
-                                         :disabled="o.status==='running'" style="flex:1;min-width:0">
-                                <el-option value="@runtime" label="〈继承自数据集运行时参数〉"></el-option>
-                                <el-option v-for="g in targetGroups" :key="g.id" :value="g.id" :label="g.name"></el-option>
-                              </el-select>
-                              <el-button size="small" text @click="anOpenGroup('target', o)">↗</el-button>
-                            </div>
-                          </div>
-                          <div class="ao-p">
-                            <label>权重组</label>
-                            <div class="grp-row">
-                              <el-select v-model="o.weightGroupId" size="small"
-                                         :disabled="o.status==='running'" style="flex:1;min-width:0">
-                                <el-option value="@runtime" label="〈继承自数据集运行时参数〉"></el-option>
-                                <el-option v-for="g in weightGroups" :key="g.id" :value="g.id" :label="g.name"></el-option>
-                              </el-select>
-                              <el-button size="small" text @click="anOpenGroup('weight', o)">↗</el-button>
-                            </div>
-                          </div>
-                          <div class="ao-p" v-for="f in (m.fields || [])" :key="f.k"
+                          <template v-for="f in (m.fields || [])" :key="f.k">
+                                                    <div class="ao-p"
                                :class="{bad: !!anFieldErr(o,f)}">
                             <label>{{ f.k }}</label>
                             <div v-if="f.t==='sel' && anInheritKey(f)" class="src-row">
@@ -1583,7 +1562,30 @@ body{
                             <el-input v-else-if="f.t==='txt'" v-model="o.params[f.k]" size="small"
                                       :disabled="o.status==='running'"></el-input>
                             <p v-if="anFieldErr(o,f)" class="ao-err">{{ anFieldErr(o,f) }}</p>
+                          </div>                          <div class="ao-p" v-if="f.k==='GDR 指标' && anGdrNeeds(o,m).indexOf('target')>=0">
+                            <label>目标卡组</label>
+                            <div class="grp-row">
+                              <el-select v-model="o.targetGroupId" size="small"
+                                         :disabled="o.status==='running'" style="flex:1;min-width:0">
+                                <el-option value="@runtime" label="〈继承自数据集运行时参数〉"></el-option>
+                                <el-option v-for="g in targetGroups" :key="g.id" :value="g.id" :label="g.name"></el-option>
+                              </el-select>
+                              <el-button size="small" text @click="anOpenGroup('target', o)">↗</el-button>
+                            </div>
                           </div>
+                          <div class="ao-p" v-if="f.k==='GDR 指标' && anGdrNeeds(o,m).indexOf('weight')>=0">
+                            <label>权重组</label>
+                            <div class="grp-row">
+                              <el-select v-model="o.weightGroupId" size="small"
+                                         :disabled="o.status==='running'" style="flex:1;min-width:0">
+                                <el-option value="@runtime" label="〈继承自数据集运行时参数〉"></el-option>
+                                <el-option v-for="g in weightGroups" :key="g.id" :value="g.id" :label="g.name"></el-option>
+                              </el-select>
+                              <el-button size="small" text @click="anOpenGroup('weight', o)">↗</el-button>
+                            </div>
+                          </div>
+                          </template>
+
                           <p v-if="!(m.fields || []).length" class="tmeta" style="margin:0">该项没有可调参数</p>
                         </div>
                       </div>
@@ -2459,13 +2461,13 @@ const app = createApp({
       ];
     });
     const targetGroups = reactive([
-      { id: 'tg_cny', name: '2026 春节 UP', cards: ['yayi', 'kiana'] },
-      { id: 'tg_weapon', name: '武器池目标', cards: ['sword1'] },
+      { id: 'tg_cny', name: '2026 春节 UP', cards: ['limited_ssr_1', 'standard_ssr_1'] },
+      { id: 'tg_weapon', name: '武器池目标', cards: ['limited_weapon_1'] },
     ]);
     const weightGroups = reactive([
       { id: 'wg_std', name: '常规价值口径', items: [
-        { card: 'yayi', desire: 1.0, miss: 1.0 },
-        { card: 'kiana', desire: 1.0, miss: 1.0 },
+        { card: 'limited_ssr_1', desire: 1.0, miss: 1.0 },
+        { card: 'standard_ssr_1', desire: 1.0, miss: 1.0 },
       ] },
     ]);
     const targetSel = ref('@runtime');
@@ -2541,7 +2543,7 @@ const app = createApp({
       if (!g) return;
       g.items = g.items.filter(function (x) { return x.card !== card; });
     }
-    const cardSel = ref('yayi');
+    const cardSel = ref('limited_ssr_1');
     const cardRarityFilter = ref('全部');
     const cardSearch = ref('');
     const tagSel = ref(-1);
@@ -2830,7 +2832,7 @@ const app = createApp({
     }, 2000);
     const expandedKeys = ref(['cfg1', 'cfg2']);   // batch 默认折叠；新设计无文件夹层级
     const draft = reactive({
-      strategy: 'smart', target: '雷电芽衣', targetCount: 1,
+      strategy: 'smart', target: '限定角色1', targetCount: 1,
       n: 1000, seedStart: 42, seedEnd: 42, workers: 4,
       resDraw: 66420, resExchange: 250, gainPer: 60, gainEvery: 1,
       pools: [
@@ -2867,28 +2869,28 @@ const app = createApp({
         { res: '限时兑换券', expire: '随「武器池 UP」下架', act: 'convert_to 抽卡资源（每 1 换 160）' },
       ],
       cards: [
-        { id: 'yayi', name: '雷电芽衣', rarity: 'ssr', init: 0,
+        { id: 'limited_ssr_1', name: '限定角色1', rarity: 'ssr', init: 0,
           tags: [{ k: 'card_type', v: 'character', sys: true }, { k: '阵营', v: '雷' }],
           list_tags: [{ k: '来源', v: '限定' }, { k: '来源', v: 'UP' }],
           pools: ['角色池 UP'] },
-        { id: 'kiana', name: '琪亚娜', rarity: 'ssr', init: 0,
+        { id: 'standard_ssr_1', name: '常驻角色1', rarity: 'ssr', init: 0,
           tags: [{ k: 'card_type', v: 'character', sys: true }, { k: '阵营', v: '火' }],
           list_tags: [{ k: '来源', v: '常驻' }],
           pools: ['常驻池'] },
-        { id: 'sword1', name: '雷刀·芽衣', rarity: 'ssr', init: 0,
+        { id: 'limited_weapon_1', name: '限定武器1', rarity: 'ssr', init: 0,
           tags: [{ k: 'card_type', v: 'weapon', sys: true }, { k: '子类', v: '太刀' }],
           list_tags: [{ k: '来源', v: '限定' }, { k: '来源', v: 'UP' }],
           pools: ['武器池 UP'] },
-        { id: 'mat1', name: '合成玉', rarity: 'sr', init: 0,
+        { id: 'sr_1', name: 'SR角色1', rarity: 'sr', init: 0,
           tags: [{ k: 'card_type', v: 'character', sys: true }, { k: '类型', v: '材料' }],
           list_tags: [],
           pools: [] },
       ],
       cardWeights: [
-        { id: 'yayi', desire: 1.0, miss: 1.0 },
-        { id: 'kiana', desire: 1.0, miss: 1.0 },
-        { id: 'sword1', desire: 0.5, miss: 1.0 },
-        { id: 'mat1', desire: 0.2, miss: 0.5 },
+        { id: 'limited_ssr_1', desire: 1.0, miss: 1.0 },
+        { id: 'standard_ssr_1', desire: 1.0, miss: 1.0 },
+        { id: 'limited_weapon_1', desire: 0.5, miss: 1.0 },
+        { id: 'sr_1', desire: 0.2, miss: 0.5 },
       ],
       resDefs: [
         { id: 'draw_resource', name: '抽卡资源', kind: '货币', init: '66420' },
@@ -2906,11 +2908,11 @@ const app = createApp({
       ],
       stopCond: [
         { type: 'resources_exhausted', params: '抽卡资源 = 0' },
-        { type: 'target_achieved', params: '雷电芽衣 ≥ 1' },
+        { type: 'target_achieved', params: '限定角色1 ≥ 1' },
         { type: 'max_days', params: '120 天' },
       ],
       targets: [
-        { card: '雷电芽衣', count: '1', gdr: 'target_achievement' },
+        { card: '限定角色1', count: '1', gdr: 'target_achievement' },
       ],
       weights: [
         { rarity: 'ssr', weight: '1.0' },
@@ -2918,8 +2920,8 @@ const app = createApp({
         { rarity: 'r', weight: '0.0' },
       ],
       overflows: [
-        { card: '雷电芽衣', band: '第 2 张起', to: '抽卡资源 ×10' },
-        { card: '雷电芽衣', band: '第 4 张起', to: '兑换券 ×5' },
+        { card: '限定角色1', band: '第 2 张起', to: '抽卡资源 ×10' },
+        { card: '限定角色1', band: '第 4 张起', to: '兑换券 ×5' },
         { card: '（稀有度默认）sr', band: '第 2 张起', to: '抽卡资源 ×3' },
       ],
     });
@@ -3354,6 +3356,20 @@ const app = createApp({
        生效值是一个指针（active），指向其中一个。
        运行完成 → 运行时值写入本次参数，指针切到运行时；
        编辑 → 指针切到自定义；切回继承或运行时是无损的。 */
+    /* GDR 声明它需要哪些外部参数；对象参数区按此在 GDR 行下方动态显示。 */
+    const GDR_NEEDS = {
+      '简单目标达成率': ['target'],
+      '目标卡达成率(可达)': ['target'],
+      '加权满足度': ['target', 'weight'],
+      '总卡数价值': ['weight'],
+    };
+    function anGdrMetric(o, m) {
+      const f = (m.fields || []).find(function (x) { return x.k === 'GDR 指标'; });
+      return f ? o.params[f.k] : '';
+    }
+    function anGdrNeeds(o, m) {
+      return GDR_NEEDS[anGdrMetric(o, m)] || [];
+    }
     const sharedParams = reactive({
       alpha: 0.05,
       conf: 0.95,
@@ -3766,7 +3782,7 @@ const app = createApp({
       anStore, anObjs, anItems, anOpen, anToggleGroup, anSel, anSelect,
       anAdd, anCopy, anRemove, anLabel, anSummary, anStatusText, anCanRun, anNote,
       anRun, anRunOne, anDispatch, anRetry, anReconnect, anFault,
-      sharedParams, SHARED_PARAM_MAP, anInheritKey, anGroupLabel, anOpenGroup, anParamSrc, anParamVal, anSetParam, anSwitchSrc, anSyncInherit,
+      sharedParams, SHARED_PARAM_MAP, anInheritKey, anGroupLabel, anOpenGroup, GDR_NEEDS, anGdrNeeds, anParamSrc, anParamVal, anSetParam, anSwitchSrc, anSyncInherit,
       anSrcLabel, anSrcClass, anSrcTitle, unfollowed, unfollowedText,
       anFieldErr, anObjInvalid, anObjErrorCount,
       anRunnable, anInvalid, anFailed,

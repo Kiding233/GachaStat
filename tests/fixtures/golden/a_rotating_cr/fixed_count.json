@@ -1,0 +1,1127 @@
+{
+  "meta": {
+    "config": "a_rotating_cr",
+    "strategy_key": "fixed_count",
+    "strategy_params": {
+      "count": 100
+    },
+    "seed": 42,
+    "sim_start_date": "2026-09-12",
+    "covers": "保底类型 rotating_cr",
+    "generated_at": 1793600415.6047246
+  },
+  "compact": {
+    "draw_card_ids": [
+      "up_rotating_cr",
+      "std_ssr_a",
+      "sr_b",
+      "sr_b",
+      "sr_b",
+      "up_rotating_cr",
+      "up_rotating_cr",
+      "sr_a",
+      "up_rotating_cr",
+      "sr_a",
+      "sr_a",
+      "up_rotating_cr",
+      "sr_b",
+      "up_rotating_cr",
+      "sr_a",
+      "up_rotating_cr",
+      "sr_b",
+      "sr_b",
+      "r_a",
+      "sr_a",
+      "sr_b",
+      "sr_a",
+      "up_rotating_cr",
+      "std_ssr_b",
+      "up_rotating_cr",
+      "up_rotating_cr",
+      "sr_b",
+      "sr_a",
+      "std_ssr_b",
+      "r_a",
+      "sr_b",
+      "sr_b",
+      "up_rotating_cr",
+      "up_rotating_cr",
+      "r_a",
+      "sr_a",
+      "sr_b",
+      "std_ssr_a",
+      "up_rotating_cr",
+      "std_ssr_b",
+      "up_rotating_cr",
+      "sr_b",
+      "sr_b",
+      "r_a",
+      "std_ssr_b",
+      "up_rotating_cr",
+      "up_rotating_cr",
+      "sr_b",
+      "std_ssr_a",
+      "r_a",
+      "sr_a",
+      "up_rotating_cr",
+      "up_rotating_cr",
+      "sr_b",
+      "up_rotating_cr",
+      "r_a",
+      "r_a",
+      "up_rotating_cr",
+      "sr_b",
+      "std_ssr_b",
+      "sr_b",
+      "up_rotating_cr",
+      "sr_a",
+      "sr_b",
+      "sr_a",
+      "r_a",
+      "std_ssr_b",
+      "sr_b",
+      "sr_b",
+      "up_rotating_cr",
+      "sr_a",
+      "sr_a",
+      "sr_a",
+      "r_a",
+      "sr_b",
+      "up_rotating_cr",
+      "r_a",
+      "sr_a",
+      "sr_b",
+      "up_rotating_cr",
+      "sr_a",
+      "sr_b",
+      "std_ssr_a",
+      "sr_a",
+      "sr_b",
+      "up_rotating_cr",
+      "r_a",
+      "sr_a",
+      "up_rotating_cr",
+      "sr_a",
+      "std_ssr_a",
+      "up_rotating_cr",
+      "sr_b",
+      "r_a",
+      "up_rotating_cr",
+      "sr_b",
+      "up_rotating_cr",
+      "sr_a",
+      "sr_b",
+      "up_rotating_cr"
+    ],
+    "draw_pool_ids": [
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main"
+    ],
+    "draw_times": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "draw_pity": [
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      true,
+      false,
+      false,
+      true,
+      false,
+      true,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      true,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      false,
+      true,
+      false,
+      false,
+      true
+    ],
+    "draw_pity_names": [
+      "p_rotating_cr",
+      null,
+      null,
+      null,
+      null,
+      "p_rotating_cr",
+      "p_rotating_cr",
+      null,
+      "p_rotating_cr",
+      null,
+      null,
+      "p_rotating_cr",
+      null,
+      "p_rotating_cr",
+      null,
+      "p_rotating_cr",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      "p_rotating_cr",
+      null,
+      "p_rotating_cr",
+      "p_rotating_cr",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      "p_rotating_cr",
+      "p_rotating_cr",
+      null,
+      null,
+      null,
+      null,
+      "p_rotating_cr",
+      null,
+      "p_rotating_cr",
+      null,
+      null,
+      null,
+      null,
+      "p_rotating_cr",
+      "p_rotating_cr",
+      null,
+      null,
+      null,
+      null,
+      "p_rotating_cr",
+      "p_rotating_cr",
+      null,
+      "p_rotating_cr",
+      null,
+      null,
+      "p_rotating_cr",
+      null,
+      null,
+      null,
+      "p_rotating_cr",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      "p_rotating_cr",
+      null,
+      null,
+      null,
+      null,
+      null,
+      "p_rotating_cr",
+      null,
+      null,
+      null,
+      "p_rotating_cr",
+      null,
+      null,
+      null,
+      null,
+      null,
+      "p_rotating_cr",
+      null,
+      null,
+      "p_rotating_cr",
+      null,
+      null,
+      "p_rotating_cr",
+      null,
+      null,
+      "p_rotating_cr",
+      null,
+      "p_rotating_cr",
+      null,
+      null,
+      "p_rotating_cr"
+    ],
+    "draw_pity_counter_max": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "draw_resources_consumed": [
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      }
+    ],
+    "draw_resources_gained": [
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {}
+    ],
+    "wait_durations": [
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0
+    ],
+    "total_consumed": {
+      "draw_resource": 16000.0
+    },
+    "total_gained": {},
+    "card_counts": {
+      "up_rotating_cr": 30,
+      "std_ssr_a": 5,
+      "sr_b": 27,
+      "sr_a": 20,
+      "r_a": 12,
+      "std_ssr_b": 6
+    },
+    "initial_counts": {},
+    "pool_draw_counts": {
+      "b_main.main": 100
+    },
+    "pool_card_counts": {
+      "b_main.main": {
+        "up_rotating_cr": 30,
+        "std_ssr_a": 5,
+        "sr_b": 27,
+        "sr_a": 20,
+        "r_a": 12,
+        "std_ssr_b": 6
+      }
+    },
+    "pool_pity_counts": {
+      "b_main.main": 30
+    },
+    "total_draws": 100,
+    "total_waits": 21,
+    "pity_triggers": 30,
+    "iterations": 121,
+    "warnings": [],
+    "final_resources": {
+      "draw_resource": 284000.0
+    },
+    "final_time": 1814400.0,
+    "final_pity_state": {
+      "data": {
+        "p_rotating_cr": {
+          "_active": true,
+          "cr_intercepted": false,
+          "cr_counter": 0,
+          "guaranteed": false
+        }
+      }
+    },
+    "banner_end_resources": {
+      "b_main": {
+        "draw_resource": 284000.0
+      }
+    },
+    "banner_end_pity_states": {
+      "b_main": {
+        "data": {
+          "p_rotating_cr": {
+            "_active": true,
+            "cr_intercepted": false,
+            "cr_counter": 0,
+            "guaranteed": false
+          }
+        }
+      }
+    },
+    "bonus_events": [],
+    "pool_types": {
+      "b_main.main": "角色"
+    },
+    "strategy_name": "FixedCountStrategy",
+    "strategy_key": "fixed_count",
+    "result_version": 3,
+    "generated_at": 1793600415.6047246
+  }
+}

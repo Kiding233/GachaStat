@@ -1,0 +1,73 @@
+# 生成器：scripts/build_golden_configs.py（勿手改）
+
+[meta]
+version = "2.3.0"
+
+[rarities]
+ranks = [["SSR"], ["SR"], ["R"]]
+
+card = [
+    { card_id = "up_hard_exclude_owned_skip", name = "up_hard_exclude_owned_skip", rarity = "ssr", initial_count = 0 },
+    { card_id = "std_ssr_a", name = "std_ssr_a", rarity = "ssr", initial_count = 0 },
+    { card_id = "std_ssr_b", name = "std_ssr_b", rarity = "ssr", initial_count = 0 },
+    { card_id = "sr_a", name = "sr_a", rarity = "sr", initial_count = 0 },
+    { card_id = "sr_b", name = "sr_b", rarity = "sr", initial_count = 0 },
+    { card_id = "r_a", name = "r_a", rarity = "r", initial_count = 0 },
+]
+
+[resources.initial]
+draw_resource = 300000
+
+[[banner]]
+id = "b_main"
+name = "hard_exclude_owned_skip 池"
+start_day = 0
+end_day = 21
+
+[[banner.pool]]
+id = "main"
+cost = "draw_resource:160"
+
+[[banner.pool.reward]]
+card_id = "up_hard_exclude_owned_skip"
+probability = 0.2
+rarity = "ssr"
+featured = true
+
+[[banner.pool.reward]]
+card_id = "std_ssr_a"
+probability = 0.05
+rarity = "ssr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "std_ssr_b"
+probability = 0.05
+rarity = "ssr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "sr_a"
+probability = 0.3
+rarity = "sr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "sr_b"
+probability = 0.3
+rarity = "sr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "r_a"
+probability = 0.1
+rarity = "r"
+featured = false
+
+[[pity]]
+name = "p_hard_exclude_owned_skip"
+type = "hard_exclude_owned_skip"
+scope = "ssr"
+pools = ["b_main.main"]
+threshold = 90
+

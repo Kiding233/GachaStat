@@ -1,0 +1,1123 @@
+{
+  "meta": {
+    "config": "a_hard",
+    "strategy_key": "fixed_count",
+    "strategy_params": {
+      "count": 100
+    },
+    "seed": 42,
+    "sim_start_date": "2026-09-12",
+    "covers": "保底类型 hard",
+    "generated_at": 1793600415.5573535
+  },
+  "compact": {
+    "draw_card_ids": [
+      "sr_b",
+      "up_hard",
+      "std_ssr_b",
+      "std_ssr_a",
+      "sr_b",
+      "sr_b",
+      "sr_b",
+      "up_hard",
+      "sr_a",
+      "up_hard",
+      "std_ssr_a",
+      "sr_a",
+      "up_hard",
+      "up_hard",
+      "sr_b",
+      "sr_a",
+      "std_ssr_a",
+      "sr_a",
+      "sr_b",
+      "up_hard",
+      "sr_b",
+      "sr_b",
+      "sr_a",
+      "up_hard",
+      "r_a",
+      "sr_a",
+      "up_hard",
+      "up_hard",
+      "sr_b",
+      "sr_b",
+      "sr_b",
+      "sr_b",
+      "sr_a",
+      "r_a",
+      "sr_a",
+      "sr_a",
+      "sr_b",
+      "sr_b",
+      "sr_b",
+      "sr_a",
+      "sr_b",
+      "up_hard",
+      "std_ssr_a",
+      "std_ssr_b",
+      "up_hard",
+      "std_ssr_a",
+      "up_hard",
+      "std_ssr_b",
+      "sr_b",
+      "sr_a",
+      "sr_a",
+      "std_ssr_a",
+      "std_ssr_b",
+      "r_a",
+      "sr_b",
+      "sr_b",
+      "up_hard",
+      "sr_b",
+      "up_hard",
+      "sr_a",
+      "r_a",
+      "sr_b",
+      "sr_a",
+      "sr_b",
+      "sr_b",
+      "sr_b",
+      "std_ssr_a",
+      "up_hard",
+      "sr_a",
+      "std_ssr_b",
+      "std_ssr_a",
+      "r_a",
+      "sr_b",
+      "sr_a",
+      "sr_b",
+      "sr_a",
+      "r_a",
+      "sr_a",
+      "std_ssr_b",
+      "std_ssr_a",
+      "sr_a",
+      "std_ssr_b",
+      "sr_a",
+      "sr_b",
+      "sr_a",
+      "std_ssr_a",
+      "r_a",
+      "sr_a",
+      "up_hard",
+      "up_hard",
+      "up_hard",
+      "sr_b",
+      "sr_b",
+      "sr_a",
+      "up_hard",
+      "sr_a",
+      "r_a",
+      "sr_a",
+      "r_a",
+      "sr_b"
+    ],
+    "draw_pool_ids": [
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main",
+      "b_main.main"
+    ],
+    "draw_times": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "draw_pity": [
+      false,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+      true,
+      false,
+      true,
+      true,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false
+    ],
+    "draw_pity_names": [
+      null,
+      "p_hard",
+      "p_hard",
+      "p_hard",
+      null,
+      null,
+      null,
+      "p_hard",
+      null,
+      "p_hard",
+      "p_hard",
+      null,
+      "p_hard",
+      "p_hard",
+      null,
+      null,
+      "p_hard",
+      null,
+      null,
+      "p_hard",
+      null,
+      null,
+      null,
+      "p_hard",
+      null,
+      null,
+      "p_hard",
+      "p_hard",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      "p_hard",
+      "p_hard",
+      "p_hard",
+      "p_hard",
+      "p_hard",
+      "p_hard",
+      "p_hard",
+      null,
+      null,
+      null,
+      "p_hard",
+      "p_hard",
+      null,
+      null,
+      null,
+      "p_hard",
+      null,
+      "p_hard",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      "p_hard",
+      "p_hard",
+      null,
+      "p_hard",
+      "p_hard",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      "p_hard",
+      "p_hard",
+      null,
+      "p_hard",
+      null,
+      null,
+      null,
+      "p_hard",
+      null,
+      null,
+      "p_hard",
+      "p_hard",
+      "p_hard",
+      null,
+      null,
+      null,
+      "p_hard",
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "draw_pity_counter_max": [
+      1,
+      2,
+      1,
+      1,
+      1,
+      2,
+      3,
+      4,
+      1,
+      2,
+      1,
+      1,
+      2,
+      1,
+      1,
+      2,
+      3,
+      1,
+      2,
+      3,
+      1,
+      2,
+      3,
+      4,
+      1,
+      2,
+      3,
+      1,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      2,
+      3,
+      4,
+      1,
+      1,
+      2,
+      3,
+      4,
+      1,
+      2,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      1,
+      1,
+      2,
+      1,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      1,
+      1,
+      2,
+      1,
+      2,
+      3,
+      4,
+      1,
+      2,
+      3,
+      1,
+      1,
+      1,
+      2,
+      3,
+      4,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "draw_resources_consumed": [
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      }
+    ],
+    "draw_resources_gained": [
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {}
+    ],
+    "wait_durations": [
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0
+    ],
+    "total_consumed": {
+      "draw_resource": 16000.0
+    },
+    "total_gained": {},
+    "card_counts": {
+      "sr_b": 30,
+      "up_hard": 19,
+      "std_ssr_b": 7,
+      "std_ssr_a": 10,
+      "sr_a": 25,
+      "r_a": 9
+    },
+    "initial_counts": {},
+    "pool_draw_counts": {
+      "b_main.main": 100
+    },
+    "pool_card_counts": {
+      "b_main.main": {
+        "sr_b": 30,
+        "up_hard": 19,
+        "std_ssr_b": 7,
+        "std_ssr_a": 10,
+        "sr_a": 25,
+        "r_a": 9
+      }
+    },
+    "pool_pity_counts": {
+      "b_main.main": 36
+    },
+    "total_draws": 100,
+    "total_waits": 21,
+    "pity_triggers": 36,
+    "iterations": 121,
+    "warnings": [],
+    "final_resources": {
+      "draw_resource": 284000.0
+    },
+    "final_time": 1814400.0,
+    "final_pity_state": {
+      "data": {
+        "p_hard": {
+          "_active": true,
+          "counter": 5
+        }
+      }
+    },
+    "banner_end_resources": {
+      "b_main": {
+        "draw_resource": 284000.0
+      }
+    },
+    "banner_end_pity_states": {
+      "b_main": {
+        "data": {
+          "p_hard": {
+            "_active": true,
+            "counter": 5
+          }
+        }
+      }
+    },
+    "bonus_events": [],
+    "pool_types": {
+      "b_main.main": "角色"
+    },
+    "strategy_name": "FixedCountStrategy",
+    "strategy_key": "fixed_count",
+    "result_version": 3,
+    "generated_at": 1793600415.5573535
+  }
+}

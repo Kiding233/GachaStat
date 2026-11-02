@@ -55,6 +55,16 @@ for _bt in [
         'covers': '保底类型 %s' % _bt,
     }
 
+# 配置矩阵：维度 B = 停止条件，一组 7 个配置，每个只开一种条件。
+for _sc in ['fixed_action_count', 'resource_threshold', 'target_acquired',
+            'last_draw_card', 'time_limit', 'compound', 'not_node']:
+    CONFIGS['b_' + _sc] = {
+        'toml': 'b_%s.toml' % _sc,
+        'strategies': {'fixed_count': {'count': 400}},
+        'covers': '停止条件 %s' % _sc,
+    }
+
+
 
 def _prepare(cfg_path: str):
     store = load_toml(cfg_path)

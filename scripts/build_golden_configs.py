@@ -139,6 +139,46 @@ def build_a_pity_types():
     return paths
 
 
+# ── 维度 B：停止条件（7 个配置，每个一种）──
+def build_b_stop_conditions():
+    cases = [
+        ('fixed_action_count', '[stop_condition]\nmode = "all"\n\n'
+                               '[[stop_condition.conditions]]\ntype = "fixed_action_count"\nmax_draws = 50'),
+        ('resource_threshold', '[stop_condition]\nmode = "all"\n\n'
+                               '[[stop_condition.conditions]]\ntype = "resource_threshold"\n'
+                               'resource = "draw_resource"\noperator = "<="\nthreshold = 20000.0'),
+        ('target_acquired', '[stop_condition]\nmode = "all"\n\n'
+                            '[[stop_condition.conditions]]\ntype = "target_acquired"\n'
+                            'target_id = "up_hard"\nquantity = 1'),
+        ('last_draw_card', '[stop_condition]\nmode = "all"\n\n'
+                           '[[stop_condition.conditions]]\ntype = "last_draw_card"\n'
+                           'card_id = "up_hard"'),
+        ('time_limit', '[stop_condition]\nmode = "all"\n\n'
+                       '[[stop_condition.conditions]]\ntype = "time_limit"\nmax_time = 432000.0'),
+        ('compound', '[stop_condition]\nmode = "any"\n\n'
+                     '[[stop_condition.conditions]]\ntype = "fixed_action_count"\nmax_draws = 80\n\n'
+                     '[[stop_condition.conditions]]\ntype = "resource_threshold"\n'
+                     'resource = "draw_resource"\noperator = "<="\nthreshold = 25000.0'),
+        ('not_node', '[stop_condition]\nmode = "all"\n\n'
+                     '[[stop_condition.conditions]]\nmode = "not"\n\n'
+                     '[[stop_condition.conditions.conditions]]\ntype = "fixed_action_count"\nmax_draws = 50\n\n'
+                     '[[stop_condition.conditions]]\ntype = "target_acquired"\n'
+                     'target_id = "up_hard"\nquantity = 1'),
+    ]
+    paths = []
+    for name, sc in cases:
+        up = 'up_hard'
+        L = _head(_cards(up))
+        L += _targets(up, ['b1.main'])
+        L += _pool('b1', '停止条件 %s 池' % name, 0, 21, _rewards(up))
+        L += _pity('p_hard', 'hard', ['b1.main'], {'threshold': 90})
+        L.append('')
+        L.extend(sc.split('\n'))
+        L.append('')
+        paths.append(_write('b_%s.toml' % name, L))
+    return paths
+
+
 if __name__ == '__main__':
-    ps = build_a_pity_types()
+    ps = build_a_pity_types() + build_b_stop_conditions()
     print('generated', len(ps), 'configs')

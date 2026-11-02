@@ -250,6 +250,9 @@ body{
 .bone-ops{display:flex;gap:6px;padding:7px;border-top:1px solid var(--line2);
   background:#fbfcfe;flex-wrap:wrap}
 .bone-sec{border-top:1px solid var(--line2);margin-top:10px;padding-top:8px}
+.voucher-list{display:flex;flex-direction:column;gap:3px;max-height:150px;overflow:auto;
+  border:1px solid var(--line2);border-radius:4px;padding:6px 8px;background:#fff}
+.ratio-row{display:flex;align-items:center;gap:4px;font-size:11.5px;color:var(--ink-2)}
 .bone-sec-h{display:flex;align-items:baseline;gap:8px;font-size:11px;color:var(--ink-2);
   margin-bottom:6px}
 .deltas-box{margin-top:8px;border:1px solid var(--line2);border-radius:4px;
@@ -843,12 +846,85 @@ body{
               </div>
             </div>
             <div class="cfg-pane" v-show="cfgTab==='resdef'">
-              <el-table :data="draft.resDefs" size="small">
-                <el-table-column prop="id" label="id" width="170"></el-table-column>
-                <el-table-column prop="name" label="显示名" min-width="140"></el-table-column>
-                <el-table-column prop="kind" label="类型" width="100"></el-table-column>
-                <el-table-column prop="init" label="初始值" width="120"></el-table-column>
-              </el-table>
+              <div class="bone-md bone-fill">
+                <div class="bone-list">
+                  <div class="bone-scroll">
+                    <button v-for="r in draft.resDefs" :key="r.id" class="bone-line"
+                            :class="{on: resSel===r.id}" @click="resSel=r.id">
+                      {{ r.id }}（{{ r.name }}）
+                    </button>
+                  </div>
+                  <div class="bone-ops">
+                    <el-button size="small" @click="addResDef">添加</el-button>
+                    <el-button size="small" @click="removeResDef">移除选中</el-button>
+                  </div>
+                </div>
+                <div class="bone-detail" v-if="resById(resSel)">
+                  <div class="bone-f"><label>资源ID</label>
+                    <el-input v-model="resById(resSel).id" size="small"></el-input></div>
+                  <div class="bone-f"><label>显示名称</label>
+                    <el-input v-model="resById(resSel).name" size="small"></el-input></div>
+                  <div class="bone-f"><label>初始数量</label>
+                    <el-input-number v-model="resById(resSel).init" size="small"
+                                     :min="0" :max="9999999" :step="100"
+                                     :controls="false"></el-input-number></div>
+                  <div class="bone-sec">
+                    <div class="bone-sec-h">自选券候选集
+                      <span class="tmeta">勾选该资源可兑换的候选卡；未勾选 = 非自选券/无候选</span></div>
+                    <div class="voucher-list">
+                      <el-checkbox v-for="c in draft.cards" :key="c.id"
+                                   :model-value="(resById(resSel).voucherCards || []).indexOf(c.id) >= 0"
+                                   @change="(v)=>toggleVoucher(c.id, v)">{{ c.id }}（{{ c.name }}）</el-checkbox>
+                    </div>
+                  </div>
+                  <div class="bone-sec">
+                    <div class="bone-sec-h">资源生命周期
+                      <span class="tmeta">关闭总闸时规则保留，但模拟不执行到期结算</span></div>
+                    <div class="bone-f"><label>启用</label>
+                      <el-switch v-model="resById(resSel).lifecycle.enabled"></el-switch></div>
+                    <div class="bone-f"><label>到期时刻</label>
+                      <el-select v-model="resById(resSel).lifecycle.expireMode" size="small"
+                                 :disabled="!resById(resSel).lifecycle.enabled">
+                        <el-option value="永不过期" label="永不过期"></el-option>
+                        <el-option value="随卡池下架" label="随卡池下架"></el-option>
+                        <el-option value="指定天数" label="指定天数"></el-option>
+                      </el-select></div>
+                    <div class="bone-f" v-if="resById(resSel).lifecycle.expireMode==='随卡池下架'">
+                      <label>下架卡池</label>
+                      <el-select v-model="resById(resSel).lifecycle.banner" size="small"
+                                 :disabled="!resById(resSel).lifecycle.enabled">
+                        <el-option v-for="pp in draft.pools" :key="pp.name" :value="pp.name" :label="pp.name"></el-option>
+                      </el-select></div>
+                    <div class="bone-f" v-if="resById(resSel).lifecycle.expireMode==='指定天数'">
+                      <label>到期天数</label>
+                      <el-input-number v-model="resById(resSel).lifecycle.days" size="small"
+                                       :min="0" :max="9999" :step="1" :controls="false"
+                                       :disabled="!resById(resSel).lifecycle.enabled"></el-input-number></div>
+                    <div class="bone-f"><label>到期行为</label>
+                      <el-select v-model="resById(resSel).lifecycle.action" size="small"
+                                 :disabled="!resById(resSel).lifecycle.enabled">
+                        <el-option value="（未设置）" label="（未设置）"></el-option>
+                        <el-option value="转换到" label="转换到"></el-option>
+                        <el-option value="清零" label="清零"></el-option>
+                      </el-select></div>
+                    <div class="bone-f" v-if="resById(resSel).lifecycle.action==='转换到'">
+                      <label>转换目标</label>
+                      <el-select v-model="resById(resSel).lifecycle.target" size="small"
+                                 :disabled="!resById(resSel).lifecycle.enabled">
+                        <el-option v-for="rr in draft.resDefs" :key="rr.id" :value="rr.id" :label="rr.id"></el-option>
+                      </el-select></div>
+                    <div class="bone-f" v-if="resById(resSel).lifecycle.action==='转换到'">
+                      <label>转换比例</label>
+                      <span class="ratio-row">每
+                        <el-input-number v-model="resById(resSel).lifecycle.from" size="small"
+                                         :min="1" :controls="false" style="width:64px"></el-input-number>
+                        个换
+                        <el-input-number v-model="resById(resSel).lifecycle.to" size="small"
+                                         :min="1" :controls="false" style="width:64px"></el-input-number>
+                        个</span></div>
+                  </div>
+                </div>
+              </div>
             </div>
             <div class="cfg-pane" v-show="cfgTab==='resgain'">
               <div class="embed">
@@ -2543,6 +2619,33 @@ const app = createApp({
       if (!g) return;
       g.items = g.items.filter(function (x) { return x.card !== card; });
     }
+    const resSel = ref('draw_resource');
+    function resById(id) {
+      return (draft.resDefs || []).find(function (r) { return r.id === id; });
+    }
+    function addResDef() {
+      let n = 1;
+      while (resById('res_' + n)) n += 1;
+      const id = 'res_' + n;
+      draft.resDefs.push({ id: id, name: '新资源', init: 0, voucherCards: [],
+        lifecycle: { enabled: true, expireMode: '永不过期', banner: '', days: 0,
+                     action: '（未设置）', target: '', from: 1, to: 1 } });
+      resSel.value = id;
+    }
+    function removeResDef() {
+      const i = draft.resDefs.findIndex(function (r) { return r.id === resSel.value; });
+      if (i < 0) return;
+      draft.resDefs.splice(i, 1);
+      resSel.value = draft.resDefs.length ? draft.resDefs[0].id : '';
+    }
+    function toggleVoucher(cardId, on) {
+      const r = resById(resSel.value);
+      if (!r) return;
+      if (!r.voucherCards) r.voucherCards = [];
+      const i = r.voucherCards.indexOf(cardId);
+      if (on && i < 0) r.voucherCards.push(cardId);
+      else if (!on && i >= 0) r.voucherCards.splice(i, 1);
+    }
     const cardSel = ref('limited_ssr_1');
     const cardRarityFilter = ref('全部');
     const cardSearch = ref('');
@@ -2893,9 +2996,16 @@ const app = createApp({
         { id: 'sr_1', desire: 0.2, miss: 0.5 },
       ],
       resDefs: [
-        { id: 'draw_resource', name: '抽卡资源', kind: '货币', init: '66420' },
-        { id: 'exchange_currency', name: '兑换券', kind: '货币', init: '250' },
-        { id: 'voucher_pick', name: '自选券', kind: '券', init: '0' },
+        { id: 'draw_resource', name: '抽卡资源', init: 66420, voucherCards: [],
+          lifecycle: { enabled: true, expireMode: '永不过期', banner: '', days: 0,
+                       action: '（未设置）', target: '', from: 1, to: 1 } },
+        { id: 'exchange_currency', name: '兑换券', init: 250, voucherCards: [],
+          lifecycle: { enabled: true, expireMode: '随卡池下架', banner: '武器池 UP', days: 0,
+                       action: '转换到', target: 'draw_resource', from: 1, to: 160 } },
+        { id: 'voucher_pick', name: '自选券', init: 0,
+          voucherCards: ['limited_ssr_1', 'standard_ssr_1'],
+          lifecycle: { enabled: true, expireMode: '永不过期', banner: '', days: 0,
+                       action: '（未设置）', target: '', from: 1, to: 1 } },
       ],
       resGains: [
         { res: '抽卡资源', mode: 'every_n_days', amount: '60', every: '1 天' },
@@ -3773,6 +3883,7 @@ const app = createApp({
       targetGroups, weightGroups, targetSel, weightSel, newTargetCard, newWeightCard,
       curTargetGroup, curTargetCards, addTargetGroup, removeTargetGroup, addTargetCard, removeTargetCard,
       curWeightGroup, curWeightItems, addWeightGroup, removeWeightGroup, addWeightItem, removeWeightItem,
+      resSel, resById, addResDef, removeResDef, toggleVoucher,
       cardSel, cardRarityFilter, cardSearch, tagSel, listTagSel, cardById, cardFiltered,
       addCard, removeCard, addTagRow, removeTagRow, addListTagRow, removeListTagRow,
       onTagRow, onListTagRow,

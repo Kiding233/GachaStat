@@ -1436,17 +1436,88 @@ body{
               </div>
             </div>
             <div class="cfg-pane" v-show="cfgTab==='stop'">
-              <el-table :data="draft.stopCond" size="small">
-                <el-table-column prop="type" label="类型" min-width="190"></el-table-column>
-                <el-table-column prop="params" label="参数" min-width="220"></el-table-column>
-              </el-table>
+              <div class="bone-sec">
+                <div class="bone-sec-h">组合方式</div>
+                <div class="bone-f"><label>多个条件</label>
+                  <el-select v-model="draft.stopCond.mode" size="small" style="width:180px">
+                    <el-option value="all" label="全部满足即停止"></el-option>
+                    <el-option value="any" label="任一满足即停止"></el-option>
+                  </el-select></div>
+              </div>
+              <div class="bone-md bone-fill">
+                <div class="bone-list">
+                  <div class="bone-scroll">
+                    <button v-for="(l,i) in draft.stopCond.leaves" :key="i" class="bone-line"
+                            :class="{on: stopSel===i}" @click="stopSel=i">{{ l.name }}</button>
+                  </div>
+                  <div class="bone-ops">
+                    <el-button size="small" @click="addStop">添加</el-button>
+                    <el-button size="small" @click="removeStop">移除选中</el-button>
+                  </div>
+                </div>
+                <div class="bone-detail" v-if="draft.stopCond.leaves[stopSel]">
+                  <div class="bone-f"><label>条件类型</label>
+                    <el-select v-model="draft.stopCond.leaves[stopSel].type" size="small"
+                               @change="onStopType(draft.stopCond.leaves[stopSel])">
+                      <el-option v-for="(defs, name) in STOP_DEFS" :key="name"
+                                 :value="stopTypeKey(name)" :label="name"></el-option>
+                    </el-select></div>
+                  <div class="bone-f"><label>名称</label>
+                    <el-input v-model="draft.stopCond.leaves[stopSel].name" size="small"></el-input></div>
+                  <div class="bone-sec">
+                    <div class="bone-sec-h">参数
+                      <span class="tmeta">由条件类型声明</span></div>
+                    <div class="bone-f" v-for="p in (STOP_DEFS[draft.stopCond.leaves[stopSel].name] || [])" :key="p.k">
+                      <label>{{ p.label }}</label>
+                      <el-input v-if="p.t==='txt'" v-model="curStopParams()[p.k]" size="small"></el-input>
+                      <el-input-number v-else v-model="curStopParams()[p.k]" size="small"
+                                       :min="p.min!==undefined?p.min:0" :max="p.max!==undefined?p.max:1e9"
+                                       :controls="false"></el-input-number>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
             <div class="cfg-pane" v-show="cfgTab==='target'">
-              <el-table :data="draft.targets" size="small">
-                <el-table-column prop="card" label="卡" min-width="150"></el-table-column>
-                <el-table-column prop="count" label="目标张数" width="110"></el-table-column>
-                <el-table-column prop="gdr" label="产出指标" min-width="180"></el-table-column>
-              </el-table>
+              <div class="bone-sec">
+                <div class="bone-sec-h">目标卡（卡 ID + 需求数量）</div>
+                <el-table :data="draft.targets" size="small"
+                          highlight-current-row @current-change="onTargetRow">
+                  <el-table-column label="卡ID" width="180">
+                    <template #default="{row}">
+                      <el-select v-model="row.card" size="small">
+                        <el-option v-for="c in draft.cards" :key="c.id" :value="c.id" :label="c.id"></el-option>
+                      </el-select>
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="需求数量" width="110">
+                    <template #default="{row}">
+                      <el-input-number v-model="row.count" size="small" :min="1"
+                                       :controls="false"></el-input-number>
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="所属池子" min-width="160">
+                    <template #default="{row}">
+                      <span class="tmeta">{{ (cardById(row.card) || {}).pools ? cardById(row.card).pools.join('、') : '' }}</span>
+                    </template>
+                  </el-table-column>
+                </el-table>
+                <div class="bone-ops">
+                  <el-button size="small" @click="addTargetCard">添加目标卡</el-button>
+                  <el-button size="small" @click="removeTargetCard">移除选中</el-button>
+                </div>
+                <p class="tmeta" style="margin-top:8px">
+                  需求数量 = 还需从抽卡中获得的额外数量。例如初始持有 1 张、想再抽 2 张，需求数量填 2。
+                </p>
+              </div>
+              <div class="bone-sec">
+                <div class="bone-sec-h">可用卡ID参考
+                  <span class="tmeta">点击一行添加到目标卡</span></div>
+                <div class="voucher-list">
+                  <button v-for="c in draft.cards" :key="c.id" class="bone-line"
+                          @click="addTargetCardOf(c.id)">{{ c.id }}（{{ c.name }}）</button>
+                </div>
+              </div>
             </div>
             <div class="cfg-pane" v-show="cfgTab==='weights'">
               <div class="bone-bar">
@@ -1476,10 +1547,36 @@ body{
               </el-table>
             </div>
             <div class="cfg-pane" v-show="cfgTab==='overflow'">
+              <p class="tmeta" style="margin:0 0 10px">
+                卡片获得时按累计持有次数匹配分段表，命中区间即产出资源。
+                优先级：卡片显式配置 &gt; 稀有度默认。产出格式「资源名:数值」，多个用逗号分隔
+                （如 exchange_currency:10）。
+              </p>
               <el-table :data="draft.overflows" size="small">
-                <el-table-column prop="card" label="卡 / 生效范围" min-width="190"></el-table-column>
-                <el-table-column prop="band" label="区间" width="120"></el-table-column>
-                <el-table-column prop="to" label="溢出转为" min-width="180"></el-table-column>
+                <el-table-column label="稀有度" width="100">
+                  <template #default="{row}"><span class="tmeta">{{ row.rarity }}</span></template>
+                </el-table-column>
+                <el-table-column label="首次获得产出" min-width="190">
+                  <template #default="{row}">
+                    <el-input v-model="row.first" size="small"></el-input>
+                  </template>
+                </el-table-column>
+                <el-table-column label="满突张数" width="110">
+                  <template #default="{row}">
+                    <el-input-number v-model="row.threshold" size="small" :min="0"
+                                     :controls="false"></el-input-number>
+                  </template>
+                </el-table-column>
+                <el-table-column label="满突前每次产出" min-width="190">
+                  <template #default="{row}">
+                    <el-input v-model="row.pre" size="small"></el-input>
+                  </template>
+                </el-table-column>
+                <el-table-column label="满突后每次产出" min-width="190">
+                  <template #default="{row}">
+                    <el-input v-model="row.post" size="small"></el-input>
+                  </template>
+                </el-table-column>
               </el-table>
             </div>
           
@@ -2919,6 +3016,70 @@ const app = createApp({
       if (!g) return;
       g.items = g.items.filter(function (x) { return x.card !== card; });
     }
+    const targetRowSel = ref(-1);
+    function onTargetRow(r) { targetRowSel.value = r ? draft.targets.indexOf(r) : -1; }
+    function addTargetCard() {
+      draft.targets.push({ card: 'limited_ssr_1', count: 1 });
+      targetRowSel.value = draft.targets.length - 1;
+    }
+    function addTargetCardOf(cardId) {
+      if (draft.targets.some(function (t) { return t.card === cardId; })) return;
+      draft.targets.push({ card: cardId, count: 1 });
+      targetRowSel.value = draft.targets.length - 1;
+    }
+    function removeTargetCard() {
+      if (targetRowSel.value < 0) return;
+      draft.targets.splice(targetRowSel.value, 1);
+      targetRowSel.value = -1;
+    }
+    const STOP_DEFS = {
+      '所有池结束': [{ k: 'end_time', label: '结束时间(秒)', t: 'num', v: 0 }],
+      '固定抽数': [{ k: 'max_draws', label: '最大抽数', t: 'num', v: 100 }],
+      '资源阈值': [
+        { k: 'resource', label: '资源名', t: 'txt', v: 'draw_resource' },
+        { k: 'threshold', label: '阈值', t: 'num', v: 0 },
+        { k: 'operator', label: '比较运算符', t: 'txt', v: '<=' },
+      ],
+      '目标获得': [
+        { k: 'target_id', label: '目标卡ID', t: 'txt', v: '' },
+        { k: 'quantity', label: '数量', t: 'num', v: 1 },
+      ],
+      '抽到即停': [{ k: 'card_id', label: '卡牌ID', t: 'txt', v: '' }],
+      '时间限制': [{ k: 'max_time', label: '最大时间(秒)', t: 'num', v: 86400 }],
+    };
+    const STOP_KEY = {
+      '所有池结束': 'all_pools_end', '固定抽数': 'fixed_action_count',
+      '资源阈值': 'resource_threshold', '目标获得': 'target_acquired',
+      '抽到即停': 'last_draw_card', '时间限制': 'time_limit',
+    };
+    function stopTypeKey(name) { return STOP_KEY[name] || name; }
+    const stopSel = ref(0);
+    function stopDefs(name) { return STOP_DEFS[name] || []; }
+    function curStopParams() {
+      const leaf = draft.stopCond.leaves[stopSel.value];
+      if (!leaf) return {};
+      return leaf.params;
+    }
+    function onStopType(leaf) {
+      const name = Object.keys(STOP_KEY).find(function (n) { return STOP_KEY[n] === leaf.type; });
+      const defs = STOP_DEFS[name] || [];
+      leaf.name = name || leaf.type;
+      const np = {};
+      defs.forEach(function (d) {
+        np[d.k] = d.k in (leaf.params || {}) ? leaf.params[d.k] : d.v;
+      });
+      leaf.params = np;
+    }
+    function addStop() {
+      draft.stopCond.leaves.push({ type: 'fixed_action_count', name: '固定抽数',
+        params: { max_draws: 100 } });
+      stopSel.value = draft.stopCond.leaves.length - 1;
+    }
+    function removeStop() {
+      if (stopSel.value < 0) return;
+      draft.stopCond.leaves.splice(stopSel.value, 1);
+      stopSel.value = Math.max(0, Math.min(stopSel.value, draft.stopCond.leaves.length - 1));
+    }
     const STRATEGY_DEFS = {
       '固定次数': [{ k: 'count', label: '抽卡次数', t: 'num', v: 100, min: 1 }],
       '不抽卡基线': [],
@@ -3605,13 +3766,15 @@ const app = createApp({
       ],
       simStartDate: '2026-10-28',
 
-      stopCond: [
-        { type: 'resources_exhausted', params: '抽卡资源 = 0' },
-        { type: 'target_achieved', params: '限定角色1 ≥ 1' },
-        { type: 'max_days', params: '120 天' },
-      ],
+      stopCond: {
+        mode: 'all',
+        leaves: [
+          { type: 'fixed_action_count', name: '固定抽数', params: { max_draws: 100 } },
+          { type: 'time_limit', name: '时间限制', params: { max_time: 86400 } },
+        ],
+      },
       targets: [
-        { card: '限定角色1', count: '1', gdr: 'target_achievement' },
+        { card: 'limited_ssr_1', count: 1 },
       ],
       weights: [
         { rarity: 'ssr', weight: '1.0' },
@@ -3619,9 +3782,11 @@ const app = createApp({
         { rarity: 'r', weight: '0.0' },
       ],
       overflows: [
-        { card: '限定角色1', band: '第 2 张起', to: '抽卡资源 ×10' },
-        { card: '限定角色1', band: '第 4 张起', to: '兑换券 ×5' },
-        { card: '（稀有度默认）sr', band: '第 2 张起', to: '抽卡资源 ×3' },
+        { rarity: 'SSR', first: 'exchange_currency:10', threshold: 7,
+          pre: 'exchange_currency:5', post: 'exchange_currency:2' },
+        { rarity: 'SR', first: 'exchange_currency:5', threshold: 7,
+          pre: 'exchange_currency:2', post: 'exchange_currency:1' },
+        { rarity: 'R', first: '', threshold: 0, pre: '', post: '' },
       ],
     });
     const nodeState = ref({ text: '已冻结（跑过即不可就地覆盖）', tagType: 'warning',
@@ -4473,6 +4638,8 @@ const app = createApp({
       curTargetGroup, curTargetCards, addTargetGroup, removeTargetGroup, addTargetCard, removeTargetCard,
       curWeightGroup, curWeightItems, addWeightGroup, removeWeightGroup, addWeightItem, removeWeightItem,
       resSel, resById, addResDef, removeResDef, toggleVoucher,
+      targetRowSel, onTargetRow, addTargetCard, addTargetCardOf, removeTargetCard,
+      STOP_DEFS, STOP_KEY, stopTypeKey, stopSel, stopDefs, curStopParams, onStopType, addStop, removeStop,
       STRATEGY_DEFS, curStrategyParams,
       mlSel, mlResSel, mlRandSel, mlAltSel, curMl, addMl, removeMl, toggleMlCard,
       onMlResRow, addMlRes, removeMlRes, onMlRandRow, addMlRand, removeMlRand,

@@ -1,0 +1,73 @@
+# 生成器：scripts/build_golden_configs.py（勿手改）
+
+[meta]
+version = "2.3.0"
+
+[rarities]
+ranks = [["SSR"], ["SR"], ["R"]]
+
+card = [
+    { card_id = "up_hard", name = "up_hard", rarity = "ssr", initial_count = 0 },
+    { card_id = "std_ssr_a", name = "std_ssr_a", rarity = "ssr", initial_count = 0 },
+    { card_id = "sr_a", name = "sr_a", rarity = "sr", initial_count = 0 },
+    { card_id = "r_a", name = "r_a", rarity = "r", initial_count = 0 },
+]
+
+[resources.initial]
+draw_resource = 300000
+
+[[banner]]
+id = "b_main"
+name = "停止条件 compound 池"
+start_day = 0
+end_day = 21
+
+[[banner.pool]]
+id = "main"
+cost = "draw_resource:160"
+
+[[banner.pool.reward]]
+card_id = "up_hard"
+probability = 0.2
+rarity = "ssr"
+featured = true
+
+[[banner.pool.reward]]
+card_id = "std_ssr_a"
+probability = 0.3
+rarity = "ssr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "sr_a"
+probability = 0.3
+rarity = "sr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "r_a"
+probability = 0.2
+rarity = "r"
+featured = false
+
+[[pity]]
+name = "p_hard"
+type = "hard"
+scope = "ssr"
+pools = ["b_main.main"]
+threshold = 90
+
+
+[stop_condition]
+mode = "any"
+
+[[stop_condition.conditions]]
+type = "fixed_action_count"
+max_draws = 80
+
+[[stop_condition.conditions]]
+type = "resource_threshold"
+resource = "draw_resource"
+operator = "<="
+threshold = 25000.0
+

@@ -48,7 +48,10 @@ for _bt in [
 ]:
     CONFIGS['a_' + _bt] = {
         'toml': 'a_%s.toml' % _bt,
-        'strategies': {'fixed_count': {'count': 100}},
+        'strategies': {
+            'smart': {},
+            'fixed_count': {'count': 300},
+        },
         'covers': '保底类型 %s' % _bt,
     }
 
@@ -58,7 +61,8 @@ def _prepare(cfg_path: str):
     store.sim_start_date = SIM_START_DATE
     env = SimulationEnvBuilder.from_config_store(store)
     specs = {tc.card_id: getattr(tc, 'quantity', 1) for tc in store.target_cards}
-    target_set = _build_target_set(env.card_defs, specs)
+    target_set = _build_target_set(env.card_defs, specs,
+                                   getattr(env, 'target_pool_ids', None))
     return env, target_set
 
 

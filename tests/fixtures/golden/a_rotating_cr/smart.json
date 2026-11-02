@@ -1,0 +1,297 @@
+{
+  "meta": {
+    "config": "a_rotating_cr",
+    "strategy_key": "smart",
+    "strategy_params": {},
+    "seed": 42,
+    "sim_start_date": "2026-09-12",
+    "covers": "保底类型 rotating_cr",
+    "generated_at": 1793600866.4204216
+  },
+  "compact": {
+    "draw_card_ids": [
+      "sr_1",
+      "r_1",
+      "r_4",
+      "sr_4",
+      "sr_1",
+      "r_3",
+      "r_1",
+      "r_3",
+      "r_4",
+      "up_rotating_cr"
+    ],
+    "draw_pool_ids": [
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main"
+    ],
+    "draw_times": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "draw_pity": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+    ],
+    "draw_pity_names": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      "p_rotating_cr"
+    ],
+    "draw_pity_counter_max": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "draw_resources_consumed": [
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      }
+    ],
+    "draw_resources_gained": [
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {}
+    ],
+    "wait_durations": [
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0
+    ],
+    "total_consumed": {
+      "draw_resource": 1600.0
+    },
+    "total_gained": {
+      "draw_resource": 3780.0
+    },
+    "card_counts": {
+      "sr_1": 2,
+      "r_1": 2,
+      "r_4": 2,
+      "sr_4": 1,
+      "r_3": 2,
+      "up_rotating_cr": 1
+    },
+    "initial_counts": {},
+    "pool_draw_counts": {
+      "b1.main": 10
+    },
+    "pool_card_counts": {
+      "b1.main": {
+        "sr_1": 2,
+        "r_1": 2,
+        "r_4": 2,
+        "sr_4": 1,
+        "r_3": 2,
+        "up_rotating_cr": 1
+      }
+    },
+    "pool_pity_counts": {
+      "b1.main": 1
+    },
+    "total_draws": 10,
+    "total_waits": 63,
+    "pity_triggers": 1,
+    "iterations": 73,
+    "warnings": [],
+    "final_resources": {
+      "draw_resource": 32180.0
+    },
+    "final_time": 5443200.0,
+    "final_pity_state": {
+      "data": {
+        "p_rotating_cr": {
+          "_active": true,
+          "cr_intercepted": false,
+          "cr_counter": 0,
+          "guaranteed": false
+        }
+      }
+    },
+    "banner_end_resources": {
+      "b1": {
+        "draw_resource": 29660.0
+      },
+      "b2": {
+        "draw_resource": 30920.0
+      },
+      "b3": {
+        "draw_resource": 32180.0
+      }
+    },
+    "banner_end_pity_states": {
+      "b1": {
+        "data": {
+          "p_rotating_cr": {
+            "_active": true,
+            "cr_intercepted": false,
+            "cr_counter": 0,
+            "guaranteed": false
+          }
+        }
+      },
+      "b2": {
+        "data": {
+          "p_rotating_cr": {
+            "_active": true,
+            "cr_intercepted": false,
+            "cr_counter": 0,
+            "guaranteed": false
+          }
+        }
+      },
+      "b3": {
+        "data": {
+          "p_rotating_cr": {
+            "_active": true,
+            "cr_intercepted": false,
+            "cr_counter": 0,
+            "guaranteed": false
+          }
+        }
+      }
+    },
+    "bonus_events": [],
+    "pool_types": {
+      "b1.main": "角色",
+      "b2.main": "角色",
+      "b3.main": "角色"
+    },
+    "strategy_name": "SmartStrategy",
+    "strategy_key": "smart",
+    "result_version": 3,
+    "generated_at": 1793600866.4204216
+  }
+}

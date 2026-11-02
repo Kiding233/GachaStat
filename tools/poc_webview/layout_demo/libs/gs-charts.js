@@ -1138,7 +1138,10 @@
     var top = TOP + LABEL_H;
     panels.forEach(function (p, i) {
       var h = heights[i] * body;
-      grid.push({ left: 6, right: 18, top: top, height: h, containLabel: true });
+      /* 各面板的 y 轴标签宽度不同（上图是 8,000，下图是 250），
+         containLabel 会让每个面板的绘图区左边界各自内缩，零点就对不齐。
+         组合图固定左边界，刻度才逐格对齐。 */
+      grid.push({ left: 62, right: 18, top: top, height: h, containLabel: false });
       var last = i === n - 1;
       var built = buildPanel(p);
       (built.series || []).forEach(function (s) {

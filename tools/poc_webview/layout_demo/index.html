@@ -1407,16 +1407,33 @@ body{
               </div>
             </div>
             <div class="cfg-pane" v-show="cfgTab==='strategy'">
-              <div class="fitem" style="margin-bottom:10px"><label>策略</label>
-                <el-select v-model="draft.strategy" size="small" style="width:200px" @change="markDirty">
-                  <el-option label="smart" value="smart"></el-option>
-                  <el-option label="draw_target" value="draw_target"></el-option>
-                  <el-option label="no_draw" value="no_draw"></el-option>
-                </el-select></div>
-              <el-table :data="draft.strategyCfg" size="small">
-                <el-table-column prop="key" label="参数键" min-width="200"></el-table-column>
-                <el-table-column prop="val" label="值" min-width="220"></el-table-column>
-              </el-table>
+              <div class="bone-sec">
+                <div class="bone-sec-h">抽卡策略</div>
+                <div class="bone-f"><label>策略类型</label>
+                  <el-select v-model="draft.strategy" size="small" style="width:220px">
+                    <el-option v-for="(defs, name) in STRATEGY_DEFS" :key="name"
+                               :value="name" :label="name"></el-option>
+                  </el-select></div>
+                <div class="bone-f"><label>无池可抽</label>
+                  <el-checkbox v-model="draft.autoWait">自动等待</el-checkbox></div>
+              </div>
+              <div class="bone-sec">
+                <div class="bone-sec-h">策略参数
+                  <span class="tmeta">由策略声明生成，切换策略时换一组</span></div>
+                <div class="bone-f" v-for="p in (STRATEGY_DEFS[draft.strategy] || [])" :key="p.k">
+                  <label>{{ p.label }}</label>
+                  <el-checkbox v-if="p.t==='bool'" v-model="curStrategyParams()[p.k]">启用</el-checkbox>
+                  <el-input v-else-if="p.t==='txt'" v-model="curStrategyParams()[p.k]"
+                            size="small"></el-input>
+                  <el-input-number v-else v-model="curStrategyParams()[p.k]" size="small"
+                                   :min="p.min!==undefined?p.min:0"
+                                   :max="p.max!==undefined?p.max:100000"
+                                   :controls="false"></el-input-number>
+                </div>
+                <p class="tmeta" v-if="!(STRATEGY_DEFS[draft.strategy] || []).length">
+                  该策略没有可调参数
+                </p>
+              </div>
             </div>
             <div class="cfg-pane" v-show="cfgTab==='stop'">
               <el-table :data="draft.stopCond" size="small">
@@ -2902,6 +2919,35 @@ const app = createApp({
       if (!g) return;
       g.items = g.items.filter(function (x) { return x.card !== card; });
     }
+    const STRATEGY_DEFS = {
+      '固定次数': [{ k: 'count', label: '抽卡次数', t: 'num', v: 100, min: 1 }],
+      '不抽卡基线': [],
+      '目标池抽卡': [
+        { k: 'target_card_ids', label: '目标卡ID列表', t: 'txt', v: '' },
+        { k: 'pool_id', label: '目标池ID', t: 'txt', v: '' },
+      ],
+      '保底预留': [{ k: 'pity_threshold_pct', label: '保底概率阈值(%)', t: 'num', v: 80, min: 0, max: 100 }],
+      '指定池配额': [
+        { k: 'pool_quotas', label: '各池配额(JSON)', t: 'txt', v: '{}' },
+        { k: 'prefer_target', label: '目标优先', t: 'bool', v: true },
+        { k: 'stop_when_target_met', label: '目标达成即停', t: 'bool', v: false },
+      ],
+      '按需追卡': [],
+      '目标即停': [
+        { k: 'stop_on_featured', label: '抽到 up 即停', t: 'bool', v: true },
+        { k: 'stop_on_any_target', label: '抽到任意目标即停', t: 'bool', v: false },
+      ],
+      '指定池追卡': [{ k: 'target_pool_ids', label: '目标池ID列表', t: 'txt', v: '' }],
+    };
+    function curStrategyParams() {
+      const name = draft.strategy;
+      if (!draft.strategyParams[name]) {
+        const obj = {};
+        (STRATEGY_DEFS[name] || []).forEach(function (d) { obj[d.k] = d.v; });
+        draft.strategyParams[name] = obj;
+      }
+      return draft.strategyParams[name];
+    }
     const mlSel = ref(0);
     const mlResSel = ref(-1);
     const mlRandSel = ref(-1);
@@ -3437,7 +3483,8 @@ const app = createApp({
     }, 2000);
     const expandedKeys = ref(['cfg1', 'cfg2']);   // batch 默认折叠；新设计无文件夹层级
     const draft = reactive({
-      strategy: 'smart', target: '限定角色1', targetCount: 1,
+      strategy: '按需追卡', autoWait: true, strategyParams: {},
+      target: '限定角色1', targetCount: 1,
       n: 1000, seedStart: 42, seedEnd: 42, workers: 4,
       resDraw: 66420, resExchange: 250, gainPer: 60, gainEvery: 1,
       banners: [
@@ -3557,11 +3604,7 @@ const app = createApp({
         { day: 42, res: 'draw_resource', amount: 200 },
       ],
       simStartDate: '2026-10-28',
-      strategyCfg: [
-        { key: 'primary_priority', val: '限定角色 > 武器' },
-        { key: 'reserve_for_future', val: 'true（预留 1 个保底）' },
-        { key: 'stop_when_target_met', val: 'true' },
-      ],
+
       stopCond: [
         { type: 'resources_exhausted', params: '抽卡资源 = 0' },
         { type: 'target_achieved', params: '限定角色1 ≥ 1' },
@@ -4430,6 +4473,7 @@ const app = createApp({
       curTargetGroup, curTargetCards, addTargetGroup, removeTargetGroup, addTargetCard, removeTargetCard,
       curWeightGroup, curWeightItems, addWeightGroup, removeWeightGroup, addWeightItem, removeWeightItem,
       resSel, resById, addResDef, removeResDef, toggleVoucher,
+      STRATEGY_DEFS, curStrategyParams,
       mlSel, mlResSel, mlRandSel, mlAltSel, curMl, addMl, removeMl, toggleMlCard,
       onMlResRow, addMlRes, removeMlRes, onMlRandRow, addMlRand, removeMlRand,
       onMlAltRow, addMlAlt, removeMlAlt,

@@ -183,6 +183,11 @@ def extract_aggregate(compact):
 
     return {
         'card_counts': dict(compact.get('card_counts', {})),
+        # 2026-11-02（用户裁决 4A / O25 G1-G2）：聚合投影补两个键，否则「先投影再算 GDR」
+        # 与「直接算」给出不同数值——`initial_counts` 缺失使初始已持有的目标判 0%、
+        # `pool_types` 缺失使转化效率在资源池上算 1.0 而正确值 0.5。
+        'initial_counts': dict(compact.get('initial_counts', {})),
+        'pool_types': dict(compact.get('pool_types', {})),
         'pool_draw_counts': dict(compact.get('pool_draw_counts', {})),
         'pool_card_counts': dict(compact.get('pool_card_counts', {})),
         'pool_pity_counts': dict(compact.get('pool_pity_counts', {})),

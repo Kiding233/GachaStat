@@ -68,11 +68,13 @@ class RetreatConfigBuilder:
         truncated.banner.banners = []
         for b in original_store.banner.banners:
             b_from_day = b.available_from // DAY if b.available_from is not None else 0
-            # 2026-10-28（E 面 F8）：既有口径是「起始日早于截断点的 banner 一律视为已消耗」，
-            # 该口径有测试钉住（test_truncate_permanent_banner_offset）。「长驻池在退路点
-            # 仍开放却被删」属口径待裁决项，本轮只登记、不改语义。
+            # 2026-11-02（用户裁决 3A）：只丢弃「在截断点之前就已结束」的 banner。
+            # 跨截断点仍开放的长驻池保留（起始日夹到截断点 = 相对 0），否则退路分析会把
+            # 「目标卡只能在长驻池抽到」的场景误判不可达。P91 重构后本截断逻辑可能整体重做。
+            if b.available_until is not None and b.available_until <= offset_day * DAY:
+                continue
             if b_from_day < offset_day:
-                continue  # 该 banner 在退避点之前，截断
+                b_from_day = offset_day
             pools = [
                 BannerPoolEntry(
                     id=p.id,

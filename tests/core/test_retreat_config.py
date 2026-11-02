@@ -196,7 +196,8 @@ def test_truncate_permanent_banner_offset():
         pity_counter_init={},
     )
     # 永久池在退避点之前被截断；之后池保留
-    assert [b.id for b in truncated.banner.banners] == ['after']
+    # 2026-11-02（用户裁决 3A）：跨截断点的永久池保留（此前被丢弃）
+    assert [b.id for b in truncated.banner.banners] == ['perm', 'after']
 
 
 def test_truncate_permanent_pool_preserved_none():

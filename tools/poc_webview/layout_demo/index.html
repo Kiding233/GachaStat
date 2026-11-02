@@ -1030,28 +1030,127 @@ body{
               <div class="embed">
                 <div class="embed-h"><b>开放区间</b>
                   <span>横轴＝模拟时间（0–120 天）；蓝条＝池子可抽区间，虚线＝当前时刻。所有涉及时间窗口的字段都读这张图</span></div>
-                <gs-chart :spec="CHARTS.gantt" :height="150"></gs-chart>
+                <gs-chart :spec="CHARTS.gantt" :height="140"></gs-chart>
               </div>
-              <div class="sub2">
-                <button :class="{on: poolSubTab==='pool'}" @click="poolSubTab='pool'">池</button>
-                <button :class="{on: poolSubTab==='lifecycle'}" @click="poolSubTab='lifecycle'">生命周期</button>
+              <div class="bone-md bone-fill">
+                <div class="bone-list">
+                  <div style="padding:4px 6px 6px">
+                    <el-input v-model="bannerFilter" size="small"
+                              placeholder="筛选 Banner 名或 ID..."></el-input>
+                  </div>
+                  <div class="bone-scroll">
+                    <div v-for="b in bannersFilteredList()" :key="b.id" class="bone-line"
+                         :class="{on: bannerSel===b.id}" @click="bannerSel=b.id; poolSel=0">
+                      <el-checkbox :model-value="b.enabled" @click.stop
+                                   @change="(v)=>b.enabled=v" style="margin-right:6px"></el-checkbox>
+                      {{ b.name }}
+                    </div>
+                  </div>
+                  <div class="bone-ops">
+                    <el-button size="small" @click="addBanner">添加</el-button>
+                    <el-button size="small" @click="removeBanner">移除</el-button>
+                    <el-button size="small" @click="dupBanner">复制</el-button>
+                  </div>
+                </div>
+                <div class="bone-detail" v-if="curBanner()">
+                  <div class="bone-f"><label>名称</label>
+                    <el-input v-model="curBanner().name" size="small"></el-input></div>
+                  <div class="bone-f"><label>ID</label>
+                    <el-input v-model="curBanner().id" size="small"></el-input></div>
+                  <div class="bone-f"><label>最大抽数</label>
+                    <el-input-number v-model="curBanner().maxDraws" size="small" :min="0"
+                                     :controls="false"></el-input-number></div>
+                  <div class="bone-f"><label>时间窗口</label>
+                    <span class="ratio-row">从
+                      <el-input-number v-model="curBanner().from" size="small" :min="0" :step="0.1"
+                                       :controls="false" style="width:80px"></el-input-number>
+                      到
+                      <el-input-number v-model="curBanner().until" size="small" :min="0" :step="0.1"
+                                       :controls="false" :disabled="curBanner().permanent"
+                                       style="width:80px"></el-input-number>
+                      <el-checkbox v-model="curBanner().permanent">永久</el-checkbox></span></div>
+                  <div class="sub2" style="margin-top:10px">
+                    <button :class="{on: poolSubTab==='pool'}" @click="poolSubTab='pool'">池</button>
+                    <button :class="{on: poolSubTab==='lifecycle'}"
+                            @click="poolSubTab='lifecycle'">生命周期</button>
+                  </div>
+                  <template v-if="poolSubTab==='pool'">
+                    <div class="bone-sec-h">池子列表</div>
+                    <el-table :data="curBanner().pools" size="small"
+                              highlight-current-row @current-change="onPoolRow">
+                      <el-table-column label="ID" width="100">
+                        <template #default="{row}"><el-input v-model="row.id" size="small"></el-input></template>
+                      </el-table-column>
+                      <el-table-column label="成本" width="160">
+                        <template #default="{row}"><el-input v-model="row.cost" size="small"></el-input></template>
+                      </el-table-column>
+                      <el-table-column label="批次" width="80">
+                        <template #default="{row}"><el-input-number v-model="row.batch" size="small"
+                          :min="1" :controls="false"></el-input-number></template>
+                      </el-table-column>
+                      <el-table-column label="最大抽数" width="100">
+                        <template #default="{row}"><el-input-number v-model="row.maxDraws" size="small"
+                          :min="0" :controls="false"></el-input-number></template>
+                      </el-table-column>
+                      <el-table-column label="一次性" width="70">
+                        <template #default="{row}"><el-checkbox v-model="row.once"></el-checkbox></template>
+                      </el-table-column>
+                      <el-table-column label="不计保底" width="80">
+                        <template #default="{row}"><el-checkbox v-model="row.noPity"></el-checkbox></template>
+                      </el-table-column>
+                    </el-table>
+                    <div class="bone-ops">
+                      <el-button size="small" @click="addPool">添加</el-button>
+                      <el-button size="small" @click="removePool">移除选中</el-button>
+                    </div>
+                    <div class="bone-sec-h" style="margin-top:10px">选中池分布</div>
+                    <el-table :data="curPoolDist()" size="small"
+                              highlight-current-row @current-change="onDistRow">
+                      <el-table-column label="卡ID" width="150">
+                        <template #default="{row}">
+                          <el-select v-model="row.card" size="small">
+                            <el-option v-for="c in draft.cards" :key="c.id" :value="c.id" :label="c.id"></el-option>
+                          </el-select>
+                        </template>
+                      </el-table-column>
+                      <el-table-column label="概率(%)" width="100">
+                        <template #default="{row}"><el-input-number v-model="row.rate" size="small"
+                          :min="0" :step="0.01" :controls="false"></el-input-number></template>
+                      </el-table-column>
+                      <el-table-column label="稀有度" width="80">
+                        <template #default="{row}"><span class="tmeta">{{ row.rarity }}</span></template>
+                      </el-table-column>
+                      <el-table-column label="Featured" width="80">
+                        <template #default="{row}"><el-checkbox v-model="row.featured"></el-checkbox></template>
+                      </el-table-column>
+                      <el-table-column label="资源获取" min-width="140">
+                        <template #default="{row}"><el-input v-model="row.reward" size="small"></el-input></template>
+                      </el-table-column>
+                    </el-table>
+                    <div class="bone-ops">
+                      <el-button size="small" @click="addDist">添加卡</el-button>
+                      <el-button size="small" @click="removeDist">移除选中</el-button>
+                      <span class="tmeta" style="padding-left:8px">合计 {{ distTotal() }}%</span>
+                    </div>
+                  </template>
+                  <template v-else>
+                    <div class="bone-sec-h">生命周期规则</div>
+                    <el-table :data="curBanner().lifecycles" size="small"
+                              highlight-current-row @current-change="onLifeRow">
+                      <el-table-column label="条件" min-width="210">
+                        <template #default="{row}"><el-input v-model="row.cond" size="small"></el-input></template>
+                      </el-table-column>
+                      <el-table-column label="动作" min-width="190">
+                        <template #default="{row}"><el-input v-model="row.act" size="small"></el-input></template>
+                      </el-table-column>
+                    </el-table>
+                    <div class="bone-ops">
+                      <el-button size="small" @click="addLife">添加</el-button>
+                      <el-button size="small" @click="removeLife">移除选中</el-button>
+                    </div>
+                  </template>
+                </div>
               </div>
-              <template v-if="poolSubTab==='pool'">
-                  <el-table :data="draft.pools" size="small">
-                    <el-table-column prop="name" label="池子" min-width="150"></el-table-column>
-                    <el-table-column prop="type" label="类型" width="80"></el-table-column>
-                    <el-table-column prop="pity" label="保底" width="110"></el-table-column>
-                    <el-table-column prop="rate" label="出率" width="80"></el-table-column>
-                    <el-table-column prop="from" label="开放" width="100"></el-table-column>
-                    <el-table-column prop="until" label="下架" width="110"></el-table-column>
-                </el-table>
-              </template>
-              <template v-else>
-                  <el-table :data="draft.lifecycles" size="small">
-                    <el-table-column prop="cond" label="条件" min-width="220"></el-table-column>
-                    <el-table-column prop="act" label="动作" min-width="200"></el-table-column>
-                </el-table>
-              </template>
             </div>
             <div class="cfg-pane" v-show="cfgTab==='pity'">
               <div class="embed">
@@ -2703,6 +2802,114 @@ const app = createApp({
       if (!g) return;
       g.items = g.items.filter(function (x) { return x.card !== card; });
     }
+    const bannerFilter = ref('');
+    const bannerSel = ref('banner_role');
+    const poolSel = ref(0);
+    const distSel = ref(-1);
+    const lifeSel = ref(-1);
+    function bannersFilteredList() {
+      const q = bannerFilter.value.trim().toLowerCase();
+      return (draft.banners || []).filter(function (b) {
+        return !q || (b.name + ' ' + b.id).toLowerCase().indexOf(q) >= 0;
+      });
+    }
+    function curBanner() {
+      return (draft.banners || []).find(function (b) { return b.id === bannerSel.value; });
+    }
+    function curPool() {
+      const b = curBanner();
+      return b && poolSel.value >= 0 ? b.pools[poolSel.value] : null;
+    }
+    function curPoolDist() {
+      const pp = curPool();
+      return pp ? pp.dist : [];
+    }
+    function onPoolRow(r) {
+      const b = curBanner();
+      poolSel.value = r && b ? b.pools.indexOf(r) : -1;
+      distSel.value = -1;
+    }
+    function addBanner() {
+      let n = 1;
+      while ((draft.banners || []).some(function (b) { return b.id === 'banner_' + n; })) n += 1;
+      const id = 'banner_' + n;
+      draft.banners.push({ id: id, name: '新 Banner', enabled: true, maxDraws: 0,
+        from: 0, until: 21, permanent: false,
+        pools: [{ id: 'main', cost: 'draw_resource:160', batch: 1, maxDraws: 0,
+                  once: false, noPity: false, dist: [] }],
+        lifecycles: [] });
+      bannerSel.value = id;
+      poolSel.value = 0;
+    }
+    function removeBanner() {
+      const i = (draft.banners || []).findIndex(function (b) { return b.id === bannerSel.value; });
+      if (i < 0) return;
+      draft.banners.splice(i, 1);
+      bannerSel.value = draft.banners.length ? draft.banners[0].id : '';
+      poolSel.value = 0;
+    }
+    function dupBanner() {
+      const b = curBanner();
+      if (!b) return;
+      let n = 1;
+      while ((draft.banners || []).some(function (x) { return x.id === b.id + '_copy' + n; })) n += 1;
+      const copy = JSON.parse(JSON.stringify(b));
+      copy.id = b.id + '_copy' + n;
+      copy.name = b.name + ' 副本';
+      draft.banners.push(copy);
+      bannerSel.value = copy.id;
+      poolSel.value = 0;
+    }
+    function addPool() {
+      const b = curBanner();
+      if (!b) return;
+      b.pools.push({ id: 'pool' + (b.pools.length + 1), cost: 'draw_resource:160',
+        batch: 1, maxDraws: 0, once: false, noPity: false, dist: [] });
+      poolSel.value = b.pools.length - 1;
+    }
+    function removePool() {
+      const b = curBanner();
+      if (!b || poolSel.value < 0) return;
+      b.pools.splice(poolSel.value, 1);
+      poolSel.value = -1;
+    }
+    function onDistRow(r) {
+      const d = curPoolDist();
+      distSel.value = r ? d.indexOf(r) : -1;
+    }
+    function addDist() {
+      const pp = curPool();
+      if (!pp) return;
+      pp.dist.push({ card: 'limited_ssr_1', rate: 0.1, rarity: 'SSR', featured: false, reward: '' });
+      distSel.value = pp.dist.length - 1;
+    }
+    function removeDist() {
+      const pp = curPool();
+      if (!pp || distSel.value < 0) return;
+      pp.dist.splice(distSel.value, 1);
+      distSel.value = -1;
+    }
+    function distTotal() {
+      const d = curPoolDist();
+      const t = d.reduce(function (a, x) { return a + (Number(x.rate) || 0); }, 0);
+      return Math.round(t * 100) / 100;
+    }
+    function onLifeRow(r) {
+      const b = curBanner();
+      lifeSel.value = r && b ? b.lifecycles.indexOf(r) : -1;
+    }
+    function addLife() {
+      const b = curBanner();
+      if (!b) return;
+      b.lifecycles.push({ cond: '', act: '' });
+      lifeSel.value = b.lifecycles.length - 1;
+    }
+    function removeLife() {
+      const b = curBanner();
+      if (!b || lifeSel.value < 0) return;
+      b.lifecycles.splice(lifeSel.value, 1);
+      lifeSel.value = -1;
+    }
     const GAIN_TYPES = ['每天', '每N天', '每周几', '每月第几天', '每月第几周几', '指定日期'];
     const GAIN_PARAM_HINT = {
       '每天': '无需参数', '每N天': 'N（天数）', '每周几': '1-7',
@@ -3083,6 +3290,40 @@ const app = createApp({
       strategy: 'smart', target: '限定角色1', targetCount: 1,
       n: 1000, seedStart: 42, seedEnd: 42, workers: 4,
       resDraw: 66420, resExchange: 250, gainPer: 60, gainEvery: 1,
+      banners: [
+        { id: 'banner_role', name: '角色池1', enabled: true, maxDraws: 0,
+          from: 0, until: 21, permanent: false,
+          pools: [
+            { id: 'main', cost: 'draw_resource:160', batch: 1, maxDraws: 0,
+              once: false, noPity: false,
+              dist: [
+                { card: 'limited_ssr_1', rate: 0.2, rarity: 'SSR', featured: true, reward: '' },
+                { card: 'standard_ssr_1', rate: 0.033, rarity: 'SSR', featured: false, reward: '' },
+                { card: 'sr_1', rate: 5.0, rarity: 'SR', featured: false, reward: '' },
+              ] },
+          ],
+          lifecycles: [
+            { cond: 'pool_draws ≥ 200', act: 'switch_to：武器池1' },
+            { cond: 'time_window at 第 14 天', act: 'switch_to：常驻池' },
+          ] },
+        { id: 'banner_weapon', name: '武器池1', enabled: true, maxDraws: 0,
+          from: 0, until: 21, permanent: false,
+          pools: [
+            { id: 'main', cost: 'draw_resource:160', batch: 1, maxDraws: 0,
+              once: false, noPity: false,
+              dist: [
+                { card: 'limited_weapon_1', rate: 0.8, rarity: 'SSR', featured: true, reward: '' },
+              ] },
+          ],
+          lifecycles: [] },
+        { id: 'banner_std', name: '常驻池', enabled: true, maxDraws: 0,
+          from: 0, until: 0, permanent: true,
+          pools: [
+            { id: 'main', cost: 'draw_resource:160', batch: 1, maxDraws: 0,
+              once: false, noPity: false, dist: [] },
+          ],
+          lifecycles: [] },
+      ],
       pools: [
         { name: '角色池 UP', type: '角色', pity: 'rotating', rate: '0.6%', from: '第 0 天', until: '第 21 天' },
         { name: '武器池 UP', type: '武器', pity: 'targeted', rate: '0.8%', from: '第 0 天', until: '第 21 天' },
@@ -4035,6 +4276,9 @@ const app = createApp({
       curTargetGroup, curTargetCards, addTargetGroup, removeTargetGroup, addTargetCard, removeTargetCard,
       curWeightGroup, curWeightItems, addWeightGroup, removeWeightGroup, addWeightItem, removeWeightItem,
       resSel, resById, addResDef, removeResDef, toggleVoucher,
+      bannerFilter, bannerSel, poolSel, distSel, lifeSel, bannersFilteredList, curBanner, curPool,
+      curPoolDist, onPoolRow, addBanner, removeBanner, dupBanner, addPool, removePool,
+      onDistRow, addDist, removeDist, distTotal, onLifeRow, addLife, removeLife,
       GAIN_TYPES, gainParamHint, onGainType, onGainRow, onDayRow, addGain, removeGain, addDay, removeDay,
       CAL_WEEK, calRef, calTitle, calShift, calCells,
       cardSel, cardRarityFilter, cardSearch, tagSel, listTagSel, cardById, cardFiltered,

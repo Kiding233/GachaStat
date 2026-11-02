@@ -847,6 +847,28 @@
   function optBar(spec) {
     var d = spec.data || {};
     var labels = d.labels || [];
+    /* 数值 x 轴的分组柱：柱按天的数值位置摆（不是类别），
+       用于和上面的累积线共享同一段 x 轴、刻度能逐格对齐。 */
+    if ((spec.layout_hints || {}).value_x) {
+      var catsVx = arr(d.labels);
+      var seriesVx = (d.traces || []).map(function (t, i) {
+        var col = t.marker_color || t.color || cat(i);
+        return {
+          type: 'bar', name: t.name || ('序列 ' + (i + 1)),
+          data: arr(t.y).map(function (v, j) { return [j, v]; }),
+          itemStyle: { color: col, borderRadius: [2, 2, 0, 0] }, barWidth: 6,
+        };
+      });
+      return {
+        tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+        legend: { show: seriesVx.length >= 2, top: 0, left: 0 },
+        grid: gridOf({ top: seriesVx.length >= 2 ? 26 : 22 }),
+        xAxis: Object.assign({ type: 'value', min: 0, max: Math.max(1, catsVx.length - 1),
+          axisLabel: { color: TOK.ink3, fontSize: 11 }, splitLine: { show: false } }, xName(spec)),
+        yAxis: Object.assign({ type: 'value', axisLabel: { formatter: axisNum } }, yName(spec)),
+        series: seriesVx,
+      };
+    }
     /* 多系列分组柱：data.traces = [{ name, x, y, marker_color }]
        同一批类别上并排几根柱，用于「多个资源/多个口径各自的发放量」。 */
     var tracesB = d.traces;
@@ -1159,9 +1181,18 @@
     var o = specToOption(fake) || {};
     /* 面板标签一律走 title，不走 yAxis.name：两处都画的话标签会叠一遍，
        而且 yAxis.name 的位置在面板内部，会压住自己的 y 轴刻度。 */
+    /* 数值 x 轴要把值域带出来：组合图各面板只有值域一致，刻度才对得齐。 */
+    var xa = o.xAxis || {};
+    var xOut = {};
+    if (xa.type === 'value') {
+      xOut.type = 'value';
+      var xr = (p.layout_hints || {}).x_range;
+      if (xr) { xOut.min = xr[0]; xOut.max = xr[1]; }
+      else if (xa.min != null && xa.max != null) { xOut.min = xa.min; xOut.max = xa.max; }
+    }
     return {
       series: o.series || [],
-      xAxis: o.xAxis && o.xAxis.type === 'value' ? { type: 'value' } : {},
+      xAxis: xOut,
       yAxis: o.yAxis ? { type: o.yAxis.type || 'value' } : {},
     };
   }

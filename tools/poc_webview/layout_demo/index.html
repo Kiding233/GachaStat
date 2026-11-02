@@ -268,16 +268,29 @@ body{
 .cal-d.hit{background:var(--accent-soft);color:var(--accent);font-weight:600}
 .cfg-body{display:flex;gap:16px;align-items:flex-start}
 .cfg-main{flex:1;min-width:0}
-.cfg-side{width:280px;flex:0 0 280px;border-left:1px solid var(--line);padding-left:14px}
-.side-sec{margin-bottom:18px}
-.side-h{font-size:11px;font-weight:600;color:var(--ink-2);margin-bottom:6px}
-.side-issue{font-size:11.5px;color:#b26a00;cursor:pointer;padding:2px 0;line-height:1.5}
-.side-issue:hover{text-decoration:underline}
-.side-title{font-size:12px;font-weight:600;margin-bottom:4px}
-.side-desc{font-size:11.5px;color:var(--ink-2);line-height:1.6;margin-bottom:6px}
-.side-ref{font-size:11px;color:var(--ink-3);line-height:1.6}
-.side-kv{display:flex;justify-content:space-between;font-size:11.5px;color:var(--ink-2);padding:2px 0}
-.side-kv b{font-weight:600;color:var(--ink)}
+.cfg-side{width:280px;flex:0 0 280px;padding-left:14px;border-left:1px solid var(--line);
+  display:flex;flex-direction:column;gap:12px}
+.side-sec{background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.side-h{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;
+  color:var(--ink-2);margin-bottom:8px;letter-spacing:.02em}
+.side-badge{min-width:18px;height:16px;padding:0 5px;border-radius:8px;background:#fdecea;
+  color:#b3261e;font-size:10px;font-weight:600;display:inline-flex;align-items:center;
+  justify-content:center}
+.side-ok{color:var(--ok);font-size:12px;font-weight:600}
+.side-empty{font-size:11.5px;color:var(--ink-3);padding:2px 0}
+.side-issue{display:flex;gap:6px;font-size:11.5px;color:#8a5a00;cursor:pointer;
+  padding:4px 0 4px 8px;border-left:2px solid #e0a53a;line-height:1.5;border-radius:0 3px 3px 0}
+.side-issue:hover{background:#fff8ec}
+.side-title{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;margin-bottom:6px}
+.side-tag{font-size:10px;font-weight:500;color:var(--ink-3);background:#f2f4f7;
+  border-radius:3px;padding:1px 5px}
+.side-desc{font-size:11.5px;color:var(--ink-2);line-height:1.6;margin-bottom:8px}
+.side-ref{font-size:11px;color:var(--ink-3);line-height:1.7;display:flex;gap:6px}
+.side-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}
+.side-kv{display:flex;align-items:baseline;justify-content:space-between;
+  font-size:11px;color:var(--ink-3);padding:3px 0;border-bottom:1px dashed var(--line2)}
+.side-kv b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+.side-kv:last-child{border-bottom:none}
 .el-table .el-input-number,
 .el-table .el-input,
 .el-table .el-select{width:100%}
@@ -966,14 +979,9 @@ body{
             </div>
             <div class="cfg-pane" v-show="cfgTab==='resgain'">
               <div class="embed">
-                <div class="embed-h"><b>累积收入（总量）</b>
-                  <span>每资源一条阶梯线：只在发放日跳一级；一次性发放就是一个台阶，不会被画成斜线</span></div>
-                <gs-chart :spec="incomeCumSpec" :height="150"></gs-chart>
-              </div>
-              <div class="embed">
-                <div class="embed-h"><b>每日收入（增量）</b>
-                  <span>纵轴＝当天实际下发量；每根柱是一次发放事件，几个资源并排</span></div>
-                <gs-chart :spec="incomeDeltaSpec" :height="150"></gs-chart>
+                <div class="embed-h"><b>收入预览</b>
+                  <span>上＝累积总量（阶梯线，只在发放日跳一级）；下＝当日增量（柱）。两张子图共用一条 0~120 天的横轴，刻度逐格对齐</span></div>
+                <gs-chart :spec="incomeSpec" :height="270"></gs-chart>
               </div>
               <div class="bone-sec">
                 <div class="bone-sec-h">资源获取规则</div>
@@ -1619,29 +1627,35 @@ body{
             </div>
             <aside class="cfg-side">
               <div class="side-sec">
-                <div class="side-h">检查</div>
-                <div v-if="!cfgIssueList().length" class="tmeta">无问题</div>
+                <div class="side-h">检查
+                  <span v-if="cfgIssueList().length" class="side-badge">{{ cfgIssueList().length }}</span>
+                  <span v-else class="side-ok">✓</span></div>
+                <div v-if="!cfgIssueList().length" class="side-empty">配置里没有断掉的引用</div>
                 <div v-for="(it,i) in cfgIssueList()" :key="i" class="side-issue"
                      @click="cfgSetFocus(it)">{{ it.text }}</div>
               </div>
               <div class="side-sec">
                 <div class="side-h">当前焦点</div>
-                <div v-if="!cfgFocusInfo()" class="tmeta">点左侧任意一条</div>
+                <div v-if="!cfgFocusInfo()" class="side-empty">点左侧任意一条，这里显示它的引用关系</div>
                 <template v-else>
-                  <div class="side-title">{{ cfgFocusInfo().title }}</div>
+                  <div class="side-title">{{ cfgFocusInfo().title }}
+                    <span class="side-tag">{{ cfgFocusInfo().kindLabel || '' }}</span></div>
                   <div class="side-desc">{{ cfgFocusInfo().desc }}</div>
                   <div v-for="(r,i) in cfgFocusInfo().refs" :key="i" class="side-ref">{{ r }}</div>
                 </template>
               </div>
               <div class="side-sec">
                 <div class="side-h">规模</div>
-                <div class="side-kv"><span>卡牌</span><b>{{ draft.cards.length }}</b></div>
-                <div class="side-kv"><span>Banner</span><b>{{ draft.banners.length }}</b></div>
-                <div class="side-kv"><span>池（展平）</span><b>{{ draft.pools.length }}</b></div>
-                <div class="side-kv"><span>保底</span><b>{{ draft.pities.length }}</b></div>
-                <div class="side-kv"><span>里程碑</span><b>{{ draft.milestones.length }}</b></div>
-                <div class="side-kv"><span>资源</span><b>{{ draft.resDefs.length }}</b></div>
-                <div class="side-kv"><span>目标卡</span><b>{{ draft.targets.length }}</b></div>
+                <div class="side-grid">
+                  <div class="side-kv"><span>卡牌</span><b>{{ draft.cards.length }}</b></div>
+                  <div class="side-kv"><span>Banner</span><b>{{ draft.banners.length }}</b></div>
+                  <div class="side-kv"><span>池</span><b>{{ draft.pools.length }}</b></div>
+                  <div class="side-kv"><span>保底</span><b>{{ draft.pities.length }}</b></div>
+                  <div class="side-kv"><span>里程碑</span><b>{{ draft.milestones.length }}</b></div>
+                  <div class="side-kv"><span>资源</span><b>{{ draft.resDefs.length }}</b></div>
+                  <div class="side-kv"><span>目标卡</span><b>{{ draft.targets.length }}</b></div>
+                  <div class="side-kv"><span>权重行</span><b>{{ draft.cardWeights.length }}</b></div>
+                </div>
               </div>
             </aside>
           </div>
@@ -3017,12 +3031,13 @@ const app = createApp({
         const c = (draft.cards || []).find(function (x) { return x.id === f.id; });
         if (!c) return { title: f.id, desc: '这张卡已不在卡定义里。', refs: [] };
         const used = (draft.pools || []).filter(function (pp) { return (pp.cards || []).indexOf(c.id) >= 0; });
-        return { title: c.id + '（' + c.name + '）',
+        return { title: c.id + '（' + c.name + '）', kindLabel: '卡牌',
           desc: '稀有度 ' + c.rarity + '，初始持有 ' + (c.init || 0) + ' 张。',
           refs: ['标签 ' + (c.tags || []).length + ' 个',
                  '所属池：' + (used.length ? used.map(function (pp) { return pp.name; }).join('、') : '无')] };
       }
-      return { title: f.text, desc: '这条指向的实体不可用，需要先定义它。', refs: [] };
+      return { title: f.text, kindLabel: '失效引用',
+        desc: '这条指向的实体不可用，需要先定义它。', refs: [] };
     }
     /* 卡牌用「列表 + 详情」，与 GUI 的 _setup_card_def_tab 同构：
        左列表单行（card_id (名称)）、占满高度、底部按钮组；右详情含标签表与多值标签表。
@@ -4242,7 +4257,6 @@ const CHARTS = {
         const d = Number(o.day);
         if (byRes[o.res] && d >= 0 && d < PREVIEW_DAYS) byRes[o.res][d] += Number(o.amount) || 0;
       });
-      const xs = days.map(function (_, i) { return cumulative ? i : String(i); });
       const traces = [];
       (draft.resDefs || []).forEach(function (r, i) {
         const arr = byRes[r.id] || [];
@@ -4250,26 +4264,30 @@ const CHARTS = {
         let acc = 0;
         const ys = cumulative ? arr.map(function (v) { acc += v; return acc; }) : arr;
         traces.push({ name: r.name || r.id, marker_color: GS.CAT[i % GS.CAT.length],
-          x: xs, y: ys });
+          x: days.map(function (_, d) { return d; }), y: ys });
       });
-      return { xs: xs, traces: traces };
+      return { traces: traces };
     }
-    /* 增量与总量是两种问题，分两张图：
-       增量看「哪天发多少」（离散事件，柱状）；
-       总量看「到第 n 天累计多少」（阶梯线，不画成斜线）。 */
-    const incomeDeltaSpec = computed(function () {
-      const t = incomeTraces(false);
-      return { chart_type: 'bar', title: '每日收入（增量）', xlabel: '模拟天数',
-        ylabel: '当日下发', data: { labels: t.xs, traces: t.traces }, layout_hints: {} };
-    });
-    const incomeCumSpec = computed(function () {
-      const t = incomeTraces(true);
-      return { chart_type: 'scatter', title: '累积收入（总量）', xlabel: '模拟天数',
-        ylabel: '累计下发',
-        data: { traces: t.traces.map(function (tr) {
-          return Object.assign({}, tr, { mode: 'lines' });
-        }) },
-        layout_hints: { step: 'end', x_range: [0, 120] } };
+    /* 总量与增量放进同一张图的两个子图：共享 0~120 天的数值 x 轴，
+       刻度逐格对齐；上=累积（阶梯线），下=当日发放（柱）。 */
+    const incomeSpec = computed(function () {
+      const cum = incomeTraces(true);
+      const del = incomeTraces(false);
+      return {
+        chart_type: 'composite', title: '', xlabel: '模拟天数', ylabel: '',
+        panels: [
+          { title: '累积收入（总量）', chart_type: 'scatter',
+            data: { traces: cum.traces.map(function (tr) {
+              return Object.assign({}, tr, { mode: 'lines' });
+            }) },
+            layout_hints: { step: 'end', x_range: [0, 120] } },
+          { title: '每日收入（增量）', chart_type: 'bar',
+            data: { labels: del.traces.length ? del.traces[0].x.map(String) : [],
+                    traces: del.traces },
+            layout_hints: { value_x: true, x_range: [0, 120] } },
+        ],
+        layout_hints: { row_heights: [0.44, 0.56] },
+      };
     });
     const ganttSpec = computed(function () {
       const bs = draft.banners || [];
@@ -4877,7 +4895,7 @@ const CHARTS = {
       anStore, anObjs, anItems, anOpen, anToggleGroup, anSel, anSelect,
       anAdd, anCopy, anRemove, anLabel, anSummary, anStatusText, anCanRun, anNote,
       anRun, anRunOne, anDispatch, anRetry, anReconnect, anFault,
-      GDR_OPTS, incomeDeltaSpec, incomeCumSpec, ganttSpec, milestoneSpec,
+      GDR_OPTS, incomeSpec, ganttSpec, milestoneSpec,
       sharedParams, SHARED_PARAM_MAP, anInheritKey, anGroupLabel, anOpenGroup, GDR_NEEDS, anGdrNeeds, anParamSrc, anParamVal, anSetParam, anSwitchSrc, anSyncInherit,
       anSrcLabel, anSrcClass, anSrcTitle, unfollowed, unfollowedText,
       anFieldErr, anObjInvalid, anObjErrorCount,

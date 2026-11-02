@@ -1071,6 +1071,19 @@ def _build_pity(data: dict, store: ConfigStore) -> None:
                     f"soft_end ({soft_end})"
                 )
 
+        # 2026-11-02（03-审计第 15 条）：`soft_additive` 的增量必须为正。
+        # increment<=0 会展开成零增量/负增量，`_cumulative_boost` 只封顶 100、不封底，
+        # `SoftModifier` 于是恒返 None——软保底静默失效、无任何提示。
+        if btype == 'soft_additive':
+            if soft_increment is None:
+                raise ConfigError(
+                    f"保底 '{name}'：type='soft_additive' 必须写 increment（每抽增量，正数）；"
+                    f"缺省会让软保底静默失效")
+            if soft_increment <= 0:
+                raise ConfigError(
+                    f"保底 '{name}'：type='soft_additive' 的 increment ({soft_increment}) "
+                    f"必须为正数；零或负数会让软保底静默失效（增量封顶 100、不封底）")
+
         if 'deltas' in p:
             deltas = _parse_deltas_value(p['deltas'])
         elif btype in ('soft_interval', 'soft_additive') and soft_start is not None:

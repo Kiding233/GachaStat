@@ -360,7 +360,7 @@ class TestMixedPityCompat:
         """全部 10 种 type 共存 → round-trip 保持每种 type。"""
         all_pities = (
             _pity_section('soft_interval', 'p1', start=73, end=90) +
-            _pity_section('soft_additive', 'p2', start=73) +
+            _pity_section('soft_additive', 'p2', start=73, increment=0.01) +
             _pity_section('soft_step', 'p3') +
             _pity_section('hard', 'p4', threshold=90) +
             _pity_section('rotating', 'p5') +
@@ -1336,4 +1336,22 @@ def test_load_rejects_targeted_selected_not_in_epitomizable():
         _pity_section('targeted', 'p_epi', pools=['test_pool.main'],
                       selected_card_init='c2', fate_threshold=1)
     with pytest.raises(ConfigError, match='epitomizable_cards'):
+        _write_and_load(toml)
+
+
+def test_soft_additive_rejects_nonpositive_increment():
+    """2026-11-02（03-审计第 15 条）：`soft_additive` 的 increment<=0 必须加载期硬拒。
+
+    此前接受 0 与 -5，展开成零/负增量，`SoftModifier` 恒返 None、软保底静默失效。
+    """
+    from gacha_simulator.core.config_toml import ConfigError
+
+    for inc in (0, -5):
+        toml = _BASE_TOML + _pity_section(
+            'soft_additive', 'p_add', start=74, increment=inc)
+        with pytest.raises(ConfigError, match='increment'):
+            _write_and_load(toml)
+    # 缺省 increment 同样拒绝
+    toml = _BASE_TOML + _pity_section('soft_additive', 'p_add2', start=74)
+    with pytest.raises(ConfigError, match='increment'):
         _write_and_load(toml)

@@ -1322,3 +1322,18 @@ def test_pity_enabled_false_roundtrip_keeps_definitions(tmp_path):
     again = load_toml(str(out))
     assert again.pity.enabled is False
     assert [p.name for p in again.pity.pities] == ['h']
+
+
+def test_load_rejects_targeted_selected_not_in_epitomizable():
+    """2026-11-02（复核 5.29-4 #15）：TOML 同源收窄——定轨目标在 scope 卡集内、
+    但不在该池 epitomizable_cards 时，load_toml 必须抛 ConfigError。"""
+    from gacha_simulator.core.config_toml import ConfigError
+
+    # 池声明 epitomizable_cards = [c1]，定轨目标却选 c2（在 SSR 卡集内、不在候选内）
+    toml = _BASE_TOML.replace(
+        '[[banner.pool.reward]]',
+        'epitomizable_cards = ["c1"]\n\n[[banner.pool.reward]]', 1) + \
+        _pity_section('targeted', 'p_epi', pools=['test_pool.main'],
+                      selected_card_init='c2', fate_threshold=1)
+    with pytest.raises(ConfigError, match='epitomizable_cards'):
+        _write_and_load(toml)

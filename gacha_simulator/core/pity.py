@@ -1010,9 +1010,11 @@ class Pity(PityBehavior):
             ctx, self._state, self._name, fired, dropped)
         if retire:
             self._lifecycle.deactivate(self._state, self._name)
-        # 仅 `retire_on_scope_draw` 触发的退役跳过重置；其余退役动作（如触发次数
-        # 用尽）不改变 commit 语义，counter 照常归零。
-        skip_reset = retire and self._lifecycle.retire_on_scope_draw
+        # 2026-11-02（用户裁决 1A）：只在「本抽出了 scope 卡（`dropped`）触发退役」时
+        # 跳过重置；因触发次数用尽退役时照常归零，否则 `did_reset`（事件）说重置了、
+        # counter（状态）却停在原值，事件与状态不一致。
+        skip_reset = (retire and dropped
+                      and self._lifecycle.retire_on_scope_draw)
         for tr in self._trackers:            # N1 末段：此处只落重置/翻转/累积
             tr.commit(ctx, self._state, self._name, skip_reset=skip_reset)
 

@@ -45,7 +45,8 @@ def state():
     return PityState()
 
 
-def _make_draw(reward_id, rarity='ssr', is_featured=False, selected=None):
+def _make_draw(reward_id, rarity='ssr', is_featured=False, selected=None,
+              scope_cards=None, base=None):
     """构造 DrawInfo 快捷方法。
 
     **S8 起基础分布是卡级**（§3.9.1）：`base_probabilities` 与 `current` 的键即卡 id
@@ -57,14 +58,23 @@ def _make_draw(reward_id, rarity='ssr', is_featured=False, selected=None):
     """
     featured_cards = {'ssr': ('f1', 'f2')}
     all_cards = ('f1', 'f2', 's1', 's2')
+    if scope_cards is None:
+        scope_cards = {'ssr': all_cards}
+    if base is None:
+        base = {'f1': 0.25, 'f2': 0.25, 's1': 0.25, 's2': 0.25}
     return DrawInfo(
         pool_id='test_pool', pool_instance_id='test_pool_0',
         reward_id=reward_id, reward_rarity=rarity, is_featured=is_featured,
-        scope_cards={'ssr': all_cards},
+        scope_cards=scope_cards,
         featured_cards=featured_cards,
-        base_probabilities={'f1': 0.25, 'f2': 0.25, 's1': 0.25, 's2': 0.25},
+        base_probabilities=base,
         rarity_rank={'ssr': 0, 'sr': 1, 'r': 2},
     )
+
+
+def _make_ctx_with(scope_cards, base):
+    draw = _make_draw('', rarity='', scope_cards=scope_cards, base=base)
+    return PityContext(draw=draw, current=dict(base), state=None, sim=_SIM)
 
 
 def _make_ctx(state, reward_id, rarity='ssr', is_featured=False):
@@ -253,6 +263,32 @@ class TestTargetedSoftPity:
         ctx = _make_ctx(state, '', rarity='')
         pity.before_draw(ctx, readonly=True)
         assert state.get('test_ts', 'counter', 0) == 0
+
+    def test_soft_start_increases_ssr_probability(self, state):
+        """2026-11-02（复核 5.29-4 #14）：补概率断言，验证 SoftModifier 的增量真的生效。
+
+        判别力：若 `SoftModifier._cumulative_boost` 的分段表算错（或增量恒 0），
+        counter 跨过 `soft_start` 前后 f1 的概率不会变化，本断言失败。
+        """
+        pity = _make(state, 'targeted_soft', 'ts2',
+                     fate_threshold=1, soft_start=2, soft_end=4)
+        state.set('ts2', 'selected_card', 'f1')
+        # Q 组（更低稀有度）必须非空，否则 `t = min(boost, p(Q)) = 0` 恒等
+        scope = {'ssr': ('f1', 'f2'), 'sr': ('s1', 's2'), 'r': ('r1',)}
+        base = {'f1': 0.02, 'f2': 0.02, 's1': 0.08, 's2': 0.08, 'r1': 0.80}
+        ctx_draw = lambda: _make_ctx_with(scope, base)
+
+        # counter=0：未到 soft_start
+        p_low = pity.before_draw(ctx_draw(), readonly=True)['f1']
+        # counter=2：跨过 soft_start（readonly 不推进 counter，直接改状态）
+        state.set('ts2', 'counter', 2)
+        p_mid = pity.before_draw(ctx_draw(), readonly=True)['f1']
+        # counter=4：到达 soft_end（必出概率上限）
+        state.set('ts2', 'counter', 4)
+        p_high = pity.before_draw(ctx_draw(), readonly=True)['f1']
+
+        assert p_mid > p_low, f'soft_start 后概率应上升：{p_low} -> {p_mid}'
+        assert p_high >= p_mid, f'soft_end 后概率不应下降：{p_mid} -> {p_high}'
 
     def test_fate_points_work_with_soft(self, state):
         """软保底不破坏定轨的命定值累积。"""

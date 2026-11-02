@@ -199,11 +199,16 @@ class WorstImpactAnalyzer:
                     continue
                 if r.id in self._featured_ids:
                     _renamed.add(r.id)
+                    # 2026-11-02（用户裁定 2）：虚拟池的 featured 卡是本分析自己构造的，
+                    # 必须自己保证"一定是 featured"——显式写 featured=True，不依赖参照池
+                    # 原 reward 的标记（原 reward 无标记时 compute_scope_mappings 会得到空集，
+                    # 导致保底目标集与成功判定同时失效）。
                     new_r = Reward(
                         id=featured_id,
                         name=f'限定#{i}',
                         resources_gained=dict(r.resources_gained) if r.resources_gained else {},
-                        extra_info=dict(r.extra_info) if r.extra_info else {},
+                        extra_info={**(dict(r.extra_info) if r.extra_info else {}),
+                                    'featured': True},
                     )
                     new_rewards.append((new_r, prob))
                 else:

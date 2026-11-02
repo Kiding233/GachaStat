@@ -1424,3 +1424,25 @@ def test_write_results_json_serializes_overflow_bands(qapp, tmp_path):
                                               resources={'token': 2})]}}, str(out))
     got = json.loads(out.read_text(encoding='utf-8'))
     assert got['config']['bands'][0]['min'] == 1
+
+
+def test_validate_banners_rejects_target_not_in_epitomizable(qapp):
+    """2026-11-02（复核 5.29-4 #15）：目标在 scope 卡内但不在 epitomizable_cards
+    时，GUI 保存闸门必须拦下（与 config_toml 同源收窄逻辑）。"""
+    panel = _make_panel()
+    banner = panel._banner_defs[0]
+    pool = banner['pools'][0]
+    ssr = [r.get('card_id') for r in (pool.get('rewards') or [])
+           if str(r.get('rarity', '')).lower() == 'ssr']
+    assert len(ssr) >= 2, f'夹具池需至少两张 SSR，实测 {ssr}'
+    pool['epitomizable_cards'] = [ssr[0]]
+    panel._pity_defs.append({
+        'name': 'p_tgt_epi',
+        'btype': 'targeted',
+        'scope': 'ssr',
+        'selected_card_init': ssr[1],
+        'pools': (f"{banner['id']}.{pool['id']}",),
+        'fate_threshold': 1,
+    })
+    errors = panel.validate_banners()
+    assert any('epitomizable_cards' in e for e in errors), errors

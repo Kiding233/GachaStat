@@ -255,3 +255,27 @@ class TestConfigSurface:
                 'round-trip 丢失新取值即「GUI 加载后保存」静默改语义')
         finally:
             os.unlink(path)
+
+
+class TestRetireReasonSkipReset:
+    """2026-11-02（用户裁决 1A）：`skip_reset` 按退役原因判定，不是按配置开关。"""
+
+    def test_trigger_count_retire_still_resets_counter(self):
+        """因触发次数用尽退役时 counter 照常归零（旧行为停在 90，事件与状态不一致）。"""
+        defs = [PityDef(name='h1', btype='hard', scope='ssr', threshold=90,
+                        reset='on_effective', max_triggers=1,
+                        retire_on_scope_draw=True, counter_init=89)]
+        eng, st, pool_id, base = _engine(defs, FULL_SCOPE, FULL_BASE)
+        _draw_once(eng, st, pool_id, base)          # 抽到 SR：不触发 dropped
+        assert eng.get_counter('h1') == 0, (
+            '因触发次数退役时应照常归零；停在 90 说明 skip_reset 误按配置开关判定')
+
+    def test_scope_draw_retire_skips_reset(self):
+        """出 scope 卡（dropped）触发退役时跳过重置（设计意图：退役后计数无意义）。"""
+        defs = [PityDef(name='h1', btype='hard', scope='ssr', threshold=90,
+                        reset='on_effective', retire_on_scope_draw=True,
+                        counter_init=89)]
+        eng, st, pool_id, base = _engine(defs, FULL_SCOPE, FULL_BASE)
+        _draw_once(eng, st, pool_id, base, reward_id='ssr_up')
+        assert eng.get_counter('h1') == 90, (
+            'dropped 触发退役时跳过重置（与旧实现提前 return 同语义）')

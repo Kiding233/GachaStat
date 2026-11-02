@@ -942,31 +942,36 @@ body{
               </div>
             </div>
             <div class="cfg-pane" v-show="cfgTab==='resgain'">
+              <div class="embed">
+                <div class="embed-h"><b>累积收入</b>
+                  <span>横轴＝模拟天数，纵轴＝累计下发的抽卡资源；当前规则是每天 +60，所以线是斜率恒定的阶梯，到第 120 天累计 7,200。规则若改成每周一次，台阶就会显出来</span></div>
+                <gs-chart :spec="CHARTS.income" :height="168"></gs-chart>
+              </div>
               <div class="bone-sec">
                 <div class="bone-sec-h">资源获取规则</div>
                 <el-table :data="draft.resGains" size="small"
                           highlight-current-row @current-change="onGainRow">
-                  <el-table-column label="规则类型" width="132">
+                  <el-table-column label="规则类型" min-width="132">
                     <template #default="{row}">
                       <el-select v-model="row.type" size="small" @change="onGainType(row)">
                         <el-option v-for="t in GAIN_TYPES" :key="t" :value="t" :label="t"></el-option>
                       </el-select>
                     </template>
                   </el-table-column>
-                  <el-table-column label="参数" width="150">
+                  <el-table-column label="参数" min-width="150">
                     <template #default="{row}">
                       <el-input v-model="row.param" size="small"
                                 :placeholder="gainParamHint(row.type)"></el-input>
                     </template>
                   </el-table-column>
-                  <el-table-column label="资源ID" width="170">
+                  <el-table-column label="资源ID" min-width="170">
                     <template #default="{row}">
                       <el-select v-model="row.res" size="small">
                         <el-option v-for="r in draft.resDefs" :key="r.id" :value="r.id" :label="r.id"></el-option>
                       </el-select>
                     </template>
                   </el-table-column>
-                  <el-table-column label="数量" width="110">
+                  <el-table-column label="数量" min-width="110">
                     <template #default="{row}">
                       <el-input-number v-model="row.amount" size="small" :min="0"
                                        :controls="false"></el-input-number>
@@ -988,20 +993,20 @@ body{
                 <div class="bone-sec-h">指定日期资源获取</div>
                 <el-table :data="draft.dayOverrides" size="small"
                           highlight-current-row @current-change="onDayRow">
-                  <el-table-column label="天数" width="100">
+                  <el-table-column label="天数" min-width="100">
                     <template #default="{row}">
                       <el-input-number v-model="row.day" size="small" :min="0"
                                        :controls="false"></el-input-number>
                     </template>
                   </el-table-column>
-                  <el-table-column label="资源ID" width="170">
+                  <el-table-column label="资源ID" min-width="170">
                     <template #default="{row}">
                       <el-select v-model="row.res" size="small">
                         <el-option v-for="r in draft.resDefs" :key="r.id" :value="r.id" :label="r.id"></el-option>
                       </el-select>
                     </template>
                   </el-table-column>
-                  <el-table-column label="数量" width="110">
+                  <el-table-column label="数量" min-width="110">
                     <template #default="{row}">
                       <el-input-number v-model="row.amount" size="small" :min="0"
                                        :controls="false"></el-input-number>
@@ -1082,24 +1087,24 @@ body{
                     <div class="bone-sec-h">池子列表</div>
                     <el-table :data="curBanner().pools" size="small"
                               highlight-current-row @current-change="onPoolRow">
-                      <el-table-column label="ID" width="100">
+                      <el-table-column label="ID" min-width="90">
                         <template #default="{row}"><el-input v-model="row.id" size="small"></el-input></template>
                       </el-table-column>
-                      <el-table-column label="成本" width="160">
+                      <el-table-column label="成本" min-width="140">
                         <template #default="{row}"><el-input v-model="row.cost" size="small"></el-input></template>
                       </el-table-column>
-                      <el-table-column label="批次" width="80">
+                      <el-table-column label="批次" min-width="70">
                         <template #default="{row}"><el-input-number v-model="row.batch" size="small"
                           :min="1" :controls="false"></el-input-number></template>
                       </el-table-column>
-                      <el-table-column label="最大抽数" width="100">
+                      <el-table-column label="最大抽数" min-width="90">
                         <template #default="{row}"><el-input-number v-model="row.maxDraws" size="small"
                           :min="0" :controls="false"></el-input-number></template>
                       </el-table-column>
-                      <el-table-column label="一次性" width="70">
+                      <el-table-column label="一次性" min-width="60">
                         <template #default="{row}"><el-checkbox v-model="row.once"></el-checkbox></template>
                       </el-table-column>
-                      <el-table-column label="不计保底" width="80">
+                      <el-table-column label="不计保底" min-width="70">
                         <template #default="{row}"><el-checkbox v-model="row.noPity"></el-checkbox></template>
                       </el-table-column>
                     </el-table>
@@ -1110,21 +1115,21 @@ body{
                     <div class="bone-sec-h" style="margin-top:10px">选中池分布</div>
                     <el-table :data="curPoolDist()" size="small"
                               highlight-current-row @current-change="onDistRow">
-                      <el-table-column label="卡ID" width="150">
+                      <el-table-column label="卡ID" min-width="150">
                         <template #default="{row}">
                           <el-select v-model="row.card" size="small">
                             <el-option v-for="c in draft.cards" :key="c.id" :value="c.id" :label="c.id"></el-option>
                           </el-select>
                         </template>
                       </el-table-column>
-                      <el-table-column label="概率(%)" width="100">
+                      <el-table-column label="概率(%)" min-width="100">
                         <template #default="{row}"><el-input-number v-model="row.rate" size="small"
                           :min="0" :step="0.01" :controls="false"></el-input-number></template>
                       </el-table-column>
-                      <el-table-column label="稀有度" width="80">
+                      <el-table-column label="稀有度" min-width="80">
                         <template #default="{row}"><span class="tmeta">{{ row.rarity }}</span></template>
                       </el-table-column>
-                      <el-table-column label="Featured" width="80">
+                      <el-table-column label="Featured" min-width="80">
                         <template #default="{row}"><el-checkbox v-model="row.featured"></el-checkbox></template>
                       </el-table-column>
                       <el-table-column label="资源获取" min-width="140">
@@ -1557,7 +1562,7 @@ body{
                 （如 exchange_currency:10）。
               </p>
               <el-table :data="draft.overflows" size="small">
-                <el-table-column label="稀有度" width="100">
+                <el-table-column label="稀有度" min-width="100">
                   <template #default="{row}"><span class="tmeta">{{ row.rarity }}</span></template>
                 </el-table-column>
                 <el-table-column label="首次获得产出" min-width="190">

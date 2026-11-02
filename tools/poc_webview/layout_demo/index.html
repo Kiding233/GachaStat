@@ -980,7 +980,7 @@ body{
             <div class="cfg-pane" v-show="cfgTab==='resgain'">
               <div class="embed">
                 <div class="embed-h"><b>收入预览</b>
-                  <span>上＝累积总量（阶梯线，只在发放日跳一级）；下＝当日增量（柱）。两张子图共用一条 0~120 天的横轴，刻度逐格对齐</span></div>
+                  <span>上＝累积总量（阶梯线，只在发放日跳一级）；下＝当日增量（阶梯面积，边缘直角跳变）。两张子图共用一条 0~120 天的横轴，刻度逐格对齐</span></div>
                 <gs-chart :spec="incomeSpec" :height="270"></gs-chart>
               </div>
               <div class="bone-sec">
@@ -4285,9 +4285,9 @@ const CHARTS = {
             data: { traces: del.traces.map(function (tr) {
               return Object.assign({}, tr, { mode: 'area' });
             }) },
-            /* 堆叠面积：多种资源互相叠成色带，资源数量增加只是多一层，
-               不会像并排柱那样每天分一块宽度 */
-            layout_hints: { stacked_area: true, x_range: [0, 120] } },
+            /* 堆叠面积 + 阶梯：发放是离散事件，面积边缘必须是直角跳变，
+               不能斜着爬上去（斜边会让人以为那天在逐步发放） */
+            layout_hints: { stacked_area: true, step: 'end', x_range: [0, 120] } },
         ],
         layout_hints: { row_heights: [0.44, 0.56] },
       };

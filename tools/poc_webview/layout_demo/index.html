@@ -774,9 +774,7 @@ body{
           <p class="tmeta" style="margin:-6px 0 14px">{{ nodeState.hint }}</p>
 
           <!-- 与 GUI 配置面板一致：按 tag 组织，11 个标签页同名同序 -->
-                    <div class="cfg-body">
-            <div class="cfg-main">
-          <div class="cfg-tabrow">
+                    <div class="cfg-tabrow">
           <button class="cfg-tab" :class="{on: cfgTab==='cards'}" @click="cfgTab='cards'"><svg viewBox="0 0 32 32" width="16" height="16" fill="currentColor"><path d="M25.7,9.3l-7-7C18.5,2.1,18.3,2,18,2H8C6.9,2,6,2.9,6,4v24c0,1.1,0.9,2,2,2h16c1.1,0,2-0.9,2-2V10C26,9.7,25.9,9.5,25.7,9.3	z M18,4.4l5.6,5.6H18V4.4z M24,28H8V4h8v6c0,1.1,0.9,2,2,2h6V28z"/><path d="M10 22H22V24H10zM10 16H22V18H10z"/></svg><span>卡牌定义</span></button>
           <button class="cfg-tab" :class="{on: cfgTab==='resdef'}" @click="cfgTab='resdef'"><svg viewBox="0 0 32 32" width="16" height="16" fill="currentColor"><path d="M22 17H24V19H22z"/><path d="M28,8H4V5H26V3H4A2,2,0,0,0,2,5V26a2,2,0,0,0,2,2H28a2,2,0,0,0,2-2V10A2,2,0,0,0,28,8ZM4,26V10H28v3H20a2,2,0,0,0-2,2v6a2,2,0,0,0,2,2h8v3ZM28,15v6H20V15Z"/></svg><span>资源定义</span></button>
           <button class="cfg-tab" :class="{on: cfgTab==='resgain'}" @click="cfgTab='resgain'"><svg viewBox="0 0 32 32" width="16" height="16" fill="currentColor"><path d="M26,4h-4V2h-2v2h-8V2h-2v2H6C4.9,4,4,4.9,4,6v20c0,1.1,0.9,2,2,2h20c1.1,0,2-0.9,2-2V6C28,4.9,27.1,4,26,4z M26,26H6V12h20	V26z M26,10H6V6h4v2h2V6h8v2h2V6h4V10z"/></svg><span>资源获取</span></button>
@@ -788,7 +786,9 @@ body{
           <button class="cfg-tab" :class="{on: cfgTab==='target'}" @click="cfgTab='target'"><svg viewBox="0 0 32 32" width="16" height="16" fill="currentColor"><path d="M16,6.52l2.76,5.58.46,1,1,.15,6.16.89L22,18.44l-.75.73.18,1,1.05,6.13-5.51-2.89L16,23l-.93.49L9.56,26.34l1-6.13.18-1L10,18.44,5.58,14.09l6.16-.89,1-.15.46-1L16,6.52M16,2l-4.55,9.22L1.28,12.69l7.36,7.18L6.9,30,16,25.22,25.1,30,23.36,19.87l7.36-7.17L20.55,11.22Z"/></svg><span>目标卡</span></button>
           <button class="cfg-tab" :class="{on: cfgTab==='weights'}" @click="cfgTab='weights'"><svg viewBox="0 0 32 32" width="16" height="16" fill="currentColor"><path d="M16,4A12,12,0,1,0,28,16,12,12,0,0,0,16,4ZM26,15H17V6.05A10,10,0,0,1,26,15ZM15.42,26A10,10,0,0,1,15,6.05v9a2,2,0,0,0,2,2h9A10,10,0,0,1,15.42,26Z"/></svg><span>权重配置</span></button>
           <button class="cfg-tab" :class="{on: cfgTab==='overflow'}" @click="cfgTab='overflow'"><svg viewBox="0 0 32 32" width="16" height="16" fill="currentColor"><path d="M16 14L6 24 7.4 25.4 16 16.8 24.6 25.4 26 24zM4 8H28V10H4z"/></svg><span>满突溢出</span></button>
-          </div>
+          </div>          <div class="cfg-body">
+            <div class="cfg-main">
+
 
             <div class="cfg-pane" v-show="cfgTab==='cards'">
               <div class="cfg-filter">
@@ -966,9 +966,14 @@ body{
             </div>
             <div class="cfg-pane" v-show="cfgTab==='resgain'">
               <div class="embed">
-                <div class="embed-h"><b>每日收入</b>
-                  <span>纵轴＝当天实际下发量；每根柱是一次发放事件，几个资源并排。一次性发放就是一根高柱，不会被画成持续增长</span></div>
-                <gs-chart :spec="incomeSpec" :height="168"></gs-chart>
+                <div class="embed-h"><b>累积收入（总量）</b>
+                  <span>每资源一条阶梯线：只在发放日跳一级；一次性发放就是一个台阶，不会被画成斜线</span></div>
+                <gs-chart :spec="incomeCumSpec" :height="150"></gs-chart>
+              </div>
+              <div class="embed">
+                <div class="embed-h"><b>每日收入（增量）</b>
+                  <span>纵轴＝当天实际下发量；每根柱是一次发放事件，几个资源并排</span></div>
+                <gs-chart :spec="incomeDeltaSpec" :height="150"></gs-chart>
               </div>
               <div class="bone-sec">
                 <div class="bone-sec-h">资源获取规则</div>
@@ -3643,17 +3648,16 @@ const app = createApp({
         for (let x = 0; x <= end; x += 1) push(x, base);
         label = '无出率变化';
       }
+      /* 每一抽的命中率是离散值（第 n 抽单独一个概率），不是连续曲线：
+         柱状图直接读出「这一抽多大机会」，也不会把保底跳变画成斜坡。 */
       return {
-        chart_type: 'scatter', title: '出率曲线 · ' + type,
-        xlabel: '距上次出货的累计抽数', ylabel: '该抽命中率',
-        data: { traces: [{ name: '命中率', mode: 'lines', marker_color: GS.CAT[0],
-          x: xs, y: ys }] },
+        chart_type: 'bar', title: '出率 · ' + type,
+        xlabel: '距上次出货的累计抽数', ylabel: '该抽命中率(%)',
+        data: { labels: xs.map(function (v) { return String(v); }),
+                values: ys.map(function (v) { return +(v * 100).toFixed(2); }) },
         annotations: [{ type: 'vline', value: end, color: '#5a6270', dash: 'dash',
           text: label }],
-        layout_hints: {
-          step: 'end', x_range: [0, Math.max(end, 10)], y_range: [0, 1], y_percent: true,
-          mark_points: [{ x: 2, y: base, text: '基础 0.6% 平台', pos: 'top' }],
-        },
+        layout_hints: { no_zoom: true },
       };
     });
     /* 换类型时按新类型重建参数：这就是「联动」的最小演示。 */
@@ -4223,7 +4227,7 @@ const CHARTS = {
         default: return false;
       }
     }
-    const incomeSpec = computed(function () {
+    function incomeTraces(cumulative) {
       const days = previewDayList();
       const byRes = {};
       (draft.resDefs || []).forEach(function (r) { byRes[r.id] = new Array(PREVIEW_DAYS).fill(0); });
@@ -4238,18 +4242,34 @@ const CHARTS = {
         const d = Number(o.day);
         if (byRes[o.res] && d >= 0 && d < PREVIEW_DAYS) byRes[o.res][d] += Number(o.amount) || 0;
       });
-      /* 发放是离散事件：某天 +200、某天 +5，用柱状图看「哪天发多少」最直接。
-         累积量另外看：这里只画当日发放，不做累加，避免把一次性发放画成持续增长。 */
-      const xs = days.map(function (_, i) { return String(i); });
+      const xs = days.map(function (_, i) { return cumulative ? i : String(i); });
       const traces = [];
       (draft.resDefs || []).forEach(function (r, i) {
         const arr = byRes[r.id] || [];
         if (!arr.some(function (v) { return v > 0; })) return;
+        let acc = 0;
+        const ys = cumulative ? arr.map(function (v) { acc += v; return acc; }) : arr;
         traces.push({ name: r.name || r.id, marker_color: GS.CAT[i % GS.CAT.length],
-          x: xs, y: arr });
+          x: xs, y: ys });
       });
-      return { chart_type: 'bar', title: '每日收入', xlabel: '模拟天数', ylabel: '当日下发',
-        data: { labels: xs, traces: traces }, layout_hints: {} };
+      return { xs: xs, traces: traces };
+    }
+    /* 增量与总量是两种问题，分两张图：
+       增量看「哪天发多少」（离散事件，柱状）；
+       总量看「到第 n 天累计多少」（阶梯线，不画成斜线）。 */
+    const incomeDeltaSpec = computed(function () {
+      const t = incomeTraces(false);
+      return { chart_type: 'bar', title: '每日收入（增量）', xlabel: '模拟天数',
+        ylabel: '当日下发', data: { labels: t.xs, traces: t.traces }, layout_hints: {} };
+    });
+    const incomeCumSpec = computed(function () {
+      const t = incomeTraces(true);
+      return { chart_type: 'scatter', title: '累积收入（总量）', xlabel: '模拟天数',
+        ylabel: '累计下发',
+        data: { traces: t.traces.map(function (tr) {
+          return Object.assign({}, tr, { mode: 'lines' });
+        }) },
+        layout_hints: { step: 'end', x_range: [0, 120] } };
     });
     const ganttSpec = computed(function () {
       const bs = draft.banners || [];
@@ -4857,7 +4877,7 @@ const CHARTS = {
       anStore, anObjs, anItems, anOpen, anToggleGroup, anSel, anSelect,
       anAdd, anCopy, anRemove, anLabel, anSummary, anStatusText, anCanRun, anNote,
       anRun, anRunOne, anDispatch, anRetry, anReconnect, anFault,
-      GDR_OPTS, incomeSpec, ganttSpec, milestoneSpec,
+      GDR_OPTS, incomeDeltaSpec, incomeCumSpec, ganttSpec, milestoneSpec,
       sharedParams, SHARED_PARAM_MAP, anInheritKey, anGroupLabel, anOpenGroup, GDR_NEEDS, anGdrNeeds, anParamSrc, anParamVal, anSetParam, anSwitchSrc, anSyncInherit,
       anSrcLabel, anSrcClass, anSrcTitle, unfollowed, unfollowedText,
       anFieldErr, anObjInvalid, anObjErrorCount,

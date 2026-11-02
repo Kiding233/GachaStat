@@ -7889,18 +7889,15 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
         `reset='on_effective'`，或 targeted 族 + `guaranteed_init`），保存后引擎构造期会
         拒收。加载即对全部行回落，保证结果不依赖用户是否点过该行。返回被改写的行数。
         """
-        from ..core.pity_primitives import _HARD_TYPES, TARGETED_TYPES
+        from ..core.pity_primitives import _HARD_TYPES
         changed = 0
         for pd in self._pity_defs:
             if (pd.get('reset') == 'on_effective'
                     and pd.get('btype') not in _HARD_TYPES):
                 pd['reset'] = ''
                 changed += 1
-            # 2026-10-27：targeted 族不再消费 `guaranteed`，配置该字段会被 create_behavior 硬拒。
-            if (pd.get('guaranteed_init')
-                    and pd.get('btype') in TARGETED_TYPES):
-                pd['guaranteed_init'] = False
-                changed += 1
+            # 2026-11-02（用户裁定）：撤销「targeted + guaranteed_init」的静默清理。
+            # 该组合不应配置，但程序不静默改写用户配置（硬拒与静默清理均已撤，只留文档说明）。
         return changed
     def _refresh_from_store_impl(self):
         store = self._store

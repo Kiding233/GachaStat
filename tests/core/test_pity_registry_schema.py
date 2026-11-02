@@ -1126,22 +1126,25 @@ def test_preset_lifecycle_carries_retire_on_scope_draw(btype):
     assert on._lifecycle.retire_on_scope_draw is True
 
 
-def test_targeted_rejects_guaranteed_init():
-    """2026-10-27：`targeted` / `targeted_soft` 不再消费 `guaranteed`，配置即硬拒。
+def test_targeted_accepts_guaranteed_init_without_effect():
+    """2026-11-02（用户裁定）：撤销 `targeted + guaranteed_init` 的硬拒，只做文档说明。
 
-    官方「神铸定轨」只有命定值路径；保留该字段会造出「配置里写了、运行期无效果」的静默面。
+    该组合不应配置，但程序不硬拒、不静默改写用户配置；`guaranteed` 对本族无消费者
+    （preset 的 `flags` 不含 guaranteed 键），配置了也不生效。
     """
-    from gacha_simulator.core.config_store import ConfigError, PityDef
+    from gacha_simulator.core.config_store import PityDef
     from gacha_simulator.core.pity import _preset_targeted, _preset_targeted_soft
     from gacha_simulator.core.pity import create_behavior
 
     for btype, preset in (('targeted', _preset_targeted),
                           ('targeted_soft', _preset_targeted_soft)):
         pdef = PityDef(name='p', btype=btype, guaranteed_init=True)
-        with pytest.raises(ConfigError, match='guaranteed_init'):
-            create_behavior(pdef, PityState())
-        # 不带该字段可正常构造（preset 本身仍可调用）
-        assert preset(PityDef(name='p', btype=btype))['trackers']
+        behavior = create_behavior(pdef, PityState())      # 不再抛 ConfigError
+        assert behavior is not None
+        built = preset(PityDef(name='p', btype=btype))
+        # guaranteed 键不是本族 preset 声明的 flags 之一
+        assert 'guaranteed_init' not in (built.get('flags') or {})
+        assert 'guaranteed' not in (built.get('flags') or {})
 
 
 def test_rotating_family_all_four_inject_initial_guaranteed():

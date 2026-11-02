@@ -1287,9 +1287,12 @@ class TestResetOnEffectiveTypeLinkage:
 
 
 class TestGuaranteedInitSanitize:
-    """2026-10-27：targeted 族的 `guaranteed_init` 在加载时全行回落（软保底行保留）。"""
+    """2026-11-02（用户裁定）：撤销 targeted 族 `guaranteed_init` 的静默清理。
 
-    def test_load_clears_guaranteed_init_for_targeted_rows(self, qapp):
+    该组合不应配置，但 GUI 不再偷偷改写用户配置（硬拒与静默清理均已撤，只留文档说明）。
+    """
+
+    def test_load_keeps_guaranteed_init_for_targeted_rows(self, qapp):
         panel = _make_panel()
         config = panel.get_config()
         base = dict(config['pity']['pities'][0])
@@ -1300,8 +1303,8 @@ class TestGuaranteedInitSanitize:
         soft.update({'name': 'p_soft', 'btype': 'soft_interval', 'guaranteed_init': True})
         config['pity']['pities'] = [tgt, soft]
         panel.set_config(config)
-        assert panel._pity_defs[0]['guaranteed_init'] is False, 'targeted 行须被清'
-        assert panel._pity_defs[1]['guaranteed_init'] is True, '软保底行须保留'
+        assert panel._pity_defs[0]['guaranteed_init'] is True, 'targeted 行不再被静默清零'
+        assert panel._pity_defs[1]['guaranteed_init'] is True, '软保底行保持'
 
 def test_candidate_combo_filtered_by_bound_pool(qapp, tmp_path):
     """候选 = 该 pity 绑定池 ∩ scope featured（不是全部池 epitomizable_cards 的并集）。"""

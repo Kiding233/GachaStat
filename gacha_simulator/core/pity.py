@@ -1086,19 +1086,11 @@ def create_behavior(pdef, state: 'PityState', **extra) -> 'PityBehavior':
             f"需要「出该稀有度即重置」用 reset='' 或 reset='{scope}'。"
         )
 
-    # ══ 2026-10-27（用户裁定）：`targeted` 族不再消费 `guaranteed` ══
-    # 官方「神铸定轨」只有命定值一条路径（歪非目标 +1，满阈值后下一件必为定轨武器），
-    # 没有「歪一次必中」的 `guaranteed` 路径。该字段对本族已无消费者（preset 不再声明），
-    # 继续接受会造出「配置里写了、运行期无效果」的静默面，故与 reset='on_effective' 同形：
-    # 类型级硬拒、不静默忽略。单 UP 场景改用 `selected_card_init` 指定目标卡。
-    if (getattr(pdef, 'guaranteed_init', False)
-            and getattr(pdef, 'btype', '') in TARGETED_TYPES):
-        from .config_store import ConfigError
-        raise ConfigError(
-            f"保底 '{pdef.name}'（type='{pdef.btype}'）不支持 guaranteed_init："
-            f"定轨机制只有命定值（fate_points），没有「歪一次必中」的 guaranteed 路径；"
-            f"单 UP 场景请改用 selected_card_init 指定目标卡。"
-        )
+    # ══ 2026-11-02（用户裁定）：撤销 `targeted + guaranteed_init` 的硬拒 ══
+    # 本族不消费 `guaranteed`（preset 不声明该键），但硬拒会让「显式写错」直接抛错、
+    # 与 TOML 加载层（接受）和 GUI（静默清 False）三处口径不一。按用户裁定改为
+    # **只做文档说明**：该组合不应配置，配置了也不生效（不静默改写用户配置）。
+    # 单 UP 场景请改用 `selected_card_init` 指定目标卡。
 
     # ══ P64 preset 分支（§3.2 AUDIT-BREAK-3；preset 本体随 S4-2 / S4-3 逐条落地）══
     preset = entry.get("preset")

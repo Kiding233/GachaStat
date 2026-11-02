@@ -1297,14 +1297,114 @@ body{
               <div class="embed">
                 <div class="embed-h"><b>阈值尺</b>
                   <span>横轴＝累计抽数，刻度＝里程碑阈值；实心＝已达，空心＝未达。虚线＝本轮已抽数</span></div>
-                <gs-chart :spec="CHARTS.milestone" :height="128"></gs-chart>
+                <gs-chart :spec="CHARTS.milestone" :height="120"></gs-chart>
               </div>
-              <el-table :data="draft.milestones" size="small">
-                <el-table-column prop="threshold" label="累抽阈值" width="110"></el-table-column>
-                <el-table-column prop="repeat" label="重复" width="80"></el-table-column>
-                <el-table-column prop="max" label="上限" width="80"></el-table-column>
-                <el-table-column prop="reward" label="奖励" min-width="160"></el-table-column>
-              </el-table>
+              <div class="bone-md bone-fill">
+                <div class="bone-list">
+                  <div class="bone-scroll">
+                    <button v-for="(m,i) in draft.milestones" :key="i" class="bone-line"
+                            :class="{on: mlSel===i}" @click="mlSel=i">{{ m.name }}</button>
+                  </div>
+                  <div class="bone-ops">
+                    <el-button size="small" @click="addMl">添加</el-button>
+                    <el-button size="small" @click="removeMl">移除选中</el-button>
+                  </div>
+                </div>
+                <div class="bone-detail" v-if="draft.milestones[mlSel]">
+                  <div class="bone-f"><label>名称</label>
+                    <el-input v-model="draft.milestones[mlSel].name" size="small"></el-input></div>
+                  <div class="bone-f"><label>首次触发(抽)</label>
+                    <el-input-number v-model="draft.milestones[mlSel].first" size="small"
+                                     :min="1" :max="9999" :controls="false"></el-input-number></div>
+                  <div class="bone-f"><label>循环周期(抽)</label>
+                    <el-input-number v-model="draft.milestones[mlSel].cycle" size="small"
+                                     :min="1" :max="9999" :controls="false"
+                                     :disabled="!draft.milestones[mlSel].repeat"></el-input-number></div>
+                  <div class="bone-f"><label>触发模式</label>
+                    <el-checkbox v-model="draft.milestones[mlSel].repeat">可重复触发</el-checkbox></div>
+                  <div class="bone-f"><label>最大触发次数</label>
+                    <el-input-number v-model="draft.milestones[mlSel].max" size="small"
+                                     :min="0" :controls="false"></el-input-number>
+                    <span class="tmeta">0 = 无限</span></div>
+                  <div class="bone-f"><label>适用 Banner</label>
+                    <el-input v-model="draft.milestones[mlSel].banner" size="small"
+                              placeholder="留空 = 全部 Banner"></el-input></div>
+                  <div class="bone-sec">
+                    <div class="bone-sec-h">固定赠送卡牌</div>
+                    <div class="voucher-list">
+                      <el-checkbox v-for="c in draft.cards" :key="c.id"
+                                   :model-value="(draft.milestones[mlSel].cards || []).indexOf(c.id) >= 0"
+                                   @change="(v)=>toggleMlCard(c.id, v)">{{ c.id }}（{{ c.name }}）</el-checkbox>
+                    </div>
+                  </div>
+                  <div class="bone-sec">
+                    <div class="bone-sec-h">赠送资源</div>
+                    <el-table :data="draft.milestones[mlSel].resources" size="small"
+                              highlight-current-row @current-change="onMlResRow">
+                      <el-table-column label="资源" width="180">
+                        <template #default="{row}">
+                          <el-select v-model="row.res" size="small">
+                            <el-option v-for="r in draft.resDefs" :key="r.id" :value="r.id" :label="r.id"></el-option>
+                          </el-select>
+                        </template>
+                      </el-table-column>
+                      <el-table-column label="数量" width="120">
+                        <template #default="{row}">
+                          <el-input-number v-model="row.amount" size="small" :min="0"
+                                           :controls="false"></el-input-number>
+                        </template>
+                      </el-table-column>
+                    </el-table>
+                    <div class="bone-ops">
+                      <el-button size="small" @click="addMlRes">添加</el-button>
+                      <el-button size="small" @click="removeMlRes">移除选中</el-button>
+                    </div>
+                  </div>
+                  <div class="bone-sec">
+                    <div class="bone-sec-h">随机卡</div>
+                    <el-table :data="draft.milestones[mlSel].random" size="small"
+                              highlight-current-row @current-change="onMlRandRow">
+                      <el-table-column label="候选卡" width="180">
+                        <template #default="{row}">
+                          <el-select v-model="row.card" size="small">
+                            <el-option v-for="c in draft.cards" :key="c.id" :value="c.id" :label="c.id"></el-option>
+                          </el-select>
+                        </template>
+                      </el-table-column>
+                      <el-table-column label="权重" width="100">
+                        <template #default="{row}">
+                          <el-input-number v-model="row.weight" size="small" :min="0" :step="0.1"
+                                           :controls="false"></el-input-number>
+                        </template>
+                      </el-table-column>
+                      <el-table-column label="张数" width="100">
+                        <template #default="{row}">
+                          <el-input-number v-model="row.count" size="small" :min="1"
+                                           :controls="false"></el-input-number>
+                        </template>
+                      </el-table-column>
+                    </el-table>
+                    <div class="bone-ops">
+                      <el-button size="small" @click="addMlRand">添加</el-button>
+                      <el-button size="small" @click="removeMlRand">移除选中</el-button>
+                    </div>
+                  </div>
+                  <div class="bone-sec">
+                    <div class="bone-sec-h">交替序列
+                      <span class="tmeta">每次触发取下一项，索引循环</span></div>
+                    <el-table :data="draft.milestones[mlSel].alternate" size="small"
+                              highlight-current-row @current-change="onMlAltRow">
+                      <el-table-column label="奖励描述" min-width="220">
+                        <template #default="{row}"><el-input v-model="row.desc" size="small"></el-input></template>
+                      </el-table-column>
+                    </el-table>
+                    <div class="bone-ops">
+                      <el-button size="small" @click="addMlAlt">添加</el-button>
+                      <el-button size="small" @click="removeMlAlt">移除选中</el-button>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
             <div class="cfg-pane" v-show="cfgTab==='strategy'">
               <div class="fitem" style="margin-bottom:10px"><label>策略</label>
@@ -2802,6 +2902,56 @@ const app = createApp({
       if (!g) return;
       g.items = g.items.filter(function (x) { return x.card !== card; });
     }
+    const mlSel = ref(0);
+    const mlResSel = ref(-1);
+    const mlRandSel = ref(-1);
+    const mlAltSel = ref(-1);
+    function curMl() { return draft.milestones[mlSel.value]; }
+    function addMl() {
+      draft.milestones.push({ name: '累抽 ' + (draft.milestones.length + 1) * 100,
+        first: (draft.milestones.length + 1) * 100, cycle: (draft.milestones.length + 1) * 100,
+        repeat: true, max: 0, banner: '', cards: [], resources: [], random: [], alternate: [] });
+      mlSel.value = draft.milestones.length - 1;
+    }
+    function removeMl() {
+      if (mlSel.value < 0) return;
+      draft.milestones.splice(mlSel.value, 1);
+      mlSel.value = Math.max(0, Math.min(mlSel.value, draft.milestones.length - 1));
+    }
+    function toggleMlCard(cardId, on) {
+      const m = curMl();
+      if (!m) return;
+      if (!m.cards) m.cards = [];
+      const i = m.cards.indexOf(cardId);
+      if (on && i < 0) m.cards.push(cardId);
+      else if (!on && i >= 0) m.cards.splice(i, 1);
+    }
+    function onMlResRow(r) { mlResSel.value = r ? curMl().resources.indexOf(r) : -1; }
+    function addMlRes() { curMl().resources.push({ res: 'draw_resource', amount: 0 }); }
+    function removeMlRes() {
+      const m = curMl();
+      if (!m || mlResSel.value < 0) return;
+      m.resources.splice(mlResSel.value, 1);
+      mlResSel.value = -1;
+    }
+    function onMlRandRow(r) { mlRandSel.value = r ? curMl().random.indexOf(r) : -1; }
+    function addMlRand() {
+      curMl().random.push({ card: 'limited_ssr_1', weight: 1, count: 1 });
+    }
+    function removeMlRand() {
+      const m = curMl();
+      if (!m || mlRandSel.value < 0) return;
+      m.random.splice(mlRandSel.value, 1);
+      mlRandSel.value = -1;
+    }
+    function onMlAltRow(r) { mlAltSel.value = r ? curMl().alternate.indexOf(r) : -1; }
+    function addMlAlt() { curMl().alternate.push({ desc: '' }); }
+    function removeMlAlt() {
+      const m = curMl();
+      if (!m || mlAltSel.value < 0) return;
+      m.alternate.splice(mlAltSel.value, 1);
+      mlAltSel.value = -1;
+    }
     const bannerFilter = ref('');
     const bannerSel = ref('banner_role');
     const poolSel = ref(0);
@@ -3351,8 +3501,12 @@ const app = createApp({
         { cond: 'time_window at 第 14 天', act: 'switch_to：常驻池' },
       ],
       milestones: [
-        { threshold: '100', repeat: '是', max: '5', reward: '抽卡资源 ×30' },
-        { threshold: '300', repeat: '否', max: '1', reward: '自选券 ×1' },
+        { name: '累抽 100', first: 100, cycle: 100, repeat: true, max: 5, banner: '',
+          cards: [], resources: [{ res: 'draw_resource', amount: 30 }],
+          random: [], alternate: [] },
+        { name: '累抽 300', first: 300, cycle: 0, repeat: false, max: 1, banner: '',
+          cards: [], resources: [{ res: 'voucher_pick', amount: 1 }],
+          random: [], alternate: [] },
       ],
       resLife: [
         { res: '限时兑换券', expire: '随「武器池 UP」下架', act: 'convert_to 抽卡资源（每 1 换 160）' },
@@ -4276,6 +4430,9 @@ const app = createApp({
       curTargetGroup, curTargetCards, addTargetGroup, removeTargetGroup, addTargetCard, removeTargetCard,
       curWeightGroup, curWeightItems, addWeightGroup, removeWeightGroup, addWeightItem, removeWeightItem,
       resSel, resById, addResDef, removeResDef, toggleVoucher,
+      mlSel, mlResSel, mlRandSel, mlAltSel, curMl, addMl, removeMl, toggleMlCard,
+      onMlResRow, addMlRes, removeMlRes, onMlRandRow, addMlRand, removeMlRand,
+      onMlAltRow, addMlAlt, removeMlAlt,
       bannerFilter, bannerSel, poolSel, distSel, lifeSel, bannersFilteredList, curBanner, curPool,
       curPoolDist, onPoolRow, addBanner, removeBanner, dupBanner, addPool, removePool,
       onDistRow, addDist, removeDist, distTotal, onLifeRow, addLife, removeLife,

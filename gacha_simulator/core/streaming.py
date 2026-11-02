@@ -370,9 +370,13 @@ class WorkerLocalExtractor:
                 pool_idx += 1
 
         # 处理剩余池（所有抽卡在最后池结束前完成）
+        # 2026-11-02（O25 G6）：这些池**在模拟结束时尚未越过**，没有「池结束时刻」。
+        # 此前写计划结束时刻（未来时刻），可达过滤据此把模拟结束时尚未开放的池算作可达，
+        # 分母虚增、达成率被压低。这里写实际模拟结束时刻（与 compact.final_time 同源）。
+        _sim_end_time = compact.get('final_time', 0.0)
         while pool_idx < self._n_pools:
             pid = self._sorted_pools[pool_idx][0]
-            pool_end_time = self._sorted_pools[pool_idx][1]
+            pool_end_time = _sim_end_time
             pool_end_res = compact.get('banner_end_resources', {}).get(pid, {})
             cumulative_snapshots.append({
                 'pool_id': pid,

@@ -4281,10 +4281,13 @@ const CHARTS = {
               return Object.assign({}, tr, { mode: 'lines' });
             }) },
             layout_hints: { step: 'end', x_range: [0, 120] } },
-          { title: '每日收入（增量）', chart_type: 'bar',
-            data: { labels: del.traces.length ? del.traces[0].x.map(String) : [],
-                    traces: del.traces },
-            layout_hints: { value_x: true, x_range: [0, 120] } },
+          { title: '每日收入（增量）', chart_type: 'scatter',
+            data: { traces: del.traces.map(function (tr) {
+              return Object.assign({}, tr, { mode: 'area' });
+            }) },
+            /* 堆叠面积：多种资源互相叠成色带，资源数量增加只是多一层，
+               不会像并排柱那样每天分一块宽度 */
+            layout_hints: { stacked_area: true, x_range: [0, 120] } },
         ],
         layout_hints: { row_heights: [0.44, 0.56] },
       };

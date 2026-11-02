@@ -796,6 +796,10 @@
             : { width: t.line_width || 2, color: col, cap: 'round' },
           /* 阶梯：累积/计数类数据只在事件点跳变，画成连续斜线会暗示「匀速增长」 */
           step: t.mode === 'markers' ? false : ((spec.layout_hints || {}).step || false),
+          /* 面积：多条流量序列叠加显示时，用堆叠面积而不是并排柱：
+             资源种类增加只是多一条带，不会把每天的可用宽度越挤越窄。 */
+          areaStyle: t.mode === 'area' ? { opacity: 0.22, color: col } : undefined,
+          stack: (spec.layout_hints || {}).stacked_area ? 'total' : undefined,
           itemStyle: { color: col, opacity: t.opacity == null ? 1 : t.opacity,
             borderWidth: 2, borderColor: TOK.surface },
           emphasis: { focus: 'series' },
@@ -851,12 +855,16 @@
        用于和上面的累积线共享同一段 x 轴、刻度能逐格对齐。 */
     if ((spec.layout_hints || {}).value_x) {
       var catsVx = arr(d.labels);
+      var stackedVx = !!(spec.layout_hints || {}).stacked;
       var seriesVx = (d.traces || []).map(function (t, i) {
         var col = t.marker_color || t.color || cat(i);
+        var lastSeg = i === (d.traces || []).length - 1;
         return {
           type: 'bar', name: t.name || ('序列 ' + (i + 1)),
           data: arr(t.y).map(function (v, j) { return [j, v]; }),
-          itemStyle: { color: col, borderRadius: [2, 2, 0, 0] }, barWidth: 6,
+          stack: stackedVx ? 'total' : undefined,
+          itemStyle: { color: col,
+            borderRadius: stackedVx ? (lastSeg ? [2, 2, 0, 0] : 0) : [2, 2, 0, 0] },
         };
       });
       return {
@@ -874,11 +882,16 @@
     var tracesB = d.traces;
     if (tracesB && tracesB.length) {
       var catsB = (labels && labels.length) ? labels : arr(tracesB[0].x).map(String);
+      var stackedB = !!(spec.layout_hints || {}).stacked;
       var multiSeries = tracesB.map(function (t, i) {
         var col = t.marker_color || t.color || cat(i);
+        var lastSeg = i === tracesB.length - 1;
         return {
           type: 'bar', name: t.name || ('序列 ' + (i + 1)), data: arr(t.y),
-          itemStyle: { color: col, borderRadius: [2, 2, 0, 0] }, barMaxWidth: 16,
+          stack: stackedB ? 'total' : undefined,
+          itemStyle: { color: col,
+            borderRadius: stackedB ? (lastSeg ? [2, 2, 0, 0] : 0) : [2, 2, 0, 0] },
+          barMaxWidth: 16,
         };
       });
       var zoomB = catsB.length > 30;

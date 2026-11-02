@@ -250,6 +250,17 @@ body{
 .bone-ops{display:flex;gap:6px;padding:7px;border-top:1px solid var(--line2);
   background:#fbfcfe;flex-wrap:wrap}
 .bone-sec{border-top:1px solid var(--line2);margin-top:10px;padding-top:8px}
+.calendar-box{border:1px solid var(--line2);border-radius:4px;background:#fff;padding:6px 10px 10px}
+.cal-head{display:flex;align-items:center;justify-content:center;gap:14px;padding:2px 0 8px}
+.cal-head b{font-size:12px;color:var(--ink)}
+.cal-nav{border:1px solid var(--line);background:#fff;border-radius:3px;width:24px;height:22px;
+  cursor:pointer;font:inherit;color:var(--ink-3)}
+.cal-nav:hover{background:#f2f6fd}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.cal-w{font-size:10px;color:var(--ink-3);text-align:center;padding:2px 0}
+.cal-d{font-size:11px;color:var(--ink-2);text-align:center;padding:4px 0;border-radius:3px;min-height:20px}
+.cal-d.pad{color:transparent}
+.cal-d.hit{background:var(--accent-soft);color:var(--accent);font-weight:600}
 .voucher-list{display:flex;flex-direction:column;gap:3px;max-height:150px;overflow:auto;
   border:1px solid var(--line2);border-radius:4px;padding:6px 8px;background:#fff}
 .ratio-row{display:flex;align-items:center;gap:4px;font-size:11.5px;color:var(--ink-2)}
@@ -927,20 +938,93 @@ body{
               </div>
             </div>
             <div class="cfg-pane" v-show="cfgTab==='resgain'">
-              <div class="embed">
-                <div class="embed-h"><b>累积收入</b>
-                  <span>横轴＝模拟天数，纵轴＝累计下发的抽卡资源；当前规则是每日 +60，所以线是斜率恒定的阶梯，到第 120 天累计 7,200。规则若改成每周一次，台阶就会显出来</span></div>
-                <gs-chart :spec="CHARTS.income" :height="168"></gs-chart>
+              <div class="bone-sec">
+                <div class="bone-sec-h">资源获取规则</div>
+                <el-table :data="draft.resGains" size="small"
+                          highlight-current-row @current-change="onGainRow">
+                  <el-table-column label="规则类型" width="132">
+                    <template #default="{row}">
+                      <el-select v-model="row.type" size="small" @change="onGainType(row)">
+                        <el-option v-for="t in GAIN_TYPES" :key="t" :value="t" :label="t"></el-option>
+                      </el-select>
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="参数" width="150">
+                    <template #default="{row}">
+                      <el-input v-model="row.param" size="small"
+                                :placeholder="gainParamHint(row.type)"></el-input>
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="资源ID" width="170">
+                    <template #default="{row}">
+                      <el-select v-model="row.res" size="small">
+                        <el-option v-for="r in draft.resDefs" :key="r.id" :value="r.id" :label="r.id"></el-option>
+                      </el-select>
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="数量" width="110">
+                    <template #default="{row}">
+                      <el-input-number v-model="row.amount" size="small" :min="0"
+                                       :controls="false"></el-input-number>
+                    </template>
+                  </el-table-column>
+                </el-table>
+                <div class="bone-ops">
+                  <el-button size="small" @click="addGain">添加</el-button>
+                  <el-button size="small" @click="removeGain">移除选中</el-button>
+                </div>
               </div>
-              <el-table :data="draft.resGains" size="small">
-                <el-table-column prop="res" label="资源" width="140"></el-table-column>
-                <el-table-column prop="mode" label="规则" min-width="170"></el-table-column>
-                <el-table-column prop="amount" label="数量" width="100"></el-table-column>
-                <el-table-column prop="every" label="周期" width="110"></el-table-column>
-              </el-table>
-              <p class="tmeta" style="margin-top:8px">
-                收入规则是当前唯一的时间驱动资源来源，也是基线「无随机源」结论的前提（P87 §1.5）。
-              </p>
+              <div class="bone-sec">
+                <div class="bone-sec-h">模拟起始日期
+                  <span class="tmeta">day = 0 对应的日期</span></div>
+                <el-date-picker v-model="draft.simStartDate" type="date" size="small"
+                                value-format="YYYY-MM-DD" style="width:180px"></el-date-picker>
+              </div>
+              <div class="bone-sec">
+                <div class="bone-sec-h">指定日期资源获取</div>
+                <el-table :data="draft.dayOverrides" size="small"
+                          highlight-current-row @current-change="onDayRow">
+                  <el-table-column label="天数" width="100">
+                    <template #default="{row}">
+                      <el-input-number v-model="row.day" size="small" :min="0"
+                                       :controls="false"></el-input-number>
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="资源ID" width="170">
+                    <template #default="{row}">
+                      <el-select v-model="row.res" size="small">
+                        <el-option v-for="r in draft.resDefs" :key="r.id" :value="r.id" :label="r.id"></el-option>
+                      </el-select>
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="数量" width="110">
+                    <template #default="{row}">
+                      <el-input-number v-model="row.amount" size="small" :min="0"
+                                       :controls="false"></el-input-number>
+                    </template>
+                  </el-table-column>
+                </el-table>
+                <div class="bone-ops">
+                  <el-button size="small" @click="addDay">添加</el-button>
+                  <el-button size="small" @click="removeDay">移除选中</el-button>
+                </div>
+              </div>
+              <div class="bone-sec">
+                <div class="bone-sec-h">日历预览
+                  <span class="tmeta">高亮 = 当天有资源下发（只算指定日期那一类）</span></div>
+                <div class="calendar-box">
+                  <div class="cal-head">
+                    <button class="cal-nav" @click="calShift(-1)">‹</button>
+                    <b>{{ calTitle }}</b>
+                    <button class="cal-nav" @click="calShift(1)">›</button>
+                  </div>
+                  <div class="cal-grid">
+                    <span v-for="w in CAL_WEEK" :key="w" class="cal-w">{{ w }}</span>
+                    <span v-for="(cell,i) in calCells" :key="i" class="cal-d"
+                          :class="{pad: !cell.d, hit: cell.hit}">{{ cell.d || '' }}</span>
+                  </div>
+                </div>
+              </div>
             </div>
             <div class="cfg-pane" v-show="cfgTab==='pools'">
               <div class="embed">
@@ -2619,6 +2703,67 @@ const app = createApp({
       if (!g) return;
       g.items = g.items.filter(function (x) { return x.card !== card; });
     }
+    const GAIN_TYPES = ['每天', '每N天', '每周几', '每月第几天', '每月第几周几', '指定日期'];
+    const GAIN_PARAM_HINT = {
+      '每天': '无需参数', '每N天': 'N（天数）', '每周几': '1-7',
+      '每月第几天': '1-31', '每月第几周几': '周,几', '指定日期': '月,日',
+    };
+    function gainParamHint(t) { return GAIN_PARAM_HINT[t] || '无需参数'; }
+    function onGainType(row) { row.param = ''; }
+    const gainSel = ref(-1);
+    const daySel = ref(-1);
+    const CAL_WEEK = ['日', '一', '二', '三', '四', '五', '六'];
+    const calRef = ref(new Date('2026-10-28'));
+    const calTitle = computed(function () {
+      const d = calRef.value;
+      return d.getFullYear() + ' 年 ' + (d.getMonth() + 1) + ' 月';
+    });
+    function calShift(n) {
+      const d = calRef.value;
+      calRef.value = new Date(d.getFullYear(), d.getMonth() + n, 1);
+    }
+    /* 指定日期下发换算成具体日期，命中当天就高亮 */
+    function calOverrideKeys() {
+      const start = new Date(draft.simStartDate || '2026-10-28');
+      return (draft.dayOverrides || []).map(function (o) {
+        const t = new Date(start.getTime() + Number(o.day || 0) * 86400000);
+        return t.getFullYear() + '-' + (t.getMonth() + 1) + '-' + t.getDate();
+      });
+    }
+    const calCells = computed(function () {
+      const d = calRef.value;
+      const y = d.getFullYear();
+      const m = d.getMonth();
+      const start = new Date(y, m, 1).getDay();
+      const days = new Date(y, m + 1, 0).getDate();
+      const keys = calOverrideKeys();
+      const cells = [];
+      for (let i = 0; i < start; i += 1) cells.push({ d: 0, hit: false });
+      for (let day = 1; day <= days; day += 1) {
+        cells.push({ d: day, hit: keys.indexOf(y + '-' + (m + 1) + '-' + day) >= 0 });
+      }
+      return cells;
+    });
+    function onGainRow(r) { gainSel.value = r ? draft.resGains.indexOf(r) : -1; }
+    function onDayRow(r) { daySel.value = r ? draft.dayOverrides.indexOf(r) : -1; }
+    function addGain() {
+      draft.resGains.push({ type: '每天', param: '', res: 'draw_resource', amount: 60 });
+      gainSel.value = draft.resGains.length - 1;
+    }
+    function removeGain() {
+      if (gainSel.value < 0) return;
+      draft.resGains.splice(gainSel.value, 1);
+      gainSel.value = -1;
+    }
+    function addDay() {
+      draft.dayOverrides.push({ day: 0, res: 'draw_resource', amount: 0 });
+      daySel.value = draft.dayOverrides.length - 1;
+    }
+    function removeDay() {
+      if (daySel.value < 0) return;
+      draft.dayOverrides.splice(daySel.value, 1);
+      daySel.value = -1;
+    }
     const resSel = ref('draw_resource');
     function resById(id) {
       return (draft.resDefs || []).find(function (r) { return r.id === id; });
@@ -3008,9 +3153,15 @@ const app = createApp({
                        action: '（未设置）', target: '', from: 1, to: 1 } },
       ],
       resGains: [
-        { res: '抽卡资源', mode: 'every_n_days', amount: '60', every: '1 天' },
-        { res: '兑换券', mode: 'weekly', amount: '5', every: '7 天' },
+        { type: '每天', param: '', res: 'draw_resource', amount: 60 },
+        { type: '每周几', param: '1', res: 'exchange_currency', amount: 5 },
       ],
+      dayOverrides: [
+        { day: 0, res: 'draw_resource', amount: 200 },
+        { day: 21, res: 'draw_resource', amount: 200 },
+        { day: 42, res: 'draw_resource', amount: 200 },
+      ],
+      simStartDate: '2026-10-28',
       strategyCfg: [
         { key: 'primary_priority', val: '限定角色 > 武器' },
         { key: 'reserve_for_future', val: 'true（预留 1 个保底）' },
@@ -3884,6 +4035,8 @@ const app = createApp({
       curTargetGroup, curTargetCards, addTargetGroup, removeTargetGroup, addTargetCard, removeTargetCard,
       curWeightGroup, curWeightItems, addWeightGroup, removeWeightGroup, addWeightItem, removeWeightItem,
       resSel, resById, addResDef, removeResDef, toggleVoucher,
+      GAIN_TYPES, gainParamHint, onGainType, onGainRow, onDayRow, addGain, removeGain, addDay, removeDay,
+      CAL_WEEK, calRef, calTitle, calShift, calCells,
       cardSel, cardRarityFilter, cardSearch, tagSel, listTagSel, cardById, cardFiltered,
       addCard, removeCard, addTagRow, removeTagRow, addListTagRow, removeListTagRow,
       onTagRow, onListTagRow,

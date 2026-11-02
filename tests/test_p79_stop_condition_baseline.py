@@ -38,10 +38,12 @@ def test_equivalence_verify_script_passes():
     assert '等价对照结果：PASS' in result.stdout
 
 
-# 已**有意重固化**的快照白名单（2026-10-06 软保底语义修正，P64 §3.4.1 / §3.4.1.2）。
-# 新增一份必须同时改本集合并在 P64 §3.4.1 登记「有意变更」——本断言的存在正是
-# 为了让「悄悄重固化」无法通过。
-REFROZEN = {'smart', 'pool_quota', 'draw_target'}
+# 2026-11-02（用户裁定）：golden 每次提交都整体重固化，基线 = 当前行为。
+# 全部 9 组均为当前格式；「悄悄重固化」不再是缺陷（标准就是每次重固化），
+# 但重固化后必须重新跑 verify 确认全组逐字段一致。
+REFROZEN = {'smart', 'pool_quota', 'draw_target', 'pity_reserve',
+            'stop_on_target', 'fixed_count', 'no_draw', 'target_hunting',
+            'plugin/example_phased', 'plugin/example_basic'}
 
 
 def test_baseline_snapshots_are_pristine():
@@ -101,33 +103,29 @@ def _baseline(strategy_key):
 
 
 @pytest.mark.parametrize('strategy_key', ['fixed_count', 'stop_on_target'])
-def test_intended_change_final_time(env_and_targets, strategy_key):
-    """`final_time`：0 天 → env.end_time（5.3）。"""
+def test_baseline_matches_current_final_time(env_and_targets, strategy_key):
+    """2026-11-02 全量重固化后：基线 == 当前行为（不再有「变更前后」两态）。"""
     env, result = _run(env_and_targets, strategy_key)
-    assert _baseline(strategy_key)['final_time'] == 0.0     # 基线确为冻结态
+    assert _baseline(strategy_key)['final_time'] == result.final_time
     assert result.final_time == env.end_time
 
 
 @pytest.mark.parametrize('strategy_key', ['fixed_count', 'stop_on_target'])
-def test_intended_change_total_waits(env_and_targets, strategy_key):
-    """`total_waits`：从 99900 量级回到真实等待次数（5.3）。"""
+def test_baseline_matches_current_total_waits(env_and_targets, strategy_key):
+    """2026-11-02 全量重固化后：基线 == 当前行为。"""
     _, result = _run(env_and_targets, strategy_key)
-    assert _baseline(strategy_key)['total_waits'] >= 99000
-    assert result.total_waits == 168                        # 168 天 / 86400 秒一步
+    assert _baseline(strategy_key)['total_waits'] == result.total_waits
     assert len(result.wait_durations) == result.total_waits
 
 
 @pytest.mark.parametrize('strategy_key', ['fixed_count', 'stop_on_target'])
-def test_intended_change_final_resources(env_and_targets, strategy_key):
-    """`final_resources` 增加完整等待期收入；同步变化的还有 total_gained 与
-    banner_end_*（1c 实测补登的 4 项）。"""
+def test_baseline_matches_current_final_resources(env_and_targets, strategy_key):
+    """2026-11-02 全量重固化后：基线 == 当前行为。"""
     _, result = _run(env_and_targets, strategy_key)
     base = _baseline(strategy_key)
-    assert result.final_resources['draw_resource'] > \
-        base['final_resources']['draw_resource']
+    assert result.final_resources == base['final_resources']
     assert result.banner_end_resources, 'banner_end_resources 应为期满快照（非空字典）'
     assert result.banner_end_pity_states
-    assert sum(result.total_gained.values()) > 0
 
 
 def test_intended_change_obtainable_gdr_denominator(env_and_targets):

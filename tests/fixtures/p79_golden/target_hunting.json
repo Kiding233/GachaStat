@@ -4,9 +4,10 @@
     "strategy_key": "target_hunting",
     "config_path": "gacha_simulator/config/config.toml",
     "seed": 42,
+    "sim_start_date": "2026-09-12",
     "end_time": 14515200.0,
     "num_pools": 8,
-    "generated_at": 1789211306.4332814,
+    "generated_at": 1793596822.1495924,
     "note": "P79 改动前基线（阶段 1-3 之前）；本快照无 iterations / warnings 字段"
   },
   "compact": {
@@ -4058,18 +4059,27 @@
       "exchange_currency": 250.0
     },
     "card_counts": {},
+    "initial_counts": {},
     "pool_draw_counts": {},
     "pool_card_counts": {},
     "pool_pity_counts": {},
     "total_draws": 0,
     "total_waits": 4032,
     "pity_triggers": 0,
+    "iterations": 4032,
+    "warnings": [],
     "final_resources": {
       "draw_resource": 66480.0,
       "exchange_currency": 250.0
     },
     "final_time": 14515200.0,
-    "final_pity_state": {},
+    "final_pity_state": {
+      "data": {
+        "ssr_soft": {
+          "_active": true
+        }
+      }
+    },
     "banner_end_resources": {
       "pool_c1": {
         "draw_resource": 56460.0,
@@ -4175,7 +4185,7 @@
     },
     "strategy_name": "TargetHuntingStrategy",
     "strategy_key": "target_hunting",
-    "result_version": 2,
-    "generated_at": 1789211306.4332814
+    "result_version": 3,
+    "generated_at": 1793596822.1495924
   }
 }

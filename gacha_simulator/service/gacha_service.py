@@ -588,6 +588,10 @@ class GachaService:
 
             elif _isinstance(action, NonDrawAction):
                 self._apply_non_draw(action, banners, _pity_engine, pity_state)
+                # 2026-11-02（用户裁决 2A）：非抽卡动作也是「动作」，计入总动作数。
+                # 此前只由 on_draw / on_wait 累加，纯切换定轨流可以绕开动作型停止条件
+                # （时间不推进、动作数不涨，只能等 max_iterations 兜底）。
+                stats.total_actions += 1
 
             elif _isinstance(action, _WaitAction):
                 rt_before = real_time

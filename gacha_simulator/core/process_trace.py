@@ -296,12 +296,25 @@ def compute_pool_gdr_single_pool(aggregate: Dict, pool_id: str,
     for cid, cnt in pcc.items():
         card_counts[cid] = card_counts.get(cid, 0) + cnt
 
+    # 2026-11-02（用户裁决 2 / O25 G4）：逐池伪 compact 的语义分裂修复。
+    # 此前 `final_resources` 填的是"该池产出的资源"（pool_resources_gained），
+    # 却被当作"剩余资源"消费——逐池「资源剩余」显示 0 而全局显示真实余额。
+    # 改为取该 banner 结束时的真实余额（`banner_end_resources`，键为 banner_id）；
+    # 没有 banner 快照（早停/未结束）时回退到全局最终资源。
+    _banner_id = pool_id.split('.', 1)[0]
+    _banner_end = (aggregate.get('banner_end_resources', {}) or {}).get(_banner_id)
+    if _banner_end:
+        _final_resources = dict(_banner_end)
+    else:
+        _final_resources = dict(aggregate.get('final_resources', {}) or {})
     pseudo_compact = {
         'card_counts': card_counts,
+        'initial_counts': dict(aggregate.get('initial_counts', {}) or {}),
+        'pool_types': dict(aggregate.get('pool_types', {}) or {}),
         'total_draws': pool_draw_counts.get(pool_id, 0),
         'total_consumed': dict(pool_res_consumed.get(pool_id, {})),
         'total_gained': dict(pool_res_gained.get(pool_id, {})),
-        'final_resources': dict(pool_res_gained.get(pool_id, {})),
+        'final_resources': _final_resources,
         'pity_triggers': pool_pity_counts.get(pool_id, 0),
         'pool_card_counts': {pool_id: pcc},
         'pool_draw_counts': {pool_id: pool_draw_counts.get(pool_id, 0)},

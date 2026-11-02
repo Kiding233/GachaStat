@@ -290,6 +290,31 @@ class TestTargetedSoftPity:
         assert p_mid > p_low, f'soft_start 后概率应上升：{p_low} -> {p_mid}'
         assert p_high >= p_mid, f'soft_end 后概率不应下降：{p_mid} -> {p_high}'
 
+
+    def test_no_selected_card_does_not_accumulate_or_boost(self, state):
+        """2026-11-02（03-审计第 16 条）：selected_card=None 时 targeted_soft 的失败路径。
+
+        未定轨状态下：命定值不累积、软保底也不应因定轨缺失而异常。
+        """
+        pity = _make(state, 'targeted_soft', 'ts_none',
+                     fate_threshold=1, soft_start=2, soft_end=4)
+        assert state.get('ts_none', 'selected_card') is None
+        pity.after_draw(_make_ctx(state, 'f1', is_featured=True))
+        assert state.get('ts_none', 'fate_points', 0) == 0
+        assert state.get('ts_none', 'losses', 0) == 0
+
+    def test_non_scope_miss_does_not_accumulate(self, state):
+        """2026-11-02（03-审计第 16 条）：非 scope 稀有度的失败路径。
+
+        出 SR（非 scope）不应累积命定值，也不应翻转定轨状态。
+        """
+        pity = _make(state, 'targeted_soft', 'ts_sr',
+                     fate_threshold=1, soft_start=2, soft_end=4)
+        state.set('ts_sr', 'selected_card', 'f1')
+        pity.after_draw(_make_ctx(state, 'sr1', rarity='sr', is_featured=False))
+        assert state.get('ts_sr', 'fate_points', 0) == 0
+        assert state.get('ts_sr', 'lost_rotating', False) is False
+
     def test_fate_points_work_with_soft(self, state):
         """软保底不破坏定轨的命定值累积。"""
         pity = _make(state, 'targeted_soft', 'test_ts',

@@ -36,7 +36,7 @@ SKIP_FIELDS = {'generated_at'}
 
 BUILTIN = ['smart', 'pool_quota', 'pity_reserve', 'stop_on_target',
            'fixed_count', 'target_hunting', 'no_draw', 'draw_target']
-PLUGIN = ['plugin/example_phased', 'plugin/example_basic']
+PLUGIN = ['plugin/example_phased']
 
 # 配置矩阵：维度 A = 保底类型，一组 13 个配置，每个只含一种保底。
 CONFIGS = {}
@@ -64,6 +64,53 @@ for _sc in ['fixed_action_count', 'resource_threshold', 'target_acquired',
         'covers': '停止条件 %s' % _sc,
     }
 
+
+
+# 配置矩阵：维度 C = 策略。复用 a_hard 的池结构，跑 10 种策略。
+CONFIGS['c_strategy'] = {
+    'toml': 'a_hard.toml',
+    'strategies': {k: {} for k in BUILTIN + PLUGIN},
+    'covers': '9 种策略（8 内置 + 1 插件）',
+}
+
+
+# 配置矩阵：维度 D = world 机制（每个配置一个机制）。
+for _d, _cover in [
+    ('batch_size', '十连批大小'),
+    ('excludes_pity', '保底旁路池'),
+    ('milestone', '里程碑奖励'),
+    ('resource_lifecycle', '资源到期转换'),
+]:
+    CONFIGS['d_' + _d] = {
+        'toml': 'd_%s.toml' % _d,
+        'strategies': {'fixed_count': {'count': 300}},
+        'covers': _cover,
+    }
+
+
+# 配置矩阵：维度 E = 绑定点、维度 G = 一 banner 多池。
+CONFIGS['e_wildcard'] = {'toml': 'e_wildcard.toml',
+                         'strategies': {'fixed_count': {'count': 200}},
+                         'covers': '通配绑定 pools=["*"]'}
+CONFIGS['e_depends_on'] = {'toml': 'e_depends_on.toml',
+                           'strategies': {'fixed_count': {'count': 200}},
+                           'covers': 'depends_on 依赖链'}
+CONFIGS['g_multipool'] = {'toml': 'g_multipool.toml',
+                          'strategies': {'fixed_count': {'count': 200}},
+                          'covers': '一 banner 多池 + lifecycle switch_to'}
+
+
+# 配置矩阵：维度 F = 真实形态组合。
+for _f, _cover in [
+    ('char_weapon', '角色池+武器池同时开启/结束'),
+    ('limited_std', '限定+常驻并行'),
+    ('tenpull_milestone', '十连+里程碑+保底'),
+]:
+    CONFIGS['f_' + _f] = {
+        'toml': 'f_%s.toml' % _f,
+        'strategies': {'smart': {}, 'fixed_count': {'count': 300}},
+        'covers': _cover,
+    }
 
 
 def _prepare(cfg_path: str):

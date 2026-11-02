@@ -8,7 +8,7 @@
     "seed": 42,
     "sim_start_date": "2026-09-12",
     "covers": "停止条件 last_draw_card",
-    "generated_at": 1793600965.7659485
+    "generated_at": 1793601659.7521331
   },
   "compact": {
     "draw_card_ids": [
@@ -289,6 +289,6 @@
     "strategy_name": "FixedCountStrategy",
     "strategy_key": "fixed_count",
     "result_version": 3,
-    "generated_at": 1793600965.7659485
+    "generated_at": 1793601659.7521331
   }
 }

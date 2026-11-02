@@ -8,7 +8,7 @@
     "seed": 42,
     "sim_start_date": "2026-09-12",
     "covers": "保底类型 rotating_cr_soft",
-    "generated_at": 1793600965.7023816
+    "generated_at": 1793601659.6983457
   },
   "compact": {
     "draw_card_ids": [
@@ -1979,6 +1979,6 @@
     "strategy_name": "FixedCountStrategy",
     "strategy_key": "fixed_count",
     "result_version": 3,
-    "generated_at": 1793600965.7023816
+    "generated_at": 1793601659.6983457
   }
 }

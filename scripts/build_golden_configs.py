@@ -68,6 +68,9 @@ def _head(cards, initial=30000, gain_days=60):
         L.append('    { card_id = "%s", name = "%s", rarity = "%s", initial_count = 0 },' % (cid, cid, rar))
     L.append(']')
     L.append('')
+    L.append('[resources.defs]')
+    L.append('draw_resource = "抽卡资源"')
+    L.append('')
     L.append('[resources.initial]')
     L.append('draw_resource = %d' % initial)
     L.append('')
@@ -179,6 +182,214 @@ def build_b_stop_conditions():
     return paths
 
 
+# ── 维度 D：world 机制（每个配置一个机制）──
+def build_d_world():
+    paths = []
+    base_cards = _cards('up_hard')
+    # D1：十连批大小
+    L = _head(base_cards)
+    L += _targets('up_hard', ['b1.main'])
+    L += _pool('b1', '十连池', 0, 21, _rewards('up_hard'), batch_size=10)
+    L += _pity('p_hard', 'hard', ['b1.main'], {'threshold': 90})
+    paths.append(_write('d_batch_size.toml', L))
+    # D2：保底旁路池
+    L = _head(base_cards)
+    L += _targets('up_hard', ['b1.main'])
+    L += _pool('b1', '旁路池', 0, 21, _rewards('up_hard'), excludes=True)
+    L += _pity('p_hard', 'hard', ['b1.main'], {'threshold': 90})
+    paths.append(_write('d_excludes_pity.toml', L))
+    # D3：里程碑（每 10 抽送 1 个兑换币 + 第 300 抽送一次）
+    L = _head(base_cards)
+    L += _targets('up_hard', ['b1.main'])
+    L += _pool('b1', '里程碑池', 0, 21, _rewards('up_hard'))
+    L += _pity('p_hard', 'hard', ['b1.main'], {'threshold': 90})
+    L.append('')
+    L.append('[[milestone]]')
+    L.append('name = "every10"')
+    L.append('threshold = 10')
+    L.append('repeat = true')
+    L.append('max_triggers = 0')
+    L.append('banner = ""')
+    L.append('')
+    L.append('[milestone.bonus_reward.resources]')
+    L.append('draw_resource = 100')
+    L.append('')
+    paths.append(_write('d_milestone.toml', L))
+    # D4：资源到期转换
+    L = _head(base_cards)
+    L += _targets('up_hard', ['b1.main'])
+    L += _pool('b1', '资源到期池', 0, 21, _rewards('up_hard'))
+    L += _pity('p_hard', 'hard', ['b1.main'], {'threshold': 90})
+    L.append('')
+    L.append('[resources.lifecycle]')
+    L.append('enabled = true')
+    L.append('rules = [')
+    L.append('    { resource_id = "draw_resource", expire_at = 21, on_expire = { clear = true } },')
+    L.append(']')
+    L.append('')
+    paths.append(_write('d_resource_lifecycle.toml', L))
+    return paths
+
+
+# ── 维度 E：保底绑定点（每个配置一种）──
+def build_e_binding():
+    paths = []
+    # E1：通配绑定
+    L = _head(_cards('up_hard'))
+    L += _targets('up_hard', ['b1.main'])
+    L += _pool('b1', '通配池', 0, 21, _rewards('up_hard'))
+    L += _pity('p_wild', 'hard', ['*'], {'threshold': 90})
+    paths.append(_write('e_wildcard.toml', L))
+    # E2：depends_on 链（p_base 触发后 p_dep 才激活）
+    L = _head(_cards('up_hard'))
+    L += _targets('up_hard', ['b1.main'])
+    L += _pool('b1', '依赖池', 0, 21, _rewards('up_hard'))
+    L += _pity('p_base', 'hard', ['b1.main'], {'threshold': 60})
+    L.append('[[pity]]')
+    L.append('name = "p_dep"')
+    L.append('type = "soft_interval"')
+    L.append('scope = "ssr"')
+    L.append('pools = ["b1.main"]')
+    L.append('start = 74')
+    L.append('end = 90')
+    L.append('')
+    L.append('[pity.lifecycle]')
+    L.append('depends_on = "p_base"')
+    L.append('')
+    paths.append(_write('e_depends_on.toml', L))
+    return paths
+
+
+# ── 维度 G：一个 banner 多池 ──
+def build_g_multipool():
+    L = _head(_cards('up_hard'))
+    L += _targets('up_hard', ['b_main.main', 'b_main.secondary'])
+    L.append('[[banner]]')
+    L.append('id = "b_main"')
+    L.append('name = "多池 banner"')
+    L.append('start_day = 0')
+    L.append('end_day = 21')
+    L.append('')
+    for pid in ('main', 'secondary'):
+        L.append('[[banner.pool]]')
+        L.append('id = "%s"' % pid)
+        L.append('cost = "draw_resource:160"')
+        L.append('')
+        for cid, prob, rar, feat in _rewards('up_hard'):
+            L.append('[[banner.pool.reward]]')
+            L.append('card_id = "%s"' % cid)
+            L.append('probability = %.6f' % prob)
+            L.append('rarity = "%s"' % rar)
+            L.append('featured = %s' % ('true' if feat else 'false'))
+            L.append('')
+    L += _pity('p_hard', 'hard', ['b_main.main'], {'threshold': 90})
+    L.append('')
+    L.append('[[banner.lifecycle]]')
+    L.append('condition = "pool_draws"')
+    L.append('pool = "main"')
+    L.append('at = 50')
+    L.append('action = "switch_to"')
+    L.append('target = "secondary"')
+    L.append('')
+    return [_write('g_multipool.toml', L)]
+
+
+# ── 维度 F：真实形态组合（多个机制合理组合）──
+def _pool_entry(bid, name, pid, start, end, rewards, cost, batch_size=None, excludes=False):
+    L = ['[[banner.pool]]', 'id = "%s"' % pid, 'cost = "%s"' % cost]
+    if batch_size is not None:
+        L.append('batch_size = %d' % batch_size)
+    if excludes:
+        L.append('excludes_all_pity = true')
+    L.append('')
+    for cid, prob, rar, feat in rewards:
+        L.append('[[banner.pool.reward]]')
+        L.append('card_id = "%s"' % cid)
+        L.append('probability = %.6f' % prob)
+        L.append('rarity = "%s"' % rar)
+        L.append('featured = %s' % ('true' if feat else 'false'))
+        L.append('')
+    return L
+
+
+def build_f_realistic():
+    paths = []
+    # F1：角色池 + 武器池同时开启、同时结束（不同成本/独立保底）
+    cards = _cards('up_char') + [('up_weapon', 'ssr')]
+    L = _head(cards)
+    L.append('[[targets]]')
+    L.append('card_id = "up_char"')
+    L.append('quantity = 1')
+    L.append('pool_ids = ["b_char.main"]')
+    L.append('')
+    L.append('[[targets]]')
+    L.append('card_id = "up_weapon"')
+    L.append('quantity = 1')
+    L.append('pool_ids = ["b_weapon.main"]')
+    L.append('')
+    L.append('[[banner]]')
+    L.append('id = "b_char"')
+    L.append('name = "角色池"')
+    L.append('start_day = 0')
+    L.append('end_day = 21')
+    L.append('')
+    L += _pool_entry('b_char', '角色池', 'main', 0, 21, _rewards('up_char'), 'draw_resource:160')
+    L.append('[[banner]]')
+    L.append('id = "b_weapon"')
+    L.append('name = "武器池"')
+    L.append('start_day = 0')
+    L.append('end_day = 21')
+    L.append('')
+    L += _pool_entry('b_weapon', '武器池', 'main', 0, 21, _rewards('up_weapon'), 'draw_resource:100')
+    L += _pity('p_char', 'hard', ['b_char.main'], {'threshold': 90})
+    L += _pity('p_weapon', 'hard', ['b_weapon.main'], {'threshold': 80})
+    paths.append(_write('f_char_weapon.toml', L))
+    # F2：限定 + 常驻并行（常驻跨全程，限定只开 21 天）
+    cards = _cards('up_limited')
+    L = _head(cards)
+    L.append('[[targets]]')
+    L.append('card_id = "up_limited"')
+    L.append('quantity = 1')
+    L.append('pool_ids = ["b_limited.main"]')
+    L.append('')
+    L.append('[[banner]]')
+    L.append('id = "b_limited"')
+    L.append('name = "限定池"')
+    L.append('start_day = 0')
+    L.append('end_day = 21')
+    L.append('')
+    L += _pool_entry('b_limited', '限定池', 'main', 0, 21, _rewards('up_limited'), 'draw_resource:160')
+    L.append('[[banner]]')
+    L.append('id = "b_std"')
+    L.append('name = "常驻池"')
+    L.append('start_day = 0')
+    L.append('end_day = 99')
+    L.append('')
+    L += _pool_entry('b_std', '常驻池', 'main', 0, 99, _rewards('std_ssr_1'), 'draw_resource:160')
+    L += _pity('p_limited', 'hard', ['b_limited.main'], {'threshold': 90})
+    paths.append(_write('f_limited_std.toml', L))
+    # F3：十连 + 里程碑 + 保底
+    L = _head(_cards('up_ten'))
+    L += _targets('up_ten', ['b1.main'])
+    L += _pool('b1', '十连+里程碑池', 0, 21, _rewards('up_ten'), batch_size=10)
+    L += _pity('p_hard', 'hard', ['b1.main'], {'threshold': 90})
+    L.append('')
+    L.append('[[milestone]]')
+    L.append('name = "every10"')
+    L.append('threshold = 10')
+    L.append('repeat = true')
+    L.append('max_triggers = 0')
+    L.append('banner = ""')
+    L.append('')
+    L.append('[milestone.bonus_reward.resources]')
+    L.append('draw_resource = 100')
+    L.append('')
+    paths.append(_write('f_tenpull_milestone.toml', L))
+    return paths
+
+
 if __name__ == '__main__':
-    ps = build_a_pity_types() + build_b_stop_conditions()
+    ps = (build_a_pity_types() + build_b_stop_conditions()
+          + build_d_world() + build_e_binding() + build_g_multipool()
+          + build_f_realistic())
     print('generated', len(ps), 'configs')

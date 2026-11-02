@@ -6,7 +6,7 @@
     "seed": 42,
     "sim_start_date": "2026-09-12",
     "covers": "保底类型 targeted_soft",
-    "generated_at": 1793600965.7320614
+    "generated_at": 1793601659.7228863
   },
   "compact": {
     "draw_card_ids": [
@@ -418,6 +418,6 @@
     "strategy_name": "SmartStrategy",
     "strategy_key": "smart",
     "result_version": 3,
-    "generated_at": 1793600965.7320614
+    "generated_at": 1793601659.7218902
   }
 }

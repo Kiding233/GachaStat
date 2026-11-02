@@ -28,6 +28,9 @@ card = [
     { card_id = "r_6", name = "r_6", rarity = "r", initial_count = 0 },
 ]
 
+[resources.defs]
+draw_resource = "抽卡资源"
+
 [resources.initial]
 draw_resource = 30000
 

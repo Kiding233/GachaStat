@@ -8,7 +8,7 @@
     "seed": 42,
     "sim_start_date": "2026-09-12",
     "covers": "保底类型 soft_additive",
-    "generated_at": 1793600965.5312262
+    "generated_at": 1793601659.5347993
   },
   "compact": {
     "draw_card_ids": [
@@ -1975,6 +1975,6 @@
     "strategy_name": "FixedCountStrategy",
     "strategy_key": "fixed_count",
     "result_version": 3,
-    "generated_at": 1793600965.5312262
+    "generated_at": 1793601659.5347993
   }
 }

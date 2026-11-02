@@ -811,7 +811,7 @@ body{
                       <span class="tmeta">Key/Value 两列，键与值都可编辑；card_type 是系统行</span></div>
                     <el-table :data="cardById(cardSel).tags" size="small"
                               highlight-current-row @current-change="onTagRow">
-                      <el-table-column label="Key" width="150">
+                      <el-table-column label="Key" min-width="150">
                         <template #default="{row}">
                           <el-input v-model="row.k" size="small" :disabled="row.sys"></el-input>
                         </template>
@@ -837,7 +837,7 @@ body{
                       <span class="tmeta">每个值一行，读回时按 Key 聚合</span></div>
                     <el-table :data="cardById(cardSel).list_tags" size="small"
                               highlight-current-row @current-change="onListTagRow">
-                      <el-table-column label="Key" width="150">
+                      <el-table-column label="Key" min-width="150">
                         <template #default="{row}">
                           <el-input v-model="row.k" size="small"></el-input>
                         </template>
@@ -945,7 +945,7 @@ body{
               <div class="embed">
                 <div class="embed-h"><b>累积收入</b>
                   <span>横轴＝模拟天数，纵轴＝累计下发的抽卡资源；当前规则是每天 +60，所以线是斜率恒定的阶梯，到第 120 天累计 7,200。规则若改成每周一次，台阶就会显出来</span></div>
-                <gs-chart :spec="CHARTS.income" :height="168"></gs-chart>
+                <gs-chart :spec="incomeSpec" :height="168"></gs-chart>
               </div>
               <div class="bone-sec">
                 <div class="bone-sec-h">资源获取规则</div>
@@ -1039,7 +1039,7 @@ body{
               <div class="embed">
                 <div class="embed-h"><b>开放区间</b>
                   <span>横轴＝模拟时间（0–120 天）；蓝条＝池子可抽区间，虚线＝当前时刻。所有涉及时间窗口的字段都读这张图</span></div>
-                <gs-chart :spec="CHARTS.gantt" :height="140"></gs-chart>
+                <gs-chart :spec="ganttSpec" :height="140"></gs-chart>
               </div>
               <div class="bone-md bone-fill">
                 <div class="bone-list">
@@ -1226,7 +1226,7 @@ body{
                     <div v-if="draft.pities[pitySel].type==='分段软保底'" class="deltas-box">
                       <el-table :data="draft.pities[pitySel].p.deltas" size="small"
                                 highlight-current-row @current-change="onDeltaRow">
-                        <el-table-column label="抽数段" width="120">
+                        <el-table-column label="抽数段" min-width="120">
                           <template #default="{row}">
                             <el-input-number v-model="row[0]" size="small" :min="1"
                                              :controls="false"></el-input-number>
@@ -1295,7 +1295,7 @@ body{
                         </template>
                       </el-table-column>
                       <el-table-column prop="banner" label="Banner" min-width="110"></el-table-column>
-                      <el-table-column prop="name" label="Pool" width="120"></el-table-column>
+                      <el-table-column prop="name" label="Pool" min-width="120"></el-table-column>
                       <el-table-column prop="note" label="说明" min-width="140"></el-table-column>
                     </el-table>
                   </div>
@@ -1306,7 +1306,7 @@ body{
               <div class="embed">
                 <div class="embed-h"><b>阈值尺</b>
                   <span>横轴＝累计抽数，刻度＝里程碑阈值；实心＝已达，空心＝未达。虚线＝本轮已抽数</span></div>
-                <gs-chart :spec="CHARTS.milestone" :height="120"></gs-chart>
+                <gs-chart :spec="milestoneSpec" :height="120"></gs-chart>
               </div>
               <div class="bone-md bone-fill">
                 <div class="bone-list">
@@ -1350,14 +1350,14 @@ body{
                     <div class="bone-sec-h">赠送资源</div>
                     <el-table :data="draft.milestones[mlSel].resources" size="small"
                               highlight-current-row @current-change="onMlResRow">
-                      <el-table-column label="资源" width="180">
+                      <el-table-column label="资源" min-width="180">
                         <template #default="{row}">
                           <el-select v-model="row.res" size="small">
                             <el-option v-for="r in draft.resDefs" :key="r.id" :value="r.id" :label="r.id"></el-option>
                           </el-select>
                         </template>
                       </el-table-column>
-                      <el-table-column label="数量" width="120">
+                      <el-table-column label="数量" min-width="120">
                         <template #default="{row}">
                           <el-input-number v-model="row.amount" size="small" :min="0"
                                            :controls="false"></el-input-number>
@@ -1373,20 +1373,20 @@ body{
                     <div class="bone-sec-h">随机卡</div>
                     <el-table :data="draft.milestones[mlSel].random" size="small"
                               highlight-current-row @current-change="onMlRandRow">
-                      <el-table-column label="候选卡" width="180">
+                      <el-table-column label="候选卡" min-width="180">
                         <template #default="{row}">
                           <el-select v-model="row.card" size="small">
                             <el-option v-for="c in draft.cards" :key="c.id" :value="c.id" :label="c.id"></el-option>
                           </el-select>
                         </template>
                       </el-table-column>
-                      <el-table-column label="权重" width="100">
+                      <el-table-column label="权重" min-width="100">
                         <template #default="{row}">
                           <el-input-number v-model="row.weight" size="small" :min="0" :step="0.1"
                                            :controls="false"></el-input-number>
                         </template>
                       </el-table-column>
-                      <el-table-column label="张数" width="100">
+                      <el-table-column label="张数" min-width="100">
                         <template #default="{row}">
                           <el-input-number v-model="row.count" size="small" :min="1"
                                            :controls="false"></el-input-number>
@@ -1492,14 +1492,14 @@ body{
                 <div class="bone-sec-h">目标卡（卡 ID + 需求数量）</div>
                 <el-table :data="draft.targets" size="small"
                           highlight-current-row @current-change="onTargetRow">
-                  <el-table-column label="卡ID" width="180">
+                  <el-table-column label="卡ID" min-width="180">
                     <template #default="{row}">
                       <el-select v-model="row.card" size="small">
                         <el-option v-for="c in draft.cards" :key="c.id" :value="c.id" :label="c.id"></el-option>
                       </el-select>
                     </template>
                   </el-table-column>
-                  <el-table-column label="需求数量" width="110">
+                  <el-table-column label="需求数量" min-width="110">
                     <template #default="{row}">
                       <el-input-number v-model="row.count" size="small" :min="1"
                                        :controls="false"></el-input-number>
@@ -1534,23 +1534,23 @@ body{
                 <span class="tmeta">抽取意愿权重与错失代价权重按卡设置，供加权满意度与总出卡价值等 GDR 使用</span>
               </div>
               <el-table :data="draft.cardWeights" size="small">
-                <el-table-column prop="id" label="卡ID" width="120"></el-table-column>
+                <el-table-column prop="id" label="卡ID" min-width="120"></el-table-column>
                 <el-table-column label="名称" min-width="140">
                   <template #default="{row}">{{ (cardById(row.id) || {}).name }}</template>
                 </el-table-column>
-                <el-table-column label="抽取意愿权重" width="150">
+                <el-table-column label="抽取意愿权重" min-width="150">
                   <template #default="{row}">
                     <el-input-number v-model="row.desire" size="small" :min="0" :step="0.1"
                                      :controls="false"></el-input-number>
                   </template>
                 </el-table-column>
-                <el-table-column label="错失代价权重" width="150">
+                <el-table-column label="错失代价权重" min-width="150">
                   <template #default="{row}">
                     <el-input-number v-model="row.miss" size="small" :min="0" :step="0.1"
                                      :controls="false"></el-input-number>
                   </template>
                 </el-table-column>
-                <el-table-column label="单卡价值" width="120">
+                <el-table-column label="单卡价值" min-width="120">
                   <template #default><span class="tmeta">按 GDR 口径算</span></template>
                 </el-table-column>
               </el-table>
@@ -1570,7 +1570,7 @@ body{
                     <el-input v-model="row.first" size="small"></el-input>
                   </template>
                 </el-table-column>
-                <el-table-column label="满突张数" width="110">
+                <el-table-column label="满突张数" min-width="110">
                   <template #default="{row}">
                     <el-input-number v-model="row.threshold" size="small" :min="0"
                                      :controls="false"></el-input-number>
@@ -1628,12 +1628,12 @@ body{
                   {{ row.children && row.children.length ? row.children[0].label : '尚未产出' }}
                 </template>
               </el-table-column>
-              <el-table-column label="样本数" width="100">
+              <el-table-column label="样本数" min-width="100">
                 <template #default="{ row }">
                   {{ row.children && row.children.length ? row.children[0].samples : '—' }}
                 </template>
               </el-table-column>
-              <el-table-column label="可作普通分析" width="130">
+              <el-table-column label="可作普通分析" min-width="130">
                 <template #default="{ row }">
                   <span v-if="row.children && row.children.length && row.children[0].analyzable">是</span>
                   <span v-else class="tmeta">否（未跑流式）</span>
@@ -1710,7 +1710,7 @@ body{
             <h4>参与数据集</h4>
             <el-table :data="subject.members.map(m => ({ name: m }))" size="small">
               <el-table-column prop="name" label="数据集" min-width="200"></el-table-column>
-              <el-table-column label="可作普通分析" width="130">
+              <el-table-column label="可作普通分析" min-width="130">
                 <template #default="{ row }">
                   <span class="tmeta">按各自类型判定</span>
                 </template>
@@ -1798,8 +1798,8 @@ body{
 
               <div v-show="apSub==='simple'" class="ap-pane-simple">
                 <el-table :data="sharedParamRows" size="small">
-                  <el-table-column prop="label" label="参数" width="140"></el-table-column>
-                  <el-table-column label="默认值" width="200">
+                  <el-table-column prop="label" label="参数" min-width="140"></el-table-column>
+                  <el-table-column label="默认值" min-width="200">
                     <template #default="{row}">
                       <el-select v-if="row.type==='sel'" :model-value="sharedParams[row.key]"
                                  size="small" @change="(v)=>sharedParams[row.key]=v" style="width:100%">
@@ -1812,7 +1812,7 @@ body{
                     </template>
                   </el-table-column>
                   <el-table-column prop="uses" label="被哪些方法使用" min-width="240"></el-table-column>
-                  <el-table-column prop="unfollow" label="未跟随" width="90"></el-table-column>
+                  <el-table-column prop="unfollow" label="未跟随" min-width="90"></el-table-column>
                 </el-table>
                 <p class="tmeta" style="margin-top:8px">
                   这里改的是默认值。分析页里指向「继承」的对象自动跟着变；指向「自定义」或「运行时」的对象不受影响。
@@ -1839,7 +1839,7 @@ body{
                               size="small"></el-input>
                     <span v-else class="kv-readonly">继承自数据集运行时参数，只读</span></div>
                   <el-table :data="curTargetCards()" size="small" max-height="240">
-                    <el-table-column prop="id" label="卡ID" width="110"></el-table-column>
+                    <el-table-column prop="id" label="卡ID" min-width="110"></el-table-column>
                     <el-table-column prop="name" label="名称" min-width="120"></el-table-column>
                     <el-table-column width="60">
                       <template #default="{row}">
@@ -1880,14 +1880,14 @@ body{
                               size="small"></el-input>
                     <span v-else class="kv-readonly">继承自数据集运行时参数，只读</span></div>
                   <el-table :data="curWeightItems()" size="small" max-height="240">
-                    <el-table-column prop="card" label="卡ID" width="110"></el-table-column>
-                    <el-table-column label="抽取意愿权重" width="150">
+                    <el-table-column prop="card" label="卡ID" min-width="110"></el-table-column>
+                    <el-table-column label="抽取意愿权重" min-width="150">
                       <template #default="{row}">
                         <el-input-number v-model="row.desire" size="small" :min="0" :step="0.1"
                                          :controls="false" :disabled="weightSel==='@runtime'"></el-input-number>
                       </template>
                     </el-table-column>
-                    <el-table-column label="错失代价权重" width="150">
+                    <el-table-column label="错失代价权重" min-width="150">
                       <template #default="{row}">
                         <el-input-number v-model="row.miss" size="small" :min="0" :step="0.1"
                                          :controls="false" :disabled="weightSel==='@runtime'"></el-input-number>
@@ -4096,6 +4096,97 @@ const CHARTS = {
       },
     };
 
+    /* ══ 配置预览图：都是配置的函数，前端直接算，不请求后端 ══
+       累积收入：资源获取规则 + 指定日期 → 每个资源一条累计线（多条自动带图例）
+       开放区间：banner 时间窗口 → 甘特条
+       阈值尺：里程碑（首次触发 / 循环周期 / 最大次数）→ 阈值点 */
+    const PREVIEW_DAYS = 121;
+    function previewDayList() {
+      const start = new Date((draft.simStartDate || '2026-10-28') + 'T00:00:00');
+      const out = [];
+      for (let d = 0; d < PREVIEW_DAYS; d += 1) out.push(new Date(start.getTime() + d * 86400000));
+      return out;
+    }
+    function gainRuleHits(rule, dt, d) {
+      const p = String(rule.param == null ? '' : rule.param).trim();
+      switch (rule.type) {
+        case '每天': return true;
+        case '每N天': { const n = Number(p) || 1; return d > 0 && d % n === 0; }
+        case '每周几': { const w = Number(p) || 1; return dt.getDay() === (w % 7); }
+        case '每月第几天': { const dd = Number(p) || 1; return dt.getDate() === dd; }
+        case '每月第几周几': {
+          const parts = p.split(/[,，\s]+/).map(Number);
+          const wk = parts[0] || 1, wd = parts[1] || 1;
+          return Math.ceil(dt.getDate() / 7) === wk && dt.getDay() === (wd % 7);
+        }
+        case '指定日期': {
+          const parts = p.split(/[,，\s]+/).map(Number);
+          return (dt.getMonth() + 1) === parts[0] && dt.getDate() === parts[1];
+        }
+        default: return false;
+      }
+    }
+    const incomeSpec = computed(function () {
+      const days = previewDayList();
+      const byRes = {};
+      (draft.resDefs || []).forEach(function (r) { byRes[r.id] = new Array(PREVIEW_DAYS).fill(0); });
+      (draft.resGains || []).forEach(function (rule) {
+        if (!byRes[rule.res]) return;
+        const amt = Number(rule.amount) || 0;
+        days.forEach(function (dt, d) {
+          if (gainRuleHits(rule, dt, d)) byRes[rule.res][d] += amt;
+        });
+      });
+      (draft.dayOverrides || []).forEach(function (o) {
+        const d = Number(o.day);
+        if (byRes[o.res] && d >= 0 && d < PREVIEW_DAYS) byRes[o.res][d] += Number(o.amount) || 0;
+      });
+      const xs = days.map(function (_, i) { return i; });
+      const traces = [];
+      (draft.resDefs || []).forEach(function (r, i) {
+        const arr = byRes[r.id] || [];
+        let acc = 0;
+        const ys = arr.map(function (v) { acc += v; return acc; });
+        if (acc <= 0) return;
+        traces.push({ name: r.name || r.id, mode: 'lines',
+          marker_color: GS.CAT[i % GS.CAT.length], x: xs, y: ys });
+      });
+      return { chart_type: 'scatter', title: '累积收入', xlabel: '模拟天数', ylabel: '累计下发',
+        data: { traces: traces },
+        layout_hints: { step: 'end', x_range: [0, 120] } };
+    });
+    const ganttSpec = computed(function () {
+      const bs = draft.banners || [];
+      const spans = bs.map(function (b) {
+        const from = Number(b.from) || 0;
+        const until = b.permanent ? 120 : (Number(b.until) || 21);
+        return [from, Math.max(from, until)];
+      });
+      return { chart_type: 'bar', title: '开放区间', xlabel: '模拟天数', ylabel: '',
+        data: { labels: bs.map(function (b) { return b.name; }), values: [], orientation: 'h' },
+        layout_hints: { bar_spans: spans, x_range: [0, 120], y_inverse: true } };
+    });
+    const milestoneSpec = computed(function () {
+      const pts = [];
+      (draft.milestones || []).forEach(function (m) {
+        const first = Number(m.first) || 0;
+        const cycle = Number(m.cycle) || 0;
+        const max = Number(m.max) || 0;
+        if (m.repeat && cycle > 0) {
+          const times = max > 0 ? max : 6;
+          for (let k = 0; k < times; k += 1) pts.push(first + k * cycle);
+        } else if (first > 0) {
+          pts.push(first);
+        }
+      });
+      pts.sort(function (a, b) { return a - b; });
+      const xmax = Math.max(200, (pts.length ? pts[pts.length - 1] : 100) + 60);
+      return { chart_type: 'scatter', title: '累抽奖励阈值', xlabel: '累计抽数', ylabel: '',
+        data: { x: pts, y: pts.map(function () { return 0; }) },
+        annotations: [{ type: 'vline', value: 132, color: GS.CAT[0], dash: 'dash', text: '已抽 132' }],
+        layout_hints: { x_range: [0, xmax], y_range: [-1, 1], hide_y: true } };
+    });
+
     /* 图形 / 表格 视图开关，按结果块记。键取块的身份：
        脆弱性总览 'vo'、逐池下钻 'vd'、通用块取分析项的 key。 */
     const tblMode = reactive({});
@@ -4670,7 +4761,7 @@ const CHARTS = {
       anStore, anObjs, anItems, anOpen, anToggleGroup, anSel, anSelect,
       anAdd, anCopy, anRemove, anLabel, anSummary, anStatusText, anCanRun, anNote,
       anRun, anRunOne, anDispatch, anRetry, anReconnect, anFault,
-      GDR_OPTS,
+      GDR_OPTS, incomeSpec, ganttSpec, milestoneSpec,
       sharedParams, SHARED_PARAM_MAP, anInheritKey, anGroupLabel, anOpenGroup, GDR_NEEDS, anGdrNeeds, anParamSrc, anParamVal, anSetParam, anSwitchSrc, anSyncInherit,
       anSrcLabel, anSrcClass, anSrcTitle, unfollowed, unfollowedText,
       anFieldErr, anObjInvalid, anObjErrorCount,
@@ -4718,7 +4809,7 @@ app.component('task-table', {
           <span class="tmeta">{{ row.type === 'search' ? '搜索' : '模拟' }}</span>
         </template>
       </el-table-column>
-      <el-table-column label="状态" width="82">
+      <el-table-column label="状态" min-width="82">
         <template #default="{ row }">
           <el-tag v-if="row.status === 'done'" size="small" type="success">完成</el-tag>
           <el-tag v-else-if="row.status === 'failed'" size="small" type="danger">
@@ -4730,7 +4821,7 @@ app.component('task-table', {
           <el-tag v-else size="small" type="info">排队</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="进度" width="150">
+      <el-table-column label="进度" min-width="150">
         <template #default="{ row }">
           <!-- format 兜底：进度只要不是整数就只显示一位小数。
                el-progress 默认把 percentage 原样拼成文本，浮点会整串露出来。 -->
@@ -4738,10 +4829,10 @@ app.component('task-table', {
                        :status="row.status === 'failed' ? 'exception' : undefined"></el-progress>
         </template>
       </el-table-column>
-      <el-table-column label="耗时(s)" width="76">
+      <el-table-column label="耗时(s)" min-width="76">
         <template #default="{ row }">{{ elapsedOf(row) }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="78">
+      <el-table-column label="操作" min-width="78">
         <template #default="{ row }">
           <div class="op-cell">
             <el-button v-if="row.status === 'running' || row.status === 'queued'"

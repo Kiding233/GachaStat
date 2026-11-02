@@ -1445,7 +1445,8 @@ class SimulationEnvBuilder:
         import datetime as _dt
 
         gain_functions = []
-        total_days = int(end_time / 86400) + 1 if end_time else 30
+        # 2026-11-02（复核 5.29-4 #7）：end_time=0 是合法时刻，不能用真值判断
+        total_days = int(end_time / 86400) + 1 if end_time is not None else 30
 
         # 解析起始日期（默认当天）
         start_date_str = getattr(config_store, 'sim_start_date', None)

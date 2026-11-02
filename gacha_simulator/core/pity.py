@@ -1041,7 +1041,15 @@ def create_behavior(pdef, state: 'PityState', **extra) -> 'PityBehavior':
     参数直接从 dataclass 字段读取；软保底语法糖（soft_start/soft_end/soft_increment）
     经 `_soft_deltas_of(pdef)` 展开为 deltas（preset 分支；旧类分支已删）。
     """
-    entry = BEHAVIOR_REGISTRY[pdef.btype]
+    # 2026-11-02（复核 5.29-4 #2）：直构路径的 btype 大小写归一。
+    # TOML 路径在 config_toml.py 已小写化，直构路径此前 `btype='HARD'` 会抛
+    # `KeyError`（而非 `ConfigError`），与 `scope` 的 `_norm_scope` 口径不一致。
+    _btype = pdef.btype.lower() if isinstance(pdef.btype, str) else pdef.btype
+    if _btype not in BEHAVIOR_REGISTRY:
+        from .config_store import ConfigError
+        raise ConfigError(
+            f"未知的保底类型 {pdef.btype!r}（已按小写归一为 {_btype!r}）")
+    entry = BEHAVIOR_REGISTRY[_btype]
 
     # scope：优先取 PityDef.scope（用户配置），回退 registry 的 default_scope。
     # 2026-09-16 修正：此前只读 registry，PityDef.scope 被静默忽略，

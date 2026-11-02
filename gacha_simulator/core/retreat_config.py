@@ -42,10 +42,11 @@ class RetreatConfigBuilder:
         if from_pool is None:
             raise ValueError(f"Pool '{from_pool_id}' not found in config")
 
-        # P61（ISSUE-333）：end_day=None（永久 Banner）时不能做 `end_day > 0` 比较——
-        # None 比较抛 TypeError，按永久池语义回退 start_day + 21
+        # P61（ISSUE-333）：end_day=None（永久 Banner）时按永久池语义回退 start_day + 21。
+        # 2026-11-02（复核 5.29-4 #7）：此前用 `end_day > 0` 判永久，把 0 当成「未设置」，
+        # 但 0 是合法时刻（第 0 天结束）；改为只认 None。
         offset_day = (from_pool.end_day
-                      if from_pool.end_day is not None and from_pool.end_day > 0
+                      if from_pool.end_day is not None
                       else (from_pool.start_day + 21))
 
         truncated = ConfigStore()
@@ -67,14 +68,16 @@ class RetreatConfigBuilder:
         # 后者覆盖前者、丢池）；同时复制原 banner 的 lifecycle 规则（D4）。
         truncated.banner.banners = []
         for b in original_store.banner.banners:
-            b_from_day = b.available_from // DAY if b.available_from is not None else 0
+            # 2026-11-02（复核 5.29-4 #9）：按秒精确平移，不做整日 floor。
+            # 此前 `available_from // DAY` 丢精度（如 63.5 天被平移成 63.0，窗口提前 0.5 天）。
+            _from = b.available_from if b.available_from is not None else 0.0
             # 2026-11-02（用户裁决 3A）：只丢弃「在截断点之前就已结束」的 banner。
             # 跨截断点仍开放的长驻池保留（起始日夹到截断点 = 相对 0），否则退路分析会把
             # 「目标卡只能在长驻池抽到」的场景误判不可达。P91 重构后本截断逻辑可能整体重做。
             if b.available_until is not None and b.available_until <= offset_day * DAY:
                 continue
-            if b_from_day < offset_day:
-                b_from_day = offset_day
+            if _from < offset_day * DAY:
+                _from = offset_day * DAY
             pools = [
                 BannerPoolEntry(
                     id=p.id,
@@ -114,8 +117,8 @@ class RetreatConfigBuilder:
                 name=b.name,
                 enabled=b.enabled,
                 max_draws=b.max_draws,  # 复审查发现：banner 级抽数上限（新手池自动 exhaust）不丢失
-                available_from=(b_from_day - offset_day) * DAY,
-                available_until=((b.available_until // DAY - offset_day) * DAY
+                available_from=_from - offset_day * DAY,
+                available_until=(b.available_until - offset_day * DAY
                                  if b.available_until is not None else None),
                 pools=pools,
                 lifecycle=lifecycle,

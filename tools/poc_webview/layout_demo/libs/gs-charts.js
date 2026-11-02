@@ -794,6 +794,8 @@
           symbolSize: t.marker_size || 8,
           lineStyle: t.mode === 'markers' ? { width: 0 }
             : { width: t.line_width || 2, color: col, cap: 'round' },
+          /* 阶梯：累积/计数类数据只在事件点跳变，画成连续斜线会暗示「匀速增长」 */
+          step: t.mode === 'markers' ? false : ((spec.layout_hints || {}).step || false),
           itemStyle: { color: col, opacity: t.opacity == null ? 1 : t.opacity,
             borderWidth: 2, borderColor: TOK.surface },
           emphasis: { focus: 'series' },
@@ -845,6 +847,30 @@
   function optBar(spec) {
     var d = spec.data || {};
     var labels = d.labels || [];
+    /* 多系列分组柱：data.traces = [{ name, x, y, marker_color }]
+       同一批类别上并排几根柱，用于「多个资源/多个口径各自的发放量」。 */
+    var tracesB = d.traces;
+    if (tracesB && tracesB.length) {
+      var catsB = (labels && labels.length) ? labels : arr(tracesB[0].x).map(String);
+      var multiSeries = tracesB.map(function (t, i) {
+        var col = t.marker_color || t.color || cat(i);
+        return {
+          type: 'bar', name: t.name || ('序列 ' + (i + 1)), data: arr(t.y),
+          itemStyle: { color: col, borderRadius: [2, 2, 0, 0] }, barMaxWidth: 16,
+        };
+      });
+      var zoomB = catsB.length > 30;
+      return {
+        tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+        legend: { show: tracesB.length >= 2, top: 0, left: 0 },
+        grid: gridOf({ top: tracesB.length >= 2 ? 26 : 22 }),
+        xAxis: Object.assign({ type: 'category', data: catsB,
+          axisLabel: { color: TOK.ink3, fontSize: 11, hideOverlap: true } }, xName(spec)),
+        yAxis: Object.assign({ type: 'value', axisLabel: { formatter: axisNum } }, yName(spec)),
+        dataZoom: zoomB ? [{ type: 'inside', xAxisIndex: 0, zoomOnMouseWheel: 'shift' }] : undefined,
+        series: multiSeries,
+      };
+    }
     var values = arr(d.values);
     var horiz = d.orientation === 'h';
     /* 分类色只给一条柱：柱长已经编码了量级，再按大小深浅涂一遍是浪费通道。

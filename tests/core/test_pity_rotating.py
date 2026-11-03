@@ -484,3 +484,22 @@ class TestTransferLinear:
             transfer_linear(dist, ('a',), ('q',), 0.5, shape='nope')
         with pytest.raises(ValueError):
             transfer_linear(dist, ('a',), ('q',), 0.5, shape='declared')
+
+
+class TestFailurePaths:
+    """2026-11-03（03-审计第 16 条）：rotating_inverse / rotating_cr_soft 的失败路径。"""
+
+    def test_rotating_inverse_does_not_force_when_not_guaranteed(self, state, base_ctx):
+        """未置 guaranteed 时，rotating_inverse 不应反转（分布保持）。"""
+        pity = _make(state, 'rotating_inverse', 'test_inv')
+        # 未抽卡、未置位：_active 默认由构造期写入，但条件不满足 → 恒等
+        assert pity.before_draw(base_ctx) == base_ctx.current
+
+    def test_rotating_cr_soft_does_not_force_when_not_intercepted(self, state, base_ctx):
+        """未拦截（cr_intercepted=False）时，rotating_cr_soft 不应强制 featured。"""
+        pity = _make(state, 'rotating_cr_soft', 'test_crs',
+                     soft_start=74, soft_end=90)
+        # counter 远低于 soft_start、未拦截 → 分布应保持
+        out = pity.before_draw(base_ctx, readonly=True)
+        assert out == base_ctx.current
+        assert sum(out.values()) == pytest.approx(1.0)

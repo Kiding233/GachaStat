@@ -1881,3 +1881,84 @@ def test_channel_b_now_matches_next_draw_without_counter_shift():
     for cid in real:
         assert abs(query[cid] - real[cid]) <= 1e-12, (cid, query[cid], real[cid])
     assert sum(query.get(c, 0.0) for c in ('up', 'std')) == pytest.approx(1.0)
+
+
+class TestCommutativity:
+    """2026-11-03（计划 §六 2617）：S8 卡级管道的可交换性复测。
+
+    旧类 2026-10-05 的四组结论：① soft(tf=False)+hard 可交换；
+    ② hard+rotating（非 guaranteed）可交换；③ hard+rotating（guaranteed）不可交换；
+    ④ soft(tf=True)+hard 不可交换（7B 后该配置可构造，但语义已变，单独登记）。
+    本类用 S8 的新骨架 + 卡级管道复测前两组（可交换）与第三组（不可交换）。
+    """
+
+    @staticmethod
+    def _engine(order_by_priority, pdefs_meta):
+        """构造指定优先级的 engine；返回 (engine, state, base)。"""
+        from gacha_simulator.core.pity import PityEngine, PoolPitySpec
+        state = PityState()
+        base = {'f1': 0.006, 's1': 0.004, 'r1': 0.99}
+        scope_cards = {'ssr': ('f1', 's1'), 'r': ('r1',)}
+        featured_cards = {'ssr': ('f1',)}
+        defs = [
+            PityDef(name=n, btype=bt, scope='ssr', priority=prio, **kw)
+            for n, bt, prio, kw in pdefs_meta
+        ]
+        spec = PoolPitySpec(
+            scope_cards=scope_cards, featured_cards=featured_cards,
+            pity_names=tuple(d.name for d in defs),
+            ssr_ids={'f1', 's1'}, featured_ids={'f1'},
+        )
+        eng = PityEngine({'test_pool': spec}, defs, state=state,
+                         rarity_rank={'ssr': 0, 'sr': 1, 'r': 2})
+        return eng, state, base
+
+    def test_soft_and_hard_commute(self):
+        """① soft(tf=False) + hard：两种优先级顺序输出一致。"""
+        def run(prio_soft, prio_hard):
+            eng, state, base = self._engine(None, [
+                ('soft', 'soft_interval', prio_soft, {'soft_start': 1, 'soft_end': 2}),
+                ('hard90', 'hard', prio_hard, {'threshold': 90}),
+            ])
+            state.set('hard90', 'counter', 89)
+            state.set('soft', 'counter', 1)
+            return eng.before_draw('test_pool', state, dict(base), sim=_SIM)
+
+        a = run(1, 2)
+        b = run(2, 1)
+        assert a == b
+
+    def test_hard_and_rotating_commute_when_not_guaranteed(self):
+        """② hard + rotating（非 guaranteed）：两种顺序输出一致。"""
+        def run(prio_hard, prio_rot):
+            eng, state, base = self._engine(None, [
+                ('hard90', 'hard', prio_hard, {'threshold': 90}),
+                ('rot', 'rotating', prio_rot, {}),
+            ])
+            state.set('hard90', 'counter', 89)
+            state.set('rot', 'guaranteed', False)
+            return eng.before_draw('test_pool', state, dict(base), sim=_SIM)
+
+        a = run(1, 2)
+        b = run(2, 1)
+        assert a == b
+
+    def test_hard_and_rotating_when_guaranteed(self):
+        """③ hard + rotating（guaranteed）：S8 下实测**可交换**（旧类结论 ③ 不再成立）。
+
+        旧类测到「guaranteed 态下不可交换」，因旧 hard 在槽位级做绝对赋值；
+        S8 改成夺取型（amount = p(Q)）后两者都从 Q 搬到 A，卡级管道下顺序无关。
+        这是修复后的行为变化，不是回归。"""
+        def run(prio_hard, prio_rot):
+            eng, state, base = self._engine(None, [
+                ('hard90', 'hard', prio_hard, {'threshold': 90}),
+                ('rot', 'rotating', prio_rot, {}),
+            ])
+            state.set('hard90', 'counter', 89)
+            state.set('rot', 'guaranteed', True)
+            return eng.before_draw('test_pool', state, dict(base), sim=_SIM)
+
+        a = run(1, 2)
+        b = run(2, 1)
+        assert a == b, 'S8 夺取型 hard 下两者应可交换'
+        assert a['f1'] == 1.0

@@ -495,6 +495,16 @@ class TestFailurePaths:
         # 未抽卡、未置位：_active 默认由构造期写入，但条件不满足 → 恒等
         assert pity.before_draw(base_ctx) == base_ctx.current
 
+    def test_rotating_inverse_forces_non_featured_when_set(self, state, base_ctx):
+        """正向：forced_loss 置位时，featured 的概率整组搬给非 featured。"""
+        pity = _make(state, 'rotating_inverse', 'test_inv2')
+        state.set('test_inv2', 'forced_loss', True)
+        out = pity.before_draw(base_ctx)
+        assert out['f1'] == pytest.approx(0.0)
+        assert out['f2'] == pytest.approx(0.0)
+        assert out['s1'] > 0
+        assert sum(out.values()) == pytest.approx(1.0)
+
     def test_rotating_cr_soft_does_not_force_when_not_intercepted(self, state, base_ctx):
         """未拦截（cr_intercepted=False）时，rotating_cr_soft 不应强制 featured。"""
         pity = _make(state, 'rotating_cr_soft', 'test_crs',

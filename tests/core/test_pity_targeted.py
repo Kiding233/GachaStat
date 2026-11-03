@@ -291,7 +291,7 @@ class TestTargetedSoftPity:
         assert p_high >= p_mid, f'soft_end 后概率不应下降：{p_mid} -> {p_high}'
 
 
-    def test_no_selected_card_does_not_accumulate_or_boost(self, state):
+    def test_no_selected_card_does_not_accumulate(self, state):
         """2026-11-02（03-审计第 16 条）：selected_card=None 时 targeted_soft 的失败路径。
 
         未定轨状态下：命定值不累积、软保底也不应因定轨缺失而异常。

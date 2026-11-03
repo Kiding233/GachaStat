@@ -75,3 +75,29 @@ def test_hard_six_scenarios(scope, tf):
         assert out['r1'] == pytest.approx(0.0)
     elif scope == 'sr':
         assert out['r1'] == pytest.approx(0.0)
+
+
+# 六场景的逐卡固定期望（手算，见 HardModifier 的 A/Q 定义）
+# 输入：f1=0.004 f2=0.002 s1=0.005 sr1=0.05 r1=0.939
+EXPECTED = {
+    ('ssr', False): {'f1': 0.004 / 0.011, 'f2': 0.002 / 0.011,
+                     's1': 0.005 / 0.011, 'sr1': 0.0, 'r1': 0.0},
+    ('ssr', True): {'f1': 2.0 / 3.0, 'f2': 1.0 / 3.0,
+                    's1': 0.0, 'sr1': 0.0, 'r1': 0.0},
+    ('sr', False): {'f1': 0.004, 'f2': 0.002, 's1': 0.005,
+                    'sr1': 0.989, 'r1': 0.0},
+    ('sr', True): {'f1': 0.004, 'f2': 0.002, 's1': 0.005,
+                   'sr1': 0.989, 'r1': 0.0},
+    ('r', False): dict(BASE),   # 最低稀有度：Q 空 → 恒等
+    ('r', True): dict(BASE),
+}
+
+
+@pytest.mark.parametrize('scope,tf', list(EXPECTED))
+def test_hard_six_scenarios_exact(scope, tf):
+    """六场景的**逐卡固定期望**（计划 2614 的「卡级逐卡」要求）。"""
+    pity, state = _hard_triggered(scope, tf)
+    out = pity.before_draw(_ctx(state, scope, tf))
+    for cid, want in EXPECTED[(scope, tf)].items():
+        assert out[cid] == pytest.approx(want, abs=1e-12), (
+            f'({scope}, tf={tf}) 的 {cid}：期望 {want}，实际 {out[cid]}')

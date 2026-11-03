@@ -1894,7 +1894,7 @@ class TestCommutativity:
     """
 
     @staticmethod
-    def _engine(order_by_priority, pdefs_meta):
+    def _engine(pdefs_meta):
         """构造指定优先级的 engine；返回 (engine, state, base)。"""
         from gacha_simulator.core.pity import PityEngine, PoolPitySpec
         state = PityState()
@@ -1917,7 +1917,7 @@ class TestCommutativity:
     def test_soft_and_hard_commute(self):
         """① soft(tf=False) + hard：两种优先级顺序输出一致。"""
         def run(prio_soft, prio_hard):
-            eng, state, base = self._engine(None, [
+            eng, state, base = self._engine([
                 ('soft', 'soft_interval', prio_soft, {'soft_start': 1, 'soft_end': 2}),
                 ('hard90', 'hard', prio_hard, {'threshold': 90}),
             ])
@@ -1932,7 +1932,7 @@ class TestCommutativity:
     def test_hard_and_rotating_commute_when_not_guaranteed(self):
         """② hard + rotating（非 guaranteed）：两种顺序输出一致。"""
         def run(prio_hard, prio_rot):
-            eng, state, base = self._engine(None, [
+            eng, state, base = self._engine( [
                 ('hard90', 'hard', prio_hard, {'threshold': 90}),
                 ('rot', 'rotating', prio_rot, {}),
             ])
@@ -1951,7 +1951,7 @@ class TestCommutativity:
         S8 改成夺取型（amount = p(Q)）后两者都从 Q 搬到 A，卡级管道下顺序无关。
         这是修复后的行为变化，不是回归。"""
         def run(prio_hard, prio_rot):
-            eng, state, base = self._engine(None, [
+            eng, state, base = self._engine( [
                 ('hard90', 'hard', prio_hard, {'threshold': 90}),
                 ('rot', 'rotating', prio_rot, {}),
             ])

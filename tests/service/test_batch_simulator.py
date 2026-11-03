@@ -785,7 +785,9 @@ def _registry_family_objects():
     from gacha_simulator.core.pity_modifier import NotOwnedModifier
     from gacha_simulator.core.pity_primitives import PityState
 
-    pities = [create_behavior(PityDef(name=f'x_{btype}', btype=btype), PityState())
+    pities = [create_behavior(PityDef(name=f'x_{btype}', btype=btype,
+                                                 **({"soft_increment": 0.01} if btype == "soft_additive" else {})),
+                             PityState())
               for btype in BEHAVIOR_REGISTRY]
     pities += [create_behavior(PityDef(name=f'x_lc{i}', btype='hard', **variant),
                                PityState())

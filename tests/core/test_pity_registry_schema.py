@@ -38,6 +38,12 @@ from pathlib import Path
 
 import pytest
 
+def _soft_inc(btype):
+    """soft_additive 需要正的 increment（2026-11-03 直构硬拒）。"""
+    return {'soft_increment': 0.01} if btype == 'soft_additive' else {}
+
+
+
 from gacha_simulator.core.config_store import ConfigError, PityDef
 from gacha_simulator.core.pity import (
     BEHAVIOR_REGISTRY, Pity, PityEngine, _preset_hard,
@@ -337,7 +343,7 @@ class TestCounterPresetsS42:
         「`flags` / `counters` 成了死键」在其下不可见（AUDIT-BREAK-3）。
         """
         for t in _C42_TYPES:
-            built = BEHAVIOR_REGISTRY[t]['preset'](PityDef(name=t, btype=t))
+            built = BEHAVIOR_REGISTRY[t]['preset'](PityDef(name=t, btype=t, **_soft_inc(t)))
             assert isinstance(built, dict), t
             assert _REQUIRED_KEYS <= set(built) <= _KEY_UNIVERSE, (t, sorted(built))
 
@@ -348,7 +354,7 @@ class TestCounterPresetsS42:
         `_rebind_state` 把它们重绑到最后调度的保底，串扰既跨保底又跨模拟。
         """
         for factory, t in ((_preset_soft_step, 'soft_step'), (_preset_hard, 'hard')):
-            pd = PityDef(name=t, btype=t)
+            pd = PityDef(name=t, btype=t, **_soft_inc(t))
             a, b = factory(pd), factory(pd)
             assert a['trackers'][0] is not b['trackers'][0], t
             assert a['modifiers'][0] is not b['modifiers'][0], t
@@ -462,7 +468,7 @@ class TestTargetFeaturedS42:
         即软保底的概率提升只作用在 UP 卡上。
         """
         bh = create_behavior(
-            PityDef(name='s', btype=btype, target_featured=True), PityState())
+            PityDef(name='s', btype=btype, target_featured=True, **_soft_inc(btype)), PityState())
         assert isinstance(bh, Pity)
         assert bh._modifiers[0]._target == 'featured'
 
@@ -570,7 +576,7 @@ class TestEventPresetsS43:
         """
         for t in _ALL_TYPES:
             engine = PityEngine(pool_specs={}, pity_defs=[
-                PityDef(name=f'n_{t}', btype=t, scope='ssr')],
+                PityDef(name=f'n_{t}', btype=t, scope='ssr', **_soft_inc(t))],
                 state=PityState(), rarity_rank={'ssr': 0, 'sr': 1, 'r': 2})
             assert len(engine.behaviors) == 1, f'{t}: preset 构造失败被静默跳过'
             assert isinstance(engine.behaviors[f'n_{t}'], Pity)
@@ -593,7 +599,7 @@ class TestEventPresetsS43:
     def test_preset_key_sets_within_five_key_universe(self):
         """六类 preset 返回 dict ⊆ 五键全集且含三必需键（AUDIT-BREAK-3 的上界口径）。"""
         for t in _C43_TYPES:
-            built = BEHAVIOR_REGISTRY[t]['preset'](PityDef(name=t, btype=t))
+            built = BEHAVIOR_REGISTRY[t]['preset'](PityDef(name=t, btype=t, **_soft_inc(t)))
             assert isinstance(built, dict), t
             assert _REQUIRED_KEYS <= set(built) <= _KEY_UNIVERSE, (t, sorted(built))
 
@@ -613,7 +619,7 @@ class TestEventPresetsS43:
         assert a['lifecycle'] is not b['lifecycle']
         # 六类逐一确认 trackers / modifiers 非空（空列表下的身份断言恒真、无信息量）
         for t in _C43_TYPES:
-            built = BEHAVIOR_REGISTRY[t]['preset'](PityDef(name=t, btype=t))
+            built = BEHAVIOR_REGISTRY[t]['preset'](PityDef(name=t, btype=t, **_soft_inc(t)))
             assert built['trackers'] and built['modifiers'], t
 
     @pytest.mark.parametrize('btype', _C43_TYPES)
@@ -1097,7 +1103,7 @@ def test_preset_lifecycle_matches_four_combination_table(
         btype, depends_on, max_triggers, want):
     """`Pity._lifecycle` 按 §3.1.3 的四组合表产出（逐 btype × 逐组合）。"""
     pdef = PityDef(name='s44_lc', btype=btype, depends_on=depends_on,
-                   max_triggers=max_triggers)
+                   max_triggers=max_triggers, **_soft_inc(btype))
     bh = create_behavior(pdef, PityState())
 
     assert isinstance(bh, Pity), f'{btype} 未走 preset 分支'
@@ -1118,9 +1124,9 @@ def test_preset_lifecycle_carries_retire_on_scope_draw(btype):
     `build_lifecycle` 层断言时，「preset 返回的 dict 里该对象被换成别的实例」
     这一失效模式不可见。
     """
-    off = create_behavior(PityDef(name='s44_off', btype=btype), PityState())
+    off = create_behavior(PityDef(name='s44_off', btype=btype, **_soft_inc(btype)), PityState())
     on = create_behavior(
-        PityDef(name='s44_on', btype=btype, retire_on_scope_draw=True),
+        PityDef(name='s44_on', btype=btype, retire_on_scope_draw=True, **_soft_inc(btype)),
         PityState())
     assert off._lifecycle.retire_on_scope_draw is False
     assert on._lifecycle.retire_on_scope_draw is True

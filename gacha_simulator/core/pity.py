@@ -1047,6 +1047,18 @@ def create_behavior(pdef, state: 'PityState', **extra) -> 'PityBehavior':
     # TOML 路径在 config_toml.py 已小写化，直构路径此前 `btype='HARD'` 会抛
     # `KeyError`（而非 `ConfigError`），与 `scope` 的 `_norm_scope` 口径不一致。
     _btype = pdef.btype.lower() if isinstance(pdef.btype, str) else pdef.btype
+    # 2026-11-03（终审复查）：直构路径的 soft_additive 增量校验，与 TOML 层
+    # config_toml.py 的同款硬拒对齐。此前只有 TOML 层拒，直构 PityDef 仍接受
+    # increment=0/-5 并静默恒等（软保底失效且无提示）。
+    if _btype == 'soft_additive':
+        _inc = getattr(pdef, 'soft_increment', None)
+        if _inc is None or _inc <= 0:
+            from .config_store import ConfigError
+            raise ConfigError(
+                f"保底 '{pdef.name}'：type='soft_additive' 的 increment "
+                f"({_inc}) 必须为正数；零/负/缺省会软保底静默失效")
+
+
     if _btype not in BEHAVIOR_REGISTRY:
         from .config_store import ConfigError
         raise ConfigError(

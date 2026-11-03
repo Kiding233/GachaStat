@@ -1090,7 +1090,8 @@ def _one_pity_pipeline(btype, *, name='g3', threshold=50, counter=0):
     engine = PityEngine(
         pool_specs={pool.id: spec},
         pity_defs=[PityDef(name=name, btype=btype, scope='ssr',
-                           threshold=threshold, counter_init=counter)],
+                           threshold=threshold, counter_init=counter,
+                           **({"soft_increment": 0.01} if btype == "soft_additive" else {}))],
         state=pity_state, rarity_rank={'ssr': 0, 'sr': 1, 'r': 2},
     )
     return engine, pool, pity_state, base

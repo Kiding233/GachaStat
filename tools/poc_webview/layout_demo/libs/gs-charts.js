@@ -868,14 +868,31 @@
             borderRadius: stackedVx ? (lastSeg ? [2, 2, 0, 0] : 0) : [2, 2, 0, 0] },
         };
       });
+      /* 上边界线：各资源当天发放量之和，压在柱顶上读「当天总量」。
+         它不参与堆叠，是独立的一条阶梯线。 */
+      var overlayLine = null;
+      if ((spec.layout_hints || {}).overlay_line) {
+        var totals = catsVx.map(function (_, j) {
+          var sum = 0;
+          (d.traces || []).forEach(function (t) { sum += Number(arr(t.y)[j]) || 0; });
+          return [j, sum];
+        });
+        overlayLine = {
+          type: 'line', name: '合计', data: totals, step: 'end', showSymbol: false,
+          lineStyle: { width: 2, color: STATUS.warn }, itemStyle: { color: STATUS.warn },
+          z: 5,
+        };
+      }
       return {
         tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
         legend: { show: seriesVx.length >= 2, top: 0, left: 0 },
         grid: gridOf({ top: seriesVx.length >= 2 ? 26 : 22 }),
-        xAxis: Object.assign({ type: 'value', min: 0, max: Math.max(1, catsVx.length - 1),
+        xAxis: Object.assign({ type: 'value', min: 0,
+          max: (spec.layout_hints || {}).x_range
+            ? (spec.layout_hints || {}).x_range[1] : Math.max(1, catsVx.length - 1),
           axisLabel: { color: TOK.ink3, fontSize: 11 }, splitLine: { show: false } }, xName(spec)),
         yAxis: Object.assign({ type: 'value', axisLabel: { formatter: axisNum } }, yName(spec)),
-        series: seriesVx,
+        series: overlayLine ? seriesVx.concat([overlayLine]) : seriesVx,
       };
     }
     /* 多系列分组柱：data.traces = [{ name, x, y, marker_color }]

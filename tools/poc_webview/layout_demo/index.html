@@ -3879,10 +3879,17 @@ const app = createApp({
           voucherCards: ['limited_ssr_1', 'standard_ssr_1'],
           lifecycle: { enabled: true, expireMode: '永不过期', banner: '', days: 0,
                        action: '（未设置）', target: '', from: 1, to: 1 } },
+        { id: 'stardust', name: '星尘', init: 0, voucherCards: [],
+          lifecycle: { enabled: true, expireMode: '永不过期', banner: '', days: 0,
+                       action: '（未设置）', target: '', from: 1, to: 1 } },
       ],
+      /* 测试用示例数据：四种资源、四种增量模式（每天 / 每周几 / 每月第几天 / 每N天），
+         外加下面的指定日期一次性发放，用来压测「堆叠柱 + 合计上边界线」。 */
       resGains: [
         { type: '每天', param: '', res: 'draw_resource', amount: 60 },
         { type: '每周几', param: '1', res: 'exchange_currency', amount: 5 },
+        { type: '每月第几天', param: '1', res: 'voucher_pick', amount: 1 },
+        { type: '每N天', param: '3', res: 'stardust', amount: 10 },
       ],
       dayOverrides: [
         { day: 0, res: 'draw_resource', amount: 200 },
@@ -4281,13 +4288,13 @@ const CHARTS = {
               return Object.assign({}, tr, { mode: 'lines' });
             }) },
             layout_hints: { step: 'end', x_range: [0, 120] } },
-          { title: '每日收入（增量）', chart_type: 'scatter',
-            data: { traces: del.traces.map(function (tr) {
-              return Object.assign({}, tr, { mode: 'lines' });
-            }) },
-            /* 多资源用多线重叠，不用面积：ECharts 在「堆叠 + 阶梯 + 面积」
-               组合下会把后一条的填充基线画错，出现没有意义的斜三角。 */
-            layout_hints: { step: 'end', x_range: [0, 120] } },
+          { title: '每日收入（增量）', chart_type: 'bar',
+            data: { labels: del.traces.length ? del.traces[0].x.map(String) : [],
+                    traces: del.traces },
+            /* 每天一根柱，资源分段堆叠（资源数增加不占横向宽度），
+               柱顶压一条合计阶梯线读当天总量。 */
+            layout_hints: { value_x: true, stacked: true, overlay_line: true,
+                            x_range: [0, 120] } },
         ],
         layout_hints: { row_heights: [0.44, 0.56] },
       };

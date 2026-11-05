@@ -1164,7 +1164,8 @@
        TOP 给工具箱，BOTTOM 给末面板的 x 轴，LABEL_H 是每个面板上方的标签带
        （第 i 个面板的标签若没有自己的带，会压在 i-1 个面板的图上）。 */
     var H = (ctx && ctx.h) || 240;
-    var TOP = 22, BOTTOM = 26, LABEL_H = 15;
+    var zoomOn = !!(spec.layout_hints || {}).zoom;
+    var TOP = 22, BOTTOM = zoomOn ? 48 : 26, LABEL_H = 15;
     var body = Math.max(30, H - TOP - BOTTOM - LABEL_H * n);
     var top = TOP + LABEL_H;
     panels.forEach(function (p, i) {
@@ -1202,6 +1203,18 @@
       grid: grid, xAxis: xAxis, yAxis: yAxis, series: series,
       axisPointer: { link: [{ xAxisIndex: 'all' }] },
     };
+    /* 统一横向缩放：dataZoom 同时作用于所有面板的 x 轴，
+       拖一个子图的缩放条，所有子图一起缩放，台阶宽度保持一致。 */
+    if ((spec.layout_hints || {}).zoom) {
+      var zIdx = panels.map(function (_, i) { return i; });
+      out.dataZoom = [
+        { type: 'inside', xAxisIndex: zIdx, zoomOnMouseWheel: 'shift' },
+        { type: 'slider', xAxisIndex: zIdx, height: 14, bottom: 2,
+          borderColor: TOK.grid, fillerColor: 'rgba(25,118,210,.08)',
+          handleStyle: { color: TOK.surface, borderColor: TOK.axis },
+          textStyle: { color: TOK.ink3, fontSize: 10 } },
+      ];
+    }
     if (titles.length) out.title = titles;
     return out;
   }

@@ -3868,33 +3868,30 @@ const app = createApp({
         { id: 'limited_weapon_1', desire: 0.5, miss: 1.0 },
         { id: 'sr_1', desire: 0.2, miss: 0.5 },
       ],
+      /* 接 config.toml：[resources.defs] 只有 draw_resource / exchange_currency，
+         [resources.initial] 只有 draw_resource = 55000。 */
       resDefs: [
-        { id: 'draw_resource', name: '抽卡资源', init: 66420, voucherCards: [],
+        { id: 'draw_resource', name: '抽卡资源', init: 55000, voucherCards: [],
           lifecycle: { enabled: true, expireMode: '永不过期', banner: '', days: 0,
                        action: '（未设置）', target: '', from: 1, to: 1 } },
-        { id: 'exchange_currency', name: '兑换券', init: 250, voucherCards: [],
-          lifecycle: { enabled: true, expireMode: '随卡池下架', banner: '武器池 UP', days: 0,
+        { id: 'exchange_currency', name: '兑换货币', init: 0, voucherCards: [],
+          lifecycle: { enabled: true, expireMode: '随卡池下架', banner: '武器池1', days: 0,
                        action: '转换到', target: 'draw_resource', from: 1, to: 160 } },
-        { id: 'voucher_pick', name: '自选券', init: 0,
-          voucherCards: ['limited_ssr_1', 'standard_ssr_1'],
-          lifecycle: { enabled: true, expireMode: '永不过期', banner: '', days: 0,
-                       action: '（未设置）', target: '', from: 1, to: 1 } },
-        { id: 'stardust', name: '星尘', init: 0, voucherCards: [],
-          lifecycle: { enabled: true, expireMode: '永不过期', banner: '', days: 0,
-                       action: '（未设置）', target: '', from: 1, to: 1 } },
       ],
-      /* 测试用示例数据：四种资源、四种增量模式（每天 / 每周几 / 每月第几天 / 每N天），
-         外加下面的指定日期一次性发放，用来压测「堆叠柱 + 合计上边界线」。 */
+      /* 接 config.toml：[resources].gain_rules 两条 + day_overrides 八条。 */
       resGains: [
         { type: '每天', param: '', res: 'draw_resource', amount: 60 },
-        { type: '每周几', param: '1', res: 'exchange_currency', amount: 50 },
-        { type: '每N天', param: '3', res: 'voucher_pick', amount: 40 },
-        { type: '每月第几天', param: '1', res: 'stardust', amount: 30 },
+        { type: '每月第几天', param: '1', res: 'exchange_currency', amount: 50 },
       ],
       dayOverrides: [
         { day: 0, res: 'draw_resource', amount: 200 },
         { day: 21, res: 'draw_resource', amount: 200 },
         { day: 42, res: 'draw_resource', amount: 200 },
+        { day: 63, res: 'draw_resource', amount: 200 },
+        { day: 84, res: 'draw_resource', amount: 200 },
+        { day: 105, res: 'draw_resource', amount: 200 },
+        { day: 126, res: 'draw_resource', amount: 200 },
+        { day: 147, res: 'draw_resource', amount: 200 },
       ],
       simStartDate: '2026-10-28',
 

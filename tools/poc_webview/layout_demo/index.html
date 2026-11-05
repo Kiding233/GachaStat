@@ -980,8 +980,8 @@ body{
             <div class="cfg-pane" v-show="cfgTab==='resgain'">
               <div class="embed">
                 <div class="embed-h"><b>收入预览</b>
-                  <span>最上＝累积总量（每资源一条）；下面每个资源一行当日增量，各自量程。全部面板共用一条 0~120 天的横轴，阶梯线就是直方图上边界</span></div>
-                <gs-chart :spec="incomeSpec" :height="420"></gs-chart>
+                  <span>上＝累积总量，下＝每日增量，两张子图各把四个资源的线叠在一起；共用 0~120 天横轴，阶梯线就是直方图上边界</span></div>
+                <gs-chart :spec="incomeSpec" :height="300"></gs-chart>
               </div>
               <div class="bone-sec">
                 <div class="bone-sec-h">资源获取规则</div>
@@ -3887,9 +3887,9 @@ const app = createApp({
          外加下面的指定日期一次性发放，用来压测「堆叠柱 + 合计上边界线」。 */
       resGains: [
         { type: '每天', param: '', res: 'draw_resource', amount: 60 },
-        { type: '每周几', param: '1', res: 'exchange_currency', amount: 5 },
-        { type: '每月第几天', param: '1', res: 'voucher_pick', amount: 1 },
-        { type: '每N天', param: '3', res: 'stardust', amount: 10 },
+        { type: '每周几', param: '1', res: 'exchange_currency', amount: 50 },
+        { type: '每N天', param: '3', res: 'voucher_pick', amount: 40 },
+        { type: '每月第几天', param: '1', res: 'stardust', amount: 30 },
       ],
       dayOverrides: [
         { day: 0, res: 'draw_resource', amount: 200 },
@@ -4275,34 +4275,28 @@ const CHARTS = {
       });
       return { traces: traces };
     }
-    /* 总量与增量：上面一条累积线，下面每个资源一行「每日增量」。
-       每行自己的 y 量程，量级差再大也不会把 +1 的资源压成一条贴底的线；
-       每行仍是阶梯线（直方图上边界），不画柱子本身。全部面板共享 0~120 天的横轴。 */
+    /* 两张子图，各自把四个资源的线叠在一起：
+       上＝累积总量（每资源一条阶梯线），下＝每日增量（每资源一条阶梯线）。
+       两条子图共用 0~120 天横轴。 */
     const incomeSpec = computed(function () {
       const cum = incomeTraces(true);
       const del = incomeTraces(false);
-      const panels = [
-        { title: '累积收入（总量）', chart_type: 'scatter',
-          data: { traces: cum.traces.map(function (tr) {
-            return Object.assign({}, tr, { mode: 'lines' });
-          }) },
-          layout_hints: { step: 'end', x_range: [0, 120] } },
-      ];
-      del.traces.forEach(function (tr) {
-        panels.push({
-          title: '每日收入 · ' + tr.name, chart_type: 'scatter',
-          data: { traces: [Object.assign({}, tr, { mode: 'lines' })] },
-          layout_hints: { step: 'end', x_range: [0, 120] },
+      const toLines = function (traces) {
+        return traces.map(function (tr) {
+          return Object.assign({}, tr, { mode: 'lines' });
         });
-      });
-      const n = panels.length;
-      const heights = [0.3].concat(panels.slice(1).map(function () {
-        return 0.7 / (n - 1);
-      }));
+      };
       return {
         chart_type: 'composite', title: '', xlabel: '模拟天数', ylabel: '',
-        panels: panels,
-        layout_hints: { row_heights: heights },
+        panels: [
+          { title: '累积收入（总量）', chart_type: 'scatter',
+            data: { traces: toLines(cum.traces) },
+            layout_hints: { step: 'end', x_range: [0, 120] } },
+          { title: '每日收入（增量）', chart_type: 'scatter',
+            data: { traces: toLines(del.traces) },
+            layout_hints: { step: 'end', x_range: [0, 120] } },
+        ],
+        layout_hints: { row_heights: [0.5, 0.5] },
       };
     });
     const ganttSpec = computed(function () {

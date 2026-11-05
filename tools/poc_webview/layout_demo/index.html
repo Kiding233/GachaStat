@@ -980,8 +980,8 @@ body{
             <div class="cfg-pane" v-show="cfgTab==='resgain'">
               <div class="embed">
                 <div class="embed-h"><b>收入预览</b>
-                  <span>上＝累积总量，下＝当日增量，都是每资源一条阶梯线。两张子图共用一条 0~120 天的横轴，刻度逐格对齐</span></div>
-                <gs-chart :spec="incomeSpec" :height="270"></gs-chart>
+                  <span>最上＝累积总量（每资源一条）；下面每个资源一行当日增量，各自量程。全部面板共用一条 0~120 天的横轴，阶梯线就是直方图上边界</span></div>
+                <gs-chart :spec="incomeSpec" :height="420"></gs-chart>
               </div>
               <div class="bone-sec">
                 <div class="bone-sec-h">资源获取规则</div>
@@ -4275,28 +4275,34 @@ const CHARTS = {
       });
       return { traces: traces };
     }
-    /* 总量与增量放进同一张图的两个子图：共享 0~120 天的数值 x 轴，
-       刻度逐格对齐；上=累积（阶梯线），下=当日发放（柱）。 */
+    /* 总量与增量：上面一条累积线，下面每个资源一行「每日增量」。
+       每行自己的 y 量程，量级差再大也不会把 +1 的资源压成一条贴底的线；
+       每行仍是阶梯线（直方图上边界），不画柱子本身。全部面板共享 0~120 天的横轴。 */
     const incomeSpec = computed(function () {
       const cum = incomeTraces(true);
       const del = incomeTraces(false);
+      const panels = [
+        { title: '累积收入（总量）', chart_type: 'scatter',
+          data: { traces: cum.traces.map(function (tr) {
+            return Object.assign({}, tr, { mode: 'lines' });
+          }) },
+          layout_hints: { step: 'end', x_range: [0, 120] } },
+      ];
+      del.traces.forEach(function (tr) {
+        panels.push({
+          title: '每日收入 · ' + tr.name, chart_type: 'scatter',
+          data: { traces: [Object.assign({}, tr, { mode: 'lines' })] },
+          layout_hints: { step: 'end', x_range: [0, 120] },
+        });
+      });
+      const n = panels.length;
+      const heights = [0.3].concat(panels.slice(1).map(function () {
+        return 0.7 / (n - 1);
+      }));
       return {
         chart_type: 'composite', title: '', xlabel: '模拟天数', ylabel: '',
-        panels: [
-          { title: '累积收入（总量）', chart_type: 'scatter',
-            data: { traces: cum.traces.map(function (tr) {
-              return Object.assign({}, tr, { mode: 'lines' });
-            }) },
-            layout_hints: { step: 'end', x_range: [0, 120] } },
-          { title: '每日收入（增量）', chart_type: 'bar',
-            data: { labels: del.traces.length ? del.traces[0].x.map(String) : [],
-                    traces: del.traces },
-            /* 每天一根柱，资源分段堆叠（资源数增加不占横向宽度），
-               柱顶压一条合计阶梯线读当天总量。 */
-            layout_hints: { value_x: true, stacked: true, overlay_line: true,
-                            x_range: [0, 120] } },
-        ],
-        layout_hints: { row_heights: [0.44, 0.56] },
+        panels: panels,
+        layout_hints: { row_heights: heights },
       };
     });
     const ganttSpec = computed(function () {

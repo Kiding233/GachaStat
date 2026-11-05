@@ -796,9 +796,10 @@
             : { width: t.line_width || 2, color: col, cap: 'round' },
           /* 阶梯：累积/计数类数据只在事件点跳变，画成连续斜线会暗示「匀速增长」 */
           step: t.mode === 'markers' ? false : ((spec.layout_hints || {}).step || false),
-          /* 面积：多条流量序列叠加显示时，用堆叠面积而不是并排柱：
-             资源种类增加只是多一条带，不会把每天的可用宽度越挤越窄。 */
-          areaStyle: t.mode === 'area' ? { opacity: 0.22, color: col } : undefined,
+          /* 面积填充。注意：areaStyle 不要与 step + stack 同时用，
+             ECharts 在该组合下会把后一条的填充基线算错（表现为斜三角）。 */
+          areaStyle: t.mode === 'area' && !(spec.layout_hints || {}).stacked_area
+            ? { opacity: 0.22, color: col } : undefined,
           stack: (spec.layout_hints || {}).stacked_area ? 'total' : undefined,
           itemStyle: { color: col, opacity: t.opacity == null ? 1 : t.opacity,
             borderWidth: 2, borderColor: TOK.surface },

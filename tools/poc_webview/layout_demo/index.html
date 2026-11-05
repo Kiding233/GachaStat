@@ -980,7 +980,7 @@ body{
             <div class="cfg-pane" v-show="cfgTab==='resgain'">
               <div class="embed">
                 <div class="embed-h"><b>收入预览</b>
-                  <span>上＝累积总量（阶梯线，只在发放日跳一级）；下＝当日增量（阶梯面积，边缘直角跳变）。两张子图共用一条 0~120 天的横轴，刻度逐格对齐</span></div>
+                  <span>上＝累积总量，下＝当日增量，都是每资源一条阶梯线。两张子图共用一条 0~120 天的横轴，刻度逐格对齐</span></div>
                 <gs-chart :spec="incomeSpec" :height="270"></gs-chart>
               </div>
               <div class="bone-sec">
@@ -4283,11 +4283,11 @@ const CHARTS = {
             layout_hints: { step: 'end', x_range: [0, 120] } },
           { title: '每日收入（增量）', chart_type: 'scatter',
             data: { traces: del.traces.map(function (tr) {
-              return Object.assign({}, tr, { mode: 'area' });
+              return Object.assign({}, tr, { mode: 'lines' });
             }) },
-            /* 堆叠面积 + 阶梯：发放是离散事件，面积边缘必须是直角跳变，
-               不能斜着爬上去（斜边会让人以为那天在逐步发放） */
-            layout_hints: { stacked_area: true, step: 'end', x_range: [0, 120] } },
+            /* 多资源用多线重叠，不用面积：ECharts 在「堆叠 + 阶梯 + 面积」
+               组合下会把后一条的填充基线画错，出现没有意义的斜三角。 */
+            layout_hints: { step: 'end', x_range: [0, 120] } },
         ],
         layout_hints: { row_heights: [0.44, 0.56] },
       };

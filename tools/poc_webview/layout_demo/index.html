@@ -266,6 +266,11 @@ body{
 .cal-d{font-size:11px;color:var(--ink-2);text-align:center;padding:4px 0;border-radius:3px;min-height:20px}
 .cal-d.pad{color:transparent}
 .cal-d.hit{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.cal-d{cursor:pointer}
+.cal-d:hover:not(.pad){background:#eef4ff}
+.cal-d.on{background:var(--accent);color:#fff;font-weight:600}
+.cal-detail{font-size:11.5px;color:var(--ink-2);padding:8px 2px 0;line-height:1.6}
+.cal-detail b{color:var(--ink);font-weight:600}
 .cfg-body{display:flex;gap:16px;align-items:flex-start}
 .cfg-main{flex:1;min-width:0}
 .cfg-side{width:280px;flex:0 0 280px;padding-left:14px;border-left:1px solid var(--line);
@@ -1066,7 +1071,19 @@ body{
                   <div class="cal-grid">
                     <span v-for="w in CAL_WEEK" :key="w" class="cal-w">{{ w }}</span>
                     <span v-for="(cell,i) in calCells" :key="i" class="cal-d"
-                          :class="{pad: !cell.d, hit: cell.hit}">{{ cell.d || '' }}</span>
+                          :class="{pad: !cell.d, hit: cell.hit, on: cell.key && cell.key === calSel}"
+                          @click="calPick(cell)">{{ cell.d || '' }}</span>
+                  </div>
+                  <div class="cal-detail" v-if="calDetail">
+                    <template v-if="calDetail.out">
+                      <b>{{ calSelLabel() }}</b>（day={{ calDetail.day }}）不在模拟时间线内
+                    </template>
+                    <template v-else-if="calDetail.lines.length">
+                      <b>{{ calSelLabel() }}</b>（day={{ calDetail.day }}）：{{ calDetail.lines.join('，') }}
+                    </template>
+                    <template v-else>
+                      <b>{{ calSelLabel() }}</b>（day={{ calDetail.day }}）：当日无资源获取
+                    </template>
                   </div>
                 </div>
               </div>
@@ -3428,11 +3445,46 @@ const app = createApp({
       const days = new Date(y, m + 1, 0).getDate();
       const keys = calOverrideKeys();
       const cells = [];
-      for (let i = 0; i < start; i += 1) cells.push({ d: 0, hit: false });
+      for (let i = 0; i < start; i += 1) cells.push({ d: 0, hit: false, key: null });
       for (let day = 1; day <= days; day += 1) {
-        cells.push({ d: day, hit: keys.indexOf(y + '-' + (m + 1) + '-' + day) >= 0 });
+        const key = y + '-' + (m + 1) + '-' + day;
+        cells.push({ d: day, hit: keys.indexOf(key) >= 0, key: key });
       }
       return cells;
+    });
+    /* 点某一天 → 当日发放明细（对应 GUI 的 _on_calendar_date_clicked） */
+    const calSel = ref(null);
+    function calPick(cell) { if (cell && cell.d) calSel.value = cell.key; }
+    function calSelLabel() {
+      if (!calSel.value) return '';
+      const q = calSel.value.split('-').map(Number);
+      return q[0] + '-' + String(q[1]).padStart(2, '0') + '-' + String(q[2]).padStart(2, '0');
+    }
+    function calDayInfo(dateKey) {
+      const start = new Date((draft.simStartDate || '2026-10-28') + 'T00:00:00');
+      const q = dateKey.split('-').map(Number);
+      const dt = new Date(q[0], q[1] - 1, q[2]);
+      const day = Math.round((dt.getTime() - start.getTime()) / 86400000);
+      if (day < 0 || day > 120) return { day: day, out: true, lines: [] };
+      const gains = {};
+      (draft.resGains || []).forEach(function (rule) {
+        if (gainRuleHits(rule, dt, day)) {
+          gains[rule.res] = (gains[rule.res] || 0) + (Number(rule.amount) || 0);
+        }
+      });
+      (draft.dayOverrides || []).forEach(function (o) {
+        if (Number(o.day) === day) {
+          gains[o.res] = (gains[o.res] || 0) + (Number(o.amount) || 0);
+        }
+      });
+      const lines = Object.keys(gains).map(function (rid) {
+        const r = (draft.resDefs || []).find(function (x) { return x.id === rid; });
+        return (r ? r.name : rid) + ' +' + gains[rid];
+      });
+      return { day: day, out: false, lines: lines };
+    }
+    const calDetail = computed(function () {
+      return calSel.value ? calDayInfo(calSel.value) : null;
     });
     function onGainRow(r) { gainSel.value = r ? draft.resGains.indexOf(r) : -1; }
     function onDayRow(r) { daySel.value = r ? draft.dayOverrides.indexOf(r) : -1; }
@@ -4892,7 +4944,7 @@ const CHARTS = {
       curPoolDist, onPoolRow, addBanner, removeBanner, dupBanner, addPool, removePool,
       onDistRow, addDist, removeDist, distTotal, onLifeRow, addLife, removeLife,
       GAIN_TYPES, gainParamHint, onGainType, onGainRow, onDayRow, addGain, removeGain, addDay, removeDay,
-      CAL_WEEK, calRef, calTitle, calShift, calCells,
+      CAL_WEEK, calRef, calTitle, calShift, calCells, calSel, calPick, calDetail, calSelLabel,
       cardSel, cardRarityFilter, cardSearch, tagSel, listTagSel, cardById, cardFiltered,
       addCard, removeCard, addTagRow, removeTagRow, addListTagRow, removeListTagRow,
       onTagRow, onListTagRow,

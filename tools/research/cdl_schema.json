@@ -1,0 +1,420 @@
+{
+  "state.gacha_state": {
+    "kind": "State",
+    "class": "gacha_simulator.core.state:GachaState",
+    "groups": [],
+    "theory": "S = (t, q_R, a, a_path, a_0, n, w)",
+    "projection": null,
+    "contracts": ["S-01", "T-03", "R-01"],
+    "generated_from": "gacha_simulator.core.state:GachaState",
+    "owner": "core/state.py",
+    "version": 1,
+    "status": "draft",
+    "fields": {
+      "resources": {
+        "type": "Dict[str, float]",
+        "role": "dynamic",
+        "theory": "q_R",
+        "semantic": true,
+        "group": null,
+        "derivation": null,
+        "snapshot_at": null,
+        "opaque": false
+      },
+      "acquired": {
+        "type": "Dict[str, int]",
+        "role": "dynamic",
+        "theory": "a",
+        "semantic": true,
+        "group": null,
+        "derivation": null,
+        "snapshot_at": null,
+        "opaque": false
+      },
+      "acquired_by_path": {
+        "type": "Dict[str, Dict[str, int]]",
+        "role": "dynamic_refinement",
+        "theory": "a_path",
+        "semantic": true,
+        "group": null,
+        "derivation": null,
+        "snapshot_at": null,
+        "opaque": false
+      },
+      "real_time": {
+        "type": "float",
+        "role": "dynamic",
+        "theory": "t",
+        "semantic": true,
+        "group": null,
+        "derivation": null,
+        "snapshot_at": null,
+        "opaque": false
+      },
+      "total_actions": {
+        "type": "int",
+        "role": "dynamic",
+        "theory": "n",
+        "semantic": true,
+        "group": null,
+        "derivation": null,
+        "snapshot_at": null,
+        "opaque": false
+      },
+      "extra_state": {
+        "type": "Dict[str, Any]",
+        "role": "dynamic",
+        "theory": "w",
+        "semantic": true,
+        "group": null,
+        "derivation": null,
+        "snapshot_at": null,
+        "opaque": true
+      },
+      "initial_counts": {
+        "type": "Dict[str, int]",
+        "role": "static",
+        "theory": "a_0",
+        "semantic": true,
+        "group": null,
+        "derivation": null,
+        "snapshot_at": null,
+        "opaque": false
+      }
+    }
+  },
+  "representation.compact_result": {
+    "kind": "Representation",
+    "class": "gacha_simulator.core.result_types:CompactResult",
+    "groups": ["per_draw", "per_wait", "aggregates", "snapshots", "events", "metadata"],
+    "theory": "D, κ",
+    "projection": null,
+    "contracts": ["R-01", "F-01", "E-01"],
+    "generated_from": "gacha_simulator.core.result_types:CompactResult",
+    "owner": "core/result_types.py",
+    "version": 3,
+    "status": "draft",
+    "fields": {
+      "draw_card_ids": {
+        "type": "List[str]",
+        "role": "dynamic",
+        "theory": "card_sequence",
+        "semantic": true,
+        "group": "per_draw",
+        "derivation": null,
+        "snapshot_at": null,
+        "opaque": false
+      },
+      "draw_pool_ids": {
+        "type": "List[str]",
+        "role": "dynamic",
+        "theory": "pool_sequence",
+        "semantic": true,
+        "group": "per_draw",
+        "derivation": null,
+        "snapshot_at": null,
+        "opaque": false
+      },
+      "draw_times": {
+        "type": "List[float]",
+        "role": "dynamic",
+        "theory": "event_time_sequence",
+        "semantic": true,
+        "group": "per_draw",
+        "derivation": null,
+        "snapshot_at": null,
+        "opaque": false
+      },
+      "draw_pity": {
+        "type": "List[bool]",
+        "role": "dynamic",
+        "theory": "pity_flag_sequence",
+        "semantic": true,
+        "group": "per_draw",
+        "derivation": null,
+        "snapshot_at": null,
+        "opaque": false
+      },
+      "draw_pity_names": {
+        "type": "List[Optional[str]]",
+        "role": "dynamic",
+        "theory": "pity_name_sequence",
+        "semantic": true,
+        "group": "per_draw",
+        "derivation": null,
+        "snapshot_at": null,
+        "opaque": false
+      },
+      "draw_pity_counter_max": {
+        "type": "List[int]",
+        "role": "dynamic",
+        "theory": "pity_counter_max_sequence",
+        "semantic": true,
+        "group": "per_draw",
+        "derivation": null,
+        "snapshot_at": null,
+        "opaque": false
+      },
+      "draw_resources_consumed": {
+        "type": "List[Dict[str, float]]",
+        "role": "dynamic",
+        "theory": "consumed_sequence",
+        "semantic": true,
+        "group": "per_draw",
+        "derivation": null,
+        "snapshot_at": null,
+        "opaque": false
+      },
+      "draw_resources_gained": {
+        "type": "List[Dict[str, float]]",
+        "role": "dynamic",
+        "theory": "gained_sequence",
+        "semantic": true,
+        "group": "per_draw",
+        "derivation": null,
+        "snapshot_at": null,
+        "opaque": false
+      },
+      "wait_durations": {
+        "type": "List[float]",
+        "role": "dynamic",
+        "theory": "wait_duration_sequence",
+        "semantic": true,
+        "group": "per_wait",
+        "derivation": null,
+        "snapshot_at": null,
+        "opaque": false
+      },
+      "total_consumed": {
+        "type": "Dict[str, float]",
+        "role": "derived",
+        "theory": "total_consumed",
+        "semantic": true,
+        "group": "aggregates",
+        "derivation": ["draw_resources_consumed"],
+        "snapshot_at": null,
+        "opaque": false
+      },
+      "total_gained": {
+        "type": "Dict[str, float]",
+        "role": "derived",
+        "theory": "total_gained",
+        "semantic": true,
+        "group": "aggregates",
+        "derivation": ["draw_resources_gained"],
+        "snapshot_at": null,
+        "opaque": false
+      },
+      "card_counts": {
+        "type": "Dict[str, int]",
+        "role": "derived",
+        "theory": "card_counts",
+        "semantic": true,
+        "group": "aggregates",
+        "derivation": ["draw_card_ids"],
+        "snapshot_at": null,
+        "opaque": false
+      },
+      "initial_counts": {
+        "type": "Dict[str, int]",
+        "role": "static",
+        "theory": "a_0",
+        "semantic": true,
+        "group": "aggregates",
+        "derivation": null,
+        "snapshot_at": null,
+        "opaque": false
+      },
+      "pool_draw_counts": {
+        "type": "Dict[str, int]",
+        "role": "derived",
+        "theory": "pool_draw_counts",
+        "semantic": true,
+        "group": "aggregates",
+        "derivation": ["draw_pool_ids"],
+        "snapshot_at": null,
+        "opaque": false
+      },
+      "pool_card_counts": {
+        "type": "Dict[str, Dict[str, int]]",
+        "role": "derived",
+        "theory": "pool_card_counts",
+        "semantic": true,
+        "group": "aggregates",
+        "derivation": ["draw_pool_ids", "draw_card_ids"],
+        "snapshot_at": null,
+        "opaque": false
+      },
+      "pool_pity_counts": {
+        "type": "Dict[str, int]",
+        "role": "derived",
+        "theory": "pool_pity_counts",
+        "semantic": true,
+        "group": "aggregates",
+        "derivation": ["draw_pool_ids", "draw_pity"],
+        "snapshot_at": null,
+        "opaque": false
+      },
+      "total_draws": {
+        "type": "int",
+        "role": "derived",
+        "theory": "total_draws",
+        "semantic": true,
+        "group": "aggregates",
+        "derivation": ["draw_card_ids"],
+        "snapshot_at": null,
+        "opaque": false
+      },
+      "total_waits": {
+        "type": "int",
+        "role": "derived",
+        "theory": "total_waits",
+        "semantic": true,
+        "group": "aggregates",
+        "derivation": ["wait_durations"],
+        "snapshot_at": null,
+        "opaque": false
+      },
+      "pity_triggers": {
+        "type": "int",
+        "role": "derived",
+        "theory": "pity_triggers",
+        "semantic": true,
+        "group": "aggregates",
+        "derivation": ["draw_pity"],
+        "snapshot_at": null,
+        "opaque": false
+      },
+      "iterations": {
+        "type": "int",
+        "role": "metadata",
+        "theory": null,
+        "semantic": false,
+        "group": "metadata",
+        "derivation": null,
+        "snapshot_at": null,
+        "opaque": false
+      },
+      "warnings": {
+        "type": "List[str]",
+        "role": "metadata",
+        "theory": null,
+        "semantic": false,
+        "group": "metadata",
+        "derivation": null,
+        "snapshot_at": null,
+        "opaque": false
+      },
+      "final_resources": {
+        "type": "Dict[str, float]",
+        "role": "derived",
+        "theory": "final_resources",
+        "semantic": true,
+        "group": "snapshots",
+        "derivation": ["total_gained", "total_consumed", "initial_counts"],
+        "snapshot_at": "final",
+        "opaque": false
+      },
+      "final_time": {
+        "type": "float",
+        "role": "derived",
+        "theory": "final_time",
+        "semantic": true,
+        "group": "snapshots",
+        "derivation": ["draw_times", "wait_durations"],
+        "snapshot_at": "final",
+        "opaque": false
+      },
+      "final_pity_state": {
+        "type": "Dict[str, Any]",
+        "role": "derived",
+        "theory": "final_pity_state",
+        "semantic": true,
+        "group": "snapshots",
+        "derivation": ["draw_pity", "draw_pity_names", "draw_pity_counter_max"],
+        "snapshot_at": "final",
+        "opaque": false
+      },
+      "banner_end_resources": {
+        "type": "Dict[str, Dict[str, float]]",
+        "role": "derived",
+        "theory": "banner_end_resources",
+        "semantic": true,
+        "group": "snapshots",
+        "derivation": ["total_gained", "total_consumed"],
+        "snapshot_at": "banner_end",
+        "opaque": false
+      },
+      "banner_end_pity_states": {
+        "type": "Dict[str, Dict[str, Any]]",
+        "role": "derived",
+        "theory": "banner_end_pity_states",
+        "semantic": true,
+        "group": "snapshots",
+        "derivation": ["draw_pity", "draw_pity_names", "draw_pity_counter_max"],
+        "snapshot_at": "banner_end",
+        "opaque": false
+      },
+      "bonus_events": {
+        "type": "List[Dict[str, Any]]",
+        "role": "dynamic",
+        "theory": "bonus_events",
+        "semantic": true,
+        "group": "events",
+        "derivation": null,
+        "snapshot_at": null,
+        "opaque": false
+      },
+      "pool_types": {
+        "type": "Dict[str, str]",
+        "role": "metadata",
+        "theory": null,
+        "semantic": false,
+        "group": "metadata",
+        "derivation": null,
+        "snapshot_at": null,
+        "opaque": false
+      },
+      "strategy_name": {
+        "type": "str",
+        "role": "metadata",
+        "theory": null,
+        "semantic": false,
+        "group": "metadata",
+        "derivation": null,
+        "snapshot_at": null,
+        "opaque": false
+      },
+      "strategy_key": {
+        "type": "str",
+        "role": "metadata",
+        "theory": null,
+        "semantic": false,
+        "group": "metadata",
+        "derivation": null,
+        "snapshot_at": null,
+        "opaque": false
+      },
+      "result_version": {
+        "type": "int",
+        "role": "metadata",
+        "theory": null,
+        "semantic": false,
+        "group": "metadata",
+        "derivation": null,
+        "snapshot_at": null,
+        "opaque": false
+      },
+      "generated_at": {
+        "type": "float",
+        "role": "metadata",
+        "theory": null,
+        "semantic": false,
+        "group": "metadata",
+        "derivation": null,
+        "snapshot_at": null,
+        "opaque": false
+      }
+    }
+  }
+}

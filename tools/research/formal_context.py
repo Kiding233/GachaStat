@@ -99,6 +99,41 @@ REAL4 = Context(
     },
 )
 
+REAL4_FINE = Context(
+    name="real4fine",
+    objects=("Genshin", "HSR", "Arknights", "Uma"),
+    attributes=(
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S5",
+        "S6",
+        "S7",
+        "S8",
+        "S9",
+        "S17",
+        "S18",
+        "S19",
+        "S20",
+        "S21",
+        "S22",
+        "S23",
+    ),
+    incidence={
+        "Genshin": frozenset(
+            {"S1", "S2", "S3", "S4", "S5", "S7", "S17", "S19", "S21"}
+        ),
+        "HSR": frozenset(
+            {"S1", "S2", "S3", "S4", "S5", "S7", "S17", "S19", "S21"}
+        ),
+        "Arknights": frozenset(
+            {"S1", "S2", "S3", "S5", "S7", "S9", "S18", "S20", "S23"}
+        ),
+        "Uma": frozenset({"S1", "S2", "S3", "S7", "S9", "S22"}),
+    },
+)
+
 PITY = Context(
     name="pity",
     objects=("C", "CH", "CS", "CN"),

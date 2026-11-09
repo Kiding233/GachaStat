@@ -137,10 +137,10 @@ STRUCTURAL = (
 )
 
 
-def build_scaled_context() -> Context:
+def build_scaled_context(include_structural: bool = True) -> Context:
     attributes = tuple(
         name for scales in SCALES.values() for name, _ in scales
-    ) + STRUCTURAL
+    ) + (STRUCTURAL if include_structural else ())
     incidence: dict[str, frozenset[str]] = {}
     for model, params in MODELS.items():
         row: set[str] = set()
@@ -149,14 +149,19 @@ def build_scaled_context() -> Context:
             for name, predicate in scales:
                 if predicate(value):
                     row.add(name)
-        row.update(STRUCTURAL)
+        if include_structural:
+            row.update(STRUCTURAL)
         incidence[model] = frozenset(row)
     return Context(
-        name="realscaled",
+        name="realscaled" if include_structural else "realmechanism",
         objects=tuple(MODELS),
         attributes=attributes,
         incidence=incidence,
     )
+
+
+def build_mechanism_context() -> Context:
+    return build_scaled_context(include_structural=False)
 
 
 def main() -> None:

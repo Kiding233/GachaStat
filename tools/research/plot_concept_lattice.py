@@ -20,6 +20,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from formal_context import CODE, PITY, REAL4, REAL4_FINE, TOY, Context, all_concepts
 from formal_context_enum import all_concepts_by_attributes, build_context
+from scaled_prob_context import build_prob_context
 from scaled_real_context import build_mechanism_context, build_scaled_context
 from attribute_analysis import build_reduced_context
 
@@ -232,6 +233,10 @@ def main() -> None:
     draw_context(
         build_mechanism_context(),
         OUT_DIR / "图-概念格-real-mechanism.png",
+    )
+    draw_context(
+        build_prob_context(),
+        OUT_DIR / "图-概念格-real-prob.png",
     )
     draw_context(TOY, OUT_DIR / "图-概念格-toy.png")
     draw_context(build_context(), OUT_DIR / "图-概念格-enum40.png")

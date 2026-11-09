@@ -5,7 +5,9 @@
 
 输出：
     docs/理论体系/新体系/图-概念格-code.png
+    docs/理论体系/新体系/图-概念格-pity.png
     docs/理论体系/新体系/图-概念格-toy.png
+    docs/理论体系/新体系/图-概念格-enum40.png
 
 本脚本只读内置矩阵，生成图片，不修改理论正文。
 """
@@ -16,15 +18,12 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-from formal_context import CODE, PITY, TOY, Context, all_concepts
+from formal_context import CODE, PITY, TOY, Context
+from formal_context_enum import all_concepts_by_attributes, build_context
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT_DIR = ROOT / "docs" / "理论体系" / "新体系"
 
-NODE_W = 210
-NODE_H = 72
-X_GAP = 40
-Y_GAP = 120
 MARGIN_X = 40
 MARGIN_Y = 70
 
@@ -45,55 +44,124 @@ def _short(text: frozenset[str], limit: int = 5) -> str:
     return ",".join(items[:limit]) + ",..."
 
 
-def draw_context(ctx: Context, out_path: Path) -> None:
-    concepts = all_concepts(ctx)
+def cover_edges(
+    concepts: list[tuple[frozenset[str], frozenset[str]]],
+) -> list[
+    tuple[
+        tuple[frozenset[str], frozenset[str]],
+        tuple[frozenset[str], frozenset[str]],
+    ]
+]:
+    edges = []
+    for lower in concepts:
+        for upper in concepts:
+            if lower[0] < upper[0] and not any(
+                lower[0] < middle[0] < upper[0] for middle in concepts
+            ):
+                edges.append((lower, upper))
+    return edges
+
+
+def order_rows(
+    concepts: list[tuple[frozenset[str], frozenset[str]]],
+    edges: list[
+        tuple[
+            tuple[frozenset[str], frozenset[str]],
+            tuple[frozenset[str], frozenset[str]],
+        ]
+    ],
+) -> list[list[tuple[frozenset[str], frozenset[str]]]]:
+    """按层排序，用重心法减少交叉。"""
     by_rank: dict[int, list[tuple[frozenset[str], frozenset[str]]]] = {}
     for concept in concepts:
         by_rank.setdefault(len(concept[0]), []).append(concept)
+    rows = [sorted(by_rank[r]) for r in sorted(by_rank, reverse=True)]
+    if len(rows) <= 2:
+        return rows
 
-    ranks = sorted(by_rank, reverse=True)  # 顶层在上
-    positions: dict[tuple[frozenset[str], frozenset[str]], tuple[int, int]] = {}
-    max_row = max(len(v) for v in by_rank.values())
-    width = max(900, MARGIN_X * 2 + max_row * (NODE_W + X_GAP))
-    height = MARGIN_Y + len(ranks) * (NODE_H + Y_GAP) + 40
+    parents: dict[tuple[frozenset[str], frozenset[str]], list[tuple[frozenset[str], frozenset[str]]]] = {}
+    children: dict[tuple[frozenset[str], frozenset[str]], list[tuple[frozenset[str], frozenset[str]]]] = {}
+    for lower, upper in edges:
+        parents.setdefault(lower, []).append(upper)
+        children.setdefault(upper, []).append(lower)
+
+    for _ in range(4):
+        index = {
+            concept: (row_index, col_index)
+            for row_index, row in enumerate(rows)
+            for col_index, concept in enumerate(row)
+        }
+        for row_index in range(1, len(rows)):
+            def parent_key(concept):
+                ps = parents.get(concept, [])
+                if not ps:
+                    return index[concept][1]
+                return sum(index[p][1] for p in ps) / len(ps)
+            rows[row_index].sort(key=parent_key)
+        index = {
+            concept: (row_index, col_index)
+            for row_index, row in enumerate(rows)
+            for col_index, concept in enumerate(row)
+        }
+        for row_index in range(len(rows) - 2, -1, -1):
+            def child_key(concept):
+                cs = children.get(concept, [])
+                if not cs:
+                    return index[concept][1]
+                return sum(index[c][1] for c in cs) / len(cs)
+            rows[row_index].sort(key=child_key)
+    return rows
+
+
+def draw_context(ctx: Context, out_path: Path) -> None:
+    concepts = all_concepts_by_attributes(ctx)
+    edges = cover_edges(concepts)
+    rows = order_rows(concepts, edges)
+
+    compact = len(concepts) > 20
+    node_w = 170 if compact else 210
+    node_h = 56 if compact else 72
+    x_gap = 18 if compact else 40
+    y_gap = 88 if compact else 120
+    label_font = _font(11 if compact else 13)
+    small_font = _font(9 if compact else 11)
+    title_font = _font(18 if compact else 20)
+
+    max_row = max(len(row) for row in rows)
+    width = max(1000, MARGIN_X * 2 + max_row * (node_w + x_gap))
+    height = MARGIN_Y + len(rows) * (node_h + y_gap) + 30
 
     image = Image.new("RGB", (width, height), "white")
     draw = ImageDraw.Draw(image)
-    title_font = _font(20)
-    label_font = _font(13)
-    small_font = _font(11)
-
-    title = f"Concept lattice: {ctx.name} context, {len(ctx.objects)} models, {len(ctx.attributes)} sentences"
+    title = (
+        f"Concept lattice: {ctx.name} context, "
+        f"{len(ctx.objects)} models, {len(ctx.attributes)} sentences, "
+        f"{len(concepts)} concepts"
+    )
     draw.text((MARGIN_X, 20), title, fill="black", font=title_font)
 
-    for row_index, rank in enumerate(ranks):
-        row = by_rank[rank]
-        row_width = len(row) * NODE_W + (len(row) - 1) * X_GAP
+    positions: dict[tuple[frozenset[str], frozenset[str]], tuple[int, int]] = {}
+    for row_index, row in enumerate(rows):
+        row_width = len(row) * node_w + (len(row) - 1) * x_gap
         start_x = (width - row_width) // 2
-        y = MARGIN_Y + row_index * (NODE_H + Y_GAP)
+        y = MARGIN_Y + row_index * (node_h + y_gap)
         for col_index, concept in enumerate(row):
-            x = start_x + col_index * (NODE_W + X_GAP)
+            x = start_x + col_index * (node_w + x_gap)
             positions[concept] = (x, y)
 
-    # 先画边，后画节点
-    for lower, (lx, ly) in positions.items():
-        for upper, (ux, uy) in positions.items():
-            if lower[0] < upper[0]:
-                # 只画覆盖边
-                if not any(
-                    lower[0] < middle[0] < upper[0]
-                    for middle in concepts
-                ):
-                    x1 = lx + NODE_W // 2
-                    y1 = ly
-                    x2 = ux + NODE_W // 2
-                    y2 = uy + NODE_H
-                    draw.line((x1, y1, x2, y2), fill="#666666", width=2)
-                    # 箭头
-                    draw.polygon(
-                        [(x2, y2), (x2 - 5, y2 + 10), (x2 + 5, y2 + 10)],
-                        fill="#666666",
-                    )
+    for lower, upper in edges:
+        lx, ly = positions[lower]
+        ux, uy = positions[upper]
+        x1 = lx + node_w // 2
+        y1 = ly
+        x2 = ux + node_w // 2
+        y2 = uy + node_h
+        draw.line((x1, y1, x2, y2), fill="#777777", width=1 if compact else 2)
+        if not compact:
+            draw.polygon(
+                [(x2, y2), (x2 - 5, y2 + 10), (x2 + 5, y2 + 10)],
+                fill="#777777",
+            )
 
     for index, concept in enumerate(concepts, start=1):
         a, b = concept
@@ -107,28 +175,39 @@ def draw_context(ctx: Context, out_path: Path) -> None:
             fill = "#f2f2f2"
             outline = "#888888"
         draw.rounded_rectangle(
-            (x, y, x + NODE_W, y + NODE_H),
-            radius=8,
+            (x, y, x + node_w, y + node_h),
+            radius=6,
             fill=fill,
             outline=outline,
-            width=2,
+            width=1 if compact else 2,
         )
-        draw.text((x + 8, y + 6), f"C{index:02d}", fill="#222222", font=label_font)
+        draw.text((x + 6, y + 3), f"C{index:02d}", fill="#222222", font=label_font)
         draw.text(
-            (x + 8, y + 25),
-            "intent: " + _short(b),
+            (x + 6, y + (17 if compact else 25)),
+            "intent: " + _short(b, 3 if compact else 5),
             fill="#222222",
             font=small_font,
         )
-        draw.text(
-            (x + 8, y + 45),
-            "extent: " + _short(a),
-            fill="#555555",
-            font=small_font,
-        )
+        if compact:
+            draw.text(
+                (x + 6, y + 32),
+                "extent: " + _short(a, 3),
+                fill="#555555",
+                font=small_font,
+            )
+        else:
+            draw.text(
+                (x + 6, y + 45),
+                "extent: " + _short(a),
+                fill="#555555",
+                font=small_font,
+            )
 
     image.save(out_path)
-    print(f"saved {out_path} ({width}x{height}, concepts={len(concepts)})")
+    print(
+        f"saved {out_path} "
+        f"({width}x{height}, concepts={len(concepts)}, edges={len(edges)})"
+    )
 
 
 def main() -> None:
@@ -136,6 +215,7 @@ def main() -> None:
     draw_context(CODE, OUT_DIR / "图-概念格-code.png")
     draw_context(PITY, OUT_DIR / "图-概念格-pity.png")
     draw_context(TOY, OUT_DIR / "图-概念格-toy.png")
+    draw_context(build_context(), OUT_DIR / "图-概念格-enum40.png")
 
 
 if __name__ == "__main__":

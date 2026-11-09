@@ -79,7 +79,19 @@ CODE = Context(
     },
 )
 
-CONTEXTS = {"toy": TOY, "code": CODE}
+PITY = Context(
+    name="pity",
+    objects=("C", "CH", "CS", "CN"),
+    attributes=tuple(f"S{i}" for i in range(1, 17)),
+    incidence={
+        "C": CODE.incidence["C"],
+        "CH": CODE.incidence["CH"],
+        "CS": CODE.incidence["CS"],
+        "CN": CODE.incidence["CN"],
+    },
+)
+
+CONTEXTS = {"toy": TOY, "code": CODE, "pity": PITY}
 
 
 def intent(ctx: Context, objects: frozenset[str]) -> frozenset[str]:

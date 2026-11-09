@@ -20,6 +20,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from formal_context import CODE, PITY, REAL4, REAL4_FINE, TOY, Context, all_concepts
 from formal_context_enum import all_concepts_by_attributes, build_context
+from scaled_real_context import build_scaled_context
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT_DIR = ROOT / "docs" / "理论体系" / "新体系"
@@ -222,6 +223,7 @@ def main() -> None:
     draw_context(PITY, OUT_DIR / "图-概念格-pity.png")
     draw_context(REAL4, OUT_DIR / "图-概念格-real4.png")
     draw_context(REAL4_FINE, OUT_DIR / "图-概念格-real4-fine.png")
+    draw_context(build_scaled_context(), OUT_DIR / "图-概念格-real-scaled.png")
     draw_context(TOY, OUT_DIR / "图-概念格-toy.png")
     draw_context(build_context(), OUT_DIR / "图-概念格-enum40.png")
 

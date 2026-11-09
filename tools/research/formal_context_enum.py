@@ -54,6 +54,62 @@ def build_context() -> Context:
     )
 
 
+def build_heterogeneous_context() -> Context:
+    """异质性更高的 40 模型样本。
+
+    变化维度：保底类型、等待、资源、里程碑、放回、多池、策略、GDR、
+    Banner 生命周期、资源到期。
+    """
+    objects: list[str] = []
+    incidence: dict[str, frozenset[str]] = {}
+    for i in range(40):
+        model_id = f"H{i:02d}"
+        objects.append(model_id)
+        pity = PITY_TYPES[i % len(PITY_TYPES)]
+        wait = bool(i & 1)
+        resource = bool(i & 2)
+        milestone = bool(i & 4)
+        replacement = bool(i & 8)
+        pools = bool(i & 16)
+        strategy = bool(i & 32)
+        gdr = bool((i // 3) % 2)
+        banner = bool((i // 5) % 2)
+        expiry = bool((i // 7) % 2)
+
+        attrs = {"S1", "S2"}
+        if wait:
+            attrs.add("S3")
+        if pity in {"hard", "targeted"}:
+            attrs.add("S4")
+        if pity == "soft":
+            attrs.add("S5")
+        if pity in {"rotating", "targeted"}:
+            attrs.add("S6")
+        if resource:
+            attrs.add("S7")
+        if expiry:
+            attrs.add("S8")
+        if milestone:
+            attrs.add("S9")
+        if banner:
+            attrs.add("S10")
+        if pools:
+            attrs.add("S11")
+        if strategy:
+            attrs.add("S12")
+        if gdr:
+            attrs.add("S13")
+        if replacement:
+            attrs.add("S14")
+        incidence[model_id] = frozenset(attrs)
+    return Context(
+        name="het40",
+        objects=tuple(objects),
+        attributes=ATTRIBUTES,
+        incidence=incidence,
+    )
+
+
 def all_concepts_by_attributes(ctx: Context) -> list[tuple[frozenset[str], frozenset[str]]]:
     """按属性子集枚举概念。适合模型多、句子少的场景。"""
     attrs = list(ctx.attributes)
@@ -85,7 +141,14 @@ def implications(ctx: Context) -> list[tuple[str, str]]:
 
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
-    ctx = build_context()
+    name = sys.argv[1] if len(sys.argv) > 1 else "homo"
+    if name == "het":
+        ctx = build_heterogeneous_context()
+    elif name == "homo":
+        ctx = build_context()
+    else:
+        raise SystemExit(f"unknown context: {name}; choose homo or het")
+
     concepts = all_concepts_by_attributes(ctx)
     print(
         f"context={ctx.name} models={len(ctx.objects)} "
@@ -95,20 +158,23 @@ def main() -> None:
     top = max(concepts, key=lambda c: len(c[0]))
     bottom = min(concepts, key=lambda c: len(c[0]))
     print("\n--- top ---")
-    print(f"extent={sorted(top[0])}")
+    print(f"extent_size={len(top[0])}")
     print(f"intent={sorted(top[1])}")
     print("\n--- bottom ---")
-    print(f"extent={sorted(bottom[0])}")
+    print(f"extent_size={len(bottom[0])}")
     print(f"intent={sorted(bottom[1])}")
 
-    print("\n--- concepts by extent size ---")
-    for concept in concepts:
-        if len(concept[0]) >= 2:
-            print(
-                f"extent_size={len(concept[0])} "
-                f"extent={sorted(concept[0])} "
-                f"intent={sorted(concept[1])}"
-            )
+    if len(concepts) <= 60:
+        print("\n--- concepts by extent size ---")
+        for concept in concepts:
+            if len(concept[0]) >= 2:
+                print(
+                    f"extent_size={len(concept[0])} "
+                    f"extent={sorted(concept[0])} "
+                    f"intent={sorted(concept[1])}"
+                )
+    else:
+        print("\n--- concepts omitted: too many ---")
 
     print("\n--- binary implications ---")
     for left, right in implications(ctx):

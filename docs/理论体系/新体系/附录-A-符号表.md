@@ -72,7 +72,12 @@
 |---|---|
 | \(\alpha\) | 状态抽象映射 |
 | \(\alpha_{\mathcal A}\) | 动作抽象映射 |
+| \(\alpha^*\) | 轨道抽象映射 |
+| \(\alpha^*_{\mathrm{stop}}\) | 停止轨道抽象映射 |
+| \(\varsigma_c,\varsigma\) | 代码与理论的停时 |
+| \(r_c,r\) | 代码与理论的停止原因 |
 | \(\rho\) | 轨道表示翻译映射 |
+| \(\kappa_c,e_c\) | 代码表示映射与代码读出映射 |
 | \(C\models_{(\alpha,\rho)}\mathcal T\) | 代码实现理论 |
 
 ## A.6 形式背景

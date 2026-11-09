@@ -103,5 +103,5 @@
 |---|---|
 | \(\mathcal T_{\mathrm{platform}}\) | 平台层句子 |
 | \(\mathcal T_{\mathrm{mech}}\) | 机制层句子 |
-| \(\mathcal T_{\mathrm{prob}}\) | 概率层句子 |
+| \(\mathcal T_{\mathrm{prob}}\) | 分布层句子（待建） |
 | `unknown` | 本地来源未给出的参数值 |

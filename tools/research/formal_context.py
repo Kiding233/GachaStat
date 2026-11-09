@@ -2,9 +2,10 @@
 
 运行：
     python tools/research/formal_context.py
+    python tools/research/formal_context.py code
 
 本脚本只读内置矩阵，不修改任何文件。
-它用附录 C 的示例矩阵演示：
+它演示：
 1. 形式背景 (G, L, I)；
 2. 导出算子 A' 与 B'；
 3. 形式概念与概念格；
@@ -14,45 +15,98 @@
 from __future__ import annotations
 
 import sys
+from dataclasses import dataclass
 from itertools import combinations
 
-OBJECTS = ["C", "WR", "NR", "CB", "BG"]
-ATTRIBUTES = ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8"]
 
-INCIDENCE: dict[str, set[str]] = {
-    "C": {"S1", "S2", "S3", "S4", "S5", "S8"},
-    "WR": {"S1", "S2", "S5", "S8"},
-    "NR": {"S1", "S2", "S8"},
-    "CB": {"S1", "S2", "S4", "S6"},
-    "BG": {"S1", "S2", "S7"},
-}
+@dataclass(frozen=True)
+class Context:
+    name: str
+    objects: tuple[str, ...]
+    attributes: tuple[str, ...]
+    incidence: dict[str, frozenset[str]]
 
 
-def intent(objects: frozenset[str]) -> frozenset[str]:
+TOY = Context(
+    name="toy",
+    objects=("C", "WR", "NR", "CB", "BG"),
+    attributes=tuple(f"S{i}" for i in range(1, 9)),
+    incidence={
+        "C": frozenset({"S1", "S2", "S3", "S4", "S5", "S8"}),
+        "WR": frozenset({"S1", "S2", "S5", "S8"}),
+        "NR": frozenset({"S1", "S2", "S8"}),
+        "CB": frozenset({"S1", "S2", "S4", "S6"}),
+        "BG": frozenset({"S1", "S2", "S7"}),
+    },
+)
+
+CODE = Context(
+    name="code",
+    objects=("C", "CH", "CS", "CN", "WR", "NR", "CB", "BG"),
+    attributes=tuple(f"S{i}" for i in range(1, 17)),
+    incidence={
+        "C": frozenset(
+            {
+                "S1",
+                "S2",
+                "S3",
+                "S4",
+                "S5",
+                "S6",
+                "S7",
+                "S8",
+                "S9",
+                "S10",
+                "S11",
+                "S12",
+                "S13",
+                "S14",
+            }
+        ),
+        "CH": frozenset(
+            {"S1", "S2", "S3", "S4", "S7", "S10", "S11", "S12", "S13", "S14"}
+        ),
+        "CS": frozenset(
+            {"S1", "S2", "S3", "S5", "S7", "S10", "S11", "S12", "S13", "S14"}
+        ),
+        "CN": frozenset(
+            {"S1", "S2", "S3", "S7", "S10", "S11", "S12", "S13", "S14"}
+        ),
+        "WR": frozenset({"S1", "S2", "S11", "S14"}),
+        "NR": frozenset({"S1", "S2", "S11"}),
+        "CB": frozenset({"S1", "S2", "S4", "S15"}),
+        "BG": frozenset({"S1", "S2", "S16"}),
+    },
+)
+
+CONTEXTS = {"toy": TOY, "code": CODE}
+
+
+def intent(ctx: Context, objects: frozenset[str]) -> frozenset[str]:
     """A'：A 中所有对象共同满足的句子。"""
     if not objects:
-        return frozenset(ATTRIBUTES)
-    common = set(ATTRIBUTES)
+        return frozenset(ctx.attributes)
+    common = set(ctx.attributes)
     for obj in objects:
-        common &= INCIDENCE[obj]
+        common &= ctx.incidence[obj]
     return frozenset(common)
 
 
-def extent(attributes: frozenset[str]) -> frozenset[str]:
+def extent(ctx: Context, attributes: frozenset[str]) -> frozenset[str]:
     """B'：满足 B 中所有句子的对象。"""
     return frozenset(
-        obj for obj in OBJECTS if attributes <= INCIDENCE[obj]
+        obj for obj in ctx.objects if attributes <= ctx.incidence[obj]
     )
 
 
-def all_concepts() -> list[tuple[frozenset[str], frozenset[str]]]:
+def all_concepts(ctx: Context) -> list[tuple[frozenset[str], frozenset[str]]]:
     """枚举所有形式概念。"""
     concepts: set[tuple[frozenset[str], frozenset[str]]] = set()
-    for size in range(len(OBJECTS) + 1):
-        for subset in combinations(OBJECTS, size):
+    for size in range(len(ctx.objects) + 1):
+        for subset in combinations(ctx.objects, size):
             a = frozenset(subset)
-            b = intent(a)
-            a2 = extent(b)
+            b = intent(ctx, a)
+            a2 = extent(ctx, b)
             concepts.add((a2, b))
     return sorted(concepts, key=lambda c: (len(c[0]), sorted(c[0]), sorted(c[1])))
 
@@ -73,8 +127,15 @@ def is_cover(
 
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
-    concepts = all_concepts()
-    print(f"objects={len(OBJECTS)} attributes={len(ATTRIBUTES)} concepts={len(concepts)}")
+    name = sys.argv[1] if len(sys.argv) > 1 else "toy"
+    if name not in CONTEXTS:
+        raise SystemExit(f"unknown context: {name}; choose from {sorted(CONTEXTS)}")
+    ctx = CONTEXTS[name]
+    concepts = all_concepts(ctx)
+    print(
+        f"context={ctx.name} objects={len(ctx.objects)} "
+        f"attributes={len(ctx.attributes)} concepts={len(concepts)}"
+    )
     print("\n--- concepts ---")
     for i, (a, b) in enumerate(concepts, start=1):
         print(

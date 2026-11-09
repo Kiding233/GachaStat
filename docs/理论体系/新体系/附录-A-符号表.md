@@ -90,3 +90,18 @@
 | \(A'\) | 模型集合的共同句子 |
 | \(B'\) | 句子集合的模型集合 |
 | \((A,B)\) | 形式概念 |
+| \(\mathfrak B(G,M,I)\) | 概念格 |
+| \(\mathbb K_{\mathrm{mv}}=(G,M,W,J)\) | 多值背景 |
+| \(\mathbb S_m=(W_m,M_m,I_m)\) | 参数 \(m\) 的尺度 |
+| \(P\) | 伪内涵 |
+| \(P''\) | 属性集合的闭包 |
+| \(\operatorname{Imp}(\mathbb K)\) | 蕴含基 |
+
+## A.7 层级
+
+| 符号 | 含义 |
+|---|---|
+| \(\mathcal T_{\mathrm{platform}}\) | 平台层句子 |
+| \(\mathcal T_{\mathrm{mech}}\) | 机制层句子 |
+| \(\mathcal T_{\mathrm{prob}}\) | 概率层句子 |
+| `unknown` | 本地来源未给出的参数值 |

@@ -18,7 +18,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-from formal_context import CODE, PITY, TOY, Context
+from formal_context import CODE, PITY, REAL4, TOY, Context
 from formal_context_enum import all_concepts_by_attributes, build_context
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -214,6 +214,7 @@ def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     draw_context(CODE, OUT_DIR / "图-概念格-code.png")
     draw_context(PITY, OUT_DIR / "图-概念格-pity.png")
+    draw_context(REAL4, OUT_DIR / "图-概念格-real4.png")
     draw_context(TOY, OUT_DIR / "图-概念格-toy.png")
     draw_context(build_context(), OUT_DIR / "图-概念格-enum40.png")
 

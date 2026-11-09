@@ -79,6 +79,26 @@ CODE = Context(
     },
 )
 
+REAL4 = Context(
+    name="real4",
+    objects=("Genshin", "HSR", "Arknights", "Uma"),
+    attributes=tuple(f"S{i}" for i in range(1, 17)),
+    incidence={
+        "Genshin": frozenset(
+            {"S1", "S2", "S3", "S4", "S5", "S7", "S10", "S11", "S12", "S13", "S14"}
+        ),
+        "HSR": frozenset(
+            {"S1", "S2", "S3", "S4", "S5", "S7", "S10", "S11", "S12", "S13", "S14"}
+        ),
+        "Arknights": frozenset(
+            {"S1", "S2", "S3", "S5", "S7", "S9", "S10", "S11", "S12", "S13", "S14"}
+        ),
+        "Uma": frozenset(
+            {"S1", "S2", "S3", "S7", "S9", "S10", "S11", "S12", "S13", "S14"}
+        ),
+    },
+)
+
 PITY = Context(
     name="pity",
     objects=("C", "CH", "CS", "CN"),

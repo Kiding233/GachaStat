@@ -1,16 +1,17 @@
 """系统穷举一组抽卡模型，计算概念格与句子蕴含。
 
 运行：
-    python tools/research/formal_context_enum.py
+    python tools/research/formal_context_enum.py homo
+    python tools/research/formal_context_enum.py het
 
 本脚本只读内置生成规则，不修改任何文件。
-模型由四个特征组合生成：
-1. 保底类型：none / hard / soft / rotating / targeted；
-2. 是否有等待；
-3. 是否有资源获取；
-4. 是否有里程碑。
 
-句子使用 16 条示例句子 S1 至 S16。
+注意：这里的 40 个模型不是机制观测，是生成器按标志位赋值的网格。
+同质样本 = 5 种保底类型 x 2 等待 x 2 资源 x 2 里程碑。
+异质样本 = 位模式设计的 40 行。
+两者的属性都由生成器规则直接给出，所以概念格反映的是生成规则，
+不是抽卡机制。v1 把同质样本的 41 个概念写成“系统穷举的发现”，
+本版保留计算，但输出里同时报告常值列与不同行，提醒读者这两个数。
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ from __future__ import annotations
 import sys
 from itertools import product
 
-from formal_context import Context, extent, intent
+from formal_context import Context, constant_attributes, distinct_rows, extent, intent
 
 PITY_TYPES = ("none", "hard", "soft", "rotating", "targeted")
 ATTRIBUTES = tuple(f"S{i}" for i in range(1, 17))
@@ -150,9 +151,12 @@ def main() -> None:
         raise SystemExit(f"unknown context: {name}; choose homo or het")
 
     concepts = all_concepts_by_attributes(ctx)
+    constant_true, constant_false = constant_attributes(ctx)
     print(
         f"context={ctx.name} models={len(ctx.objects)} "
-        f"sentences={len(ctx.attributes)} concepts={len(concepts)}"
+        f"sentences={len(ctx.attributes)} concepts={len(concepts)} "
+        f"distinct_rows={distinct_rows(ctx)} "
+        f"constant_true={len(constant_true)} constant_false={len(constant_false)}"
     )
 
     top = max(concepts, key=lambda c: len(c[0]))

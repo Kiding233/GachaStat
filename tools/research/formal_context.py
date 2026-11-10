@@ -178,6 +178,26 @@ def all_concepts(ctx: Context) -> list[tuple[frozenset[str], frozenset[str]]]:
     return sorted(concepts, key=lambda c: (len(c[0]), sorted(c[0]), sorted(c[1])))
 
 
+def distinct_rows(ctx: Context) -> int:
+    """不同行的个数。相同的行在格中不可分。"""
+    return len({frozenset(ctx.incidence[obj]) for obj in ctx.objects})
+
+
+def constant_attributes(ctx: Context) -> tuple[list[str], list[str]]:
+    """返回恒真列与恒假列。两者都不区分任何对象。"""
+    constant_true = [
+        attr
+        for attr in ctx.attributes
+        if all(attr in ctx.incidence[obj] for obj in ctx.objects)
+    ]
+    constant_false = [
+        attr
+        for attr in ctx.attributes
+        if all(attr not in ctx.incidence[obj] for obj in ctx.objects)
+    ]
+    return constant_true, constant_false
+
+
 def is_cover(
     lower: tuple[frozenset[str], frozenset[str]],
     upper: tuple[frozenset[str], frozenset[str]],
@@ -199,9 +219,12 @@ def main() -> None:
         raise SystemExit(f"unknown context: {name}; choose from {sorted(CONTEXTS)}")
     ctx = CONTEXTS[name]
     concepts = all_concepts(ctx)
+    constant_true, constant_false = constant_attributes(ctx)
     print(
         f"context={ctx.name} objects={len(ctx.objects)} "
-        f"attributes={len(ctx.attributes)} concepts={len(concepts)}"
+        f"attributes={len(ctx.attributes)} concepts={len(concepts)} "
+        f"distinct_rows={distinct_rows(ctx)} "
+        f"constant_true={len(constant_true)} constant_false={len(constant_false)}"
     )
     print("\n--- concepts ---")
     for i, (a, b) in enumerate(concepts, start=1):

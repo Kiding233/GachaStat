@@ -9,13 +9,21 @@
 2. 每个参数的尺度；
 3. 平铺缩放生成二值背景；
 4. 概念与覆盖边。
+
+另做一项检查：尺度是否覆盖声明的取值域。有序尺度要求每档都落进某个
+谓词；名义尺度要求不同取值可区分。检查结果会直接打印。
 """
 
 from __future__ import annotations
 
 import sys
 
-from formal_context import Context, all_concepts
+from formal_context import (
+    Context,
+    all_concepts,
+    constant_attributes,
+    distinct_rows,
+)
 
 MODELS: dict[str, dict[str, object]] = {
     "GenshinChar": {
@@ -88,13 +96,13 @@ SCALES: dict[str, list[tuple[str, object]]] = {
     "pity_threshold": [
         ("pity_none", lambda v: v is None),
         ("pity_le50", lambda v: v is not None and v <= 50),
-        ("pity_51_90", lambda v: v is not None and 51 <= v <= 90),
+        ("pity_51_90", lambda v: v is not None and 50 < v <= 90),
         ("pity_gt90", lambda v: v is not None and v > 90),
     ],
     "soft_start": [
         ("soft_none", lambda v: v is None),
         ("soft_le50", lambda v: v is not None and v <= 50),
-        ("soft_51_74", lambda v: v is not None and 51 <= v <= 74),
+        ("soft_51_74", lambda v: v is not None and 50 < v <= 74),
         ("soft_gt74", lambda v: v is not None and v > 74),
     ],
     "soft_step": [
@@ -105,7 +113,7 @@ SCALES: dict[str, list[tuple[str, object]]] = {
     "spark_threshold": [
         ("spark_none", lambda v: v is None),
         ("spark_le200", lambda v: v is not None and v <= 200),
-        ("spark_201_300", lambda v: v is not None and 201 <= v <= 300),
+        ("spark_201_300", lambda v: v is not None and 200 < v <= 300),
         ("spark_gt300", lambda v: v is not None and v > 300),
     ],
     "spark_currency": [
@@ -124,6 +132,22 @@ SCALES: dict[str, list[tuple[str, object]]] = {
     ],
 }
 
+# 声明的取值域。检查尺度是否覆盖它。
+DECLARED_DOMAIN: dict[str, tuple[object, ...]] = {
+    "pity_type": ("none", "hard", "soft", "hard_soft", "rotating", "targeted"),
+    "pity_threshold": (None, 50, 80, 90, 200, 300),
+    "soft_start": (None, 50, 74),
+    "soft_step": (0, 2, 6),
+    "spark_threshold": (None, 200, 300),
+    "spark_currency": ("none", "contract", "point", "token"),
+    "up_guarantee": ("50_50", "75", "unknown"),
+    "targeted_path": (False, True),
+}
+
+NOMINAL = {"pity_type", "spark_currency", "up_guarantee"}
+# 这些取值按设计不产生任何谓词，属“无此机制”。
+NONE_VALUES = {("targeted_path", False)}
+
 STRUCTURAL = (
     "S1",
     "S2",
@@ -137,10 +161,33 @@ STRUCTURAL = (
 )
 
 
+def check_scales() -> list[str]:
+    """检查声明取值域是否被尺度覆盖，名义尺度是否可区分。"""
+    issues: list[str] = []
+    for param, domain in DECLARED_DOMAIN.items():
+        scales = SCALES[param]
+        hits_by_value: dict[object, frozenset[str]] = {}
+        for value in domain:
+            hits = frozenset(name for name, predicate in scales if predicate(value))
+            hits_by_value[value] = hits
+            if not hits and (param, value) not in NONE_VALUES:
+                issues.append(f"{param}={value!r} hits no attribute")
+        if param in NOMINAL:
+            seen: dict[frozenset[str], object] = {}
+            for value, hits in hits_by_value.items():
+                if hits in seen:
+                    issues.append(
+                        f"{param}: {value!r} and {seen[hits]!r} share {sorted(hits)}"
+                    )
+                else:
+                    seen[hits] = value
+    return issues
+
+
 def build_scaled_context(include_structural: bool = True) -> Context:
-    attributes = tuple(
-        name for scales in SCALES.values() for name, _ in scales
-    ) + (STRUCTURAL if include_structural else ())
+    attributes = tuple(name for scales in SCALES.values() for name, _ in scales) + (
+        STRUCTURAL if include_structural else ()
+    )
     incidence: dict[str, frozenset[str]] = {}
     for model, params in MODELS.items():
         row: set[str] = set()
@@ -166,18 +213,26 @@ def build_mechanism_context() -> Context:
 
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
+    issues = check_scales()
+    if issues:
+        print("scale issues:")
+        for issue in issues:
+            print("  " + issue)
+    else:
+        print("scale issues: none")
+
     ctx = build_scaled_context()
     concepts = all_concepts(ctx)
+    constant_true, constant_false = constant_attributes(ctx)
     print(
         f"context={ctx.name} models={len(ctx.objects)} "
-        f"attributes={len(ctx.attributes)} concepts={len(concepts)}"
+        f"attributes={len(ctx.attributes)} concepts={len(concepts)} "
+        f"distinct_rows={distinct_rows(ctx)} "
+        f"constant_true={len(constant_true)} constant_false={len(constant_false)}"
     )
     print("\n--- concepts ---")
     for i, (a, b) in enumerate(concepts, start=1):
-        print(
-            f"C{i:02d} extent={sorted(a)} "
-            f"intent={sorted(b)}"
-        )
+        print(f"C{i:02d} extent={sorted(a)} intent={sorted(b)}")
 
 
 if __name__ == "__main__":

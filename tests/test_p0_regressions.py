@@ -25,7 +25,9 @@ from gacha_simulator.core.process_trace import compute_pool_gdr_single_pool
 from gacha_simulator.core.resource_gain import ScheduleResourceGain
 from gacha_simulator.core.resource_lifecycle import ResourceLifecycle
 from gacha_simulator.core.state import GachaState
-from gacha_simulator.core.stop_condition import AllPoolsEndCondition
+from gacha_simulator.core.stop_condition import (
+    AllPoolsEndCondition, TimeLimitCondition,
+)
 from gacha_simulator.core.strategy import Strategy
 from gacha_simulator.core.target_card import TargetCardSet
 from gacha_simulator.service.gacha_service import GachaService
@@ -151,24 +153,61 @@ def test_wait_does_not_skip_banner_end_snapshot():
     )
     result = service.run_simulation_compact(
         GachaState(resources={'r': 0.0}),
-        max_iterations=1,
+        max_iterations=2,
     )
     assert result.final_resources.get('r', 0.0) == pytest.approx(100.0)
     snap = result.banner_end_resources['b']
     assert snap.get('r', 0.0) == pytest.approx(0.0)
 
 
-def test_wait_split_is_atomic():
-    """同一段 2 天等待，切成 1.5+0.5 或 1+1 不应改变终值。"""
-    whole = _run_wait([2 * DAY], 1)
-    split = _run_wait([1.5 * DAY, 0.5 * DAY], 2)
-    equal = _run_wait([1 * DAY, 1 * DAY], 2)
-    values = [
-        whole.final_resources.get('r', 0.0),
-        split.final_resources.get('r', 0.0),
-        equal.final_resources.get('r', 0.0),
-    ]
-    assert values == [pytest.approx(100.0)] * 3
+class _WaitUntil(Strategy):
+    lookahead = None
+
+    def __init__(self, target: float):
+        self._target = target
+
+    @classmethod
+    def description(cls):
+        return 'wait until target'
+
+    def select_action(self, ctx):
+        return WaitAction(duration=max(0.0, self._target - ctx.state.real_time))
+
+
+def test_wait_segments_reach_same_final_state():
+    """等待在切点处分段后，继续等待到同一终点应得到同一终值。"""
+    service = GachaService(
+        [_make_banner()],
+        _WaitUntil(2 * DAY),
+        TimeLimitCondition(2 * DAY),
+        TargetCardSet([]),
+        resource_gain=ScheduleResourceGain({1: {'r': 100.0}, 2: {'r': 100.0}}),
+        resource_lifecycle_rules=[
+            ResourceLifecycle('r', expire_at=1.5 * DAY, on_expire={'clear': True})
+        ],
+    )
+    result = service.run_simulation_compact(
+        GachaState(resources={'r': 0.0}),
+        max_iterations=10,
+    )
+    assert result.final_time == pytest.approx(2 * DAY)
+    assert result.final_resources.get('r', 0.0) == pytest.approx(100.0)
+
+
+def test_wait_stops_at_time_limit_boundary():
+    """time_limit 应作为等待切点，并在到点时立即返回循环。"""
+    service = GachaService(
+        [_make_banner()],
+        _WaitUntil(10 * DAY),
+        TimeLimitCondition(5 * DAY),
+        TargetCardSet([]),
+    )
+    result = service.run_simulation_compact(
+        GachaState(resources={'r': 0.0}),
+        max_iterations=3,
+    )
+    assert result.final_time == pytest.approx(5 * DAY)
+    assert result.total_waits == 1
 
 
 # ── 4. 空目标语义 ───────────────────────────────────────────────

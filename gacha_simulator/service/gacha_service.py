@@ -603,14 +603,15 @@ class GachaService:
                 # 2026-11-22（P0-3）：一次等待按资源到期时刻切分，逐段计收益、结算到期。
                 # 否则“等 2 天”和“等 1.5+0.5 天”会在到期点前后给出不同终值。
                 rg = {}
-                remaining = action.duration
+                actual_duration = 0.0
                 self._check_resource_expiries(
                     real_time, state, total_consumed, total_gained,
                     recorded_resource_expiries)
-                while remaining > 0:
-                    # 状态等价段边界：收入日、资源到期、Banner 开放/结束、
-                    # Banner 的 time_window 转换、硬边界。不能只按资源到期切。
-                    boundaries = [real_time + remaining]
+                if action.duration > 0:
+                    # 等待动作最多推进到最近的“状态等价段”边界；到边界即
+                    # 结束本次等待，回到循环重新问策略。切点包括：收入日、
+                    # 资源到期、Banner 开放/结束、time_window、停止条件时间、硬边界。
+                    boundaries = [real_time + action.duration]
                     boundaries.extend(
                         ret for rid, ret in self.resource_expiry_times_sorted
                         if rid not in recorded_resource_expiries and ret > real_time
@@ -629,40 +630,39 @@ class GachaService:
                             boundaries.append(_next_gain)
                     if _hard_end_time > real_time:
                         boundaries.append(_hard_end_time)
+                    _stop_boundary = _stop.next_boundary(state)
+                    if _stop_boundary is not None and _stop_boundary > real_time:
+                        boundaries.append(_stop_boundary)
 
                     step = min(boundaries) - real_time
-                    if step <= 0:
+                    if step > 0:
+                        actual_duration = step
+                        if _resource_gain:
+                            rg_step = _resource_gain.compute(step, state)
+                            for k, v in rg_step.items():
+                                resources[k] = resources.get(k, 0) + v
+                                total_gained[k] = total_gained.get(k, 0) + v
+                                _pending_wait_gains[k] = (
+                                    _pending_wait_gains.get(k, 0) + v)
+                                rg[k] = rg.get(k, 0) + v
+                        real_time += step
+                        state.real_time = real_time
                         self._check_resource_expiries(
                             real_time, state, total_consumed, total_gained,
                             recorded_resource_expiries)
-                        continue
-                    if _resource_gain:
-                        rg_step = _resource_gain.compute(step, state)
-                        for k, v in rg_step.items():
-                            resources[k] = resources.get(k, 0) + v
-                            total_gained[k] = total_gained.get(k, 0) + v
-                            _pending_wait_gains[k] = (
-                                _pending_wait_gains.get(k, 0) + v)
-                            rg[k] = rg.get(k, 0) + v
-                    real_time += step
-                    state.real_time = real_time
-                    self._check_resource_expiries(
-                        real_time, state, total_consumed, total_gained,
-                        recorded_resource_expiries)
 
-                    # 时间窗口/生命周期按边界结算，Banner 结束快照也停在边界点。
-                    for _b in active_banners:
-                        _b._check_transitions(real_time=state.real_time)
-                    for _bid, _bet in banner_end_times_sorted:
-                        if (_bid not in recorded_banner_ends
-                                and real_time >= _bet):
-                            _banner_obj = banners.get(_bid)
-                            if _banner_obj is not None:
-                                _banner_obj._exhaust()
-                            collector.on_banner_end(
-                                _bid, dict(resources), pity_state.to_dict())
-                            recorded_banner_ends.add(_bid)
-                    remaining -= step
+                        # 时间窗口/生命周期按边界结算，Banner 结束快照也停在边界点。
+                        for _b in active_banners:
+                            _b._check_transitions(real_time=state.real_time)
+                        for _bid, _bet in banner_end_times_sorted:
+                            if (_bid not in recorded_banner_ends
+                                    and real_time >= _bet):
+                                _banner_obj = banners.get(_bid)
+                                if _banner_obj is not None:
+                                    _banner_obj._exhaust()
+                                collector.on_banner_end(
+                                    _bid, dict(resources), pity_state.to_dict())
+                                recorded_banner_ends.add(_bid)
 
                 # ── 等待期纯时间条件评估（ISSUE-003）：仅 time_window 可能在此满足 ──
                 for b in active_banners:
@@ -680,10 +680,10 @@ class GachaService:
                         collector.on_banner_end(bid, dict(resources), pity_state.to_dict())
                         recorded_banner_ends.add(bid)
 
-                stats.on_wait(action.duration)
+                stats.on_wait(actual_duration)
 
                 collector.on_wait(
-                    duration=action.duration, resources_gained=rg,
+                    duration=actual_duration, resources_gained=rg,
                     real_time_before=rt_before, real_time_after=real_time,
                 )
 

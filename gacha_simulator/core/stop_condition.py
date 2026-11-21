@@ -15,6 +15,10 @@ class StopCondition(ABC):
     def check(self, state: 'GachaState', stats: 'SimulationStats') -> bool:
         pass
 
+    def next_boundary(self, state: 'GachaState') -> Optional[float]:
+        """下一个可能让本条件成立的时间边界；没有则 None。"""
+        return None
+
     @abstractmethod
     def description(self) -> str:
         pass
@@ -91,6 +95,9 @@ class TimeLimitCondition(StopCondition):
     def check(self, state: 'GachaState', stats: 'SimulationStats') -> bool:
         return state.real_time >= self.max_time
 
+    def next_boundary(self, state: 'GachaState') -> Optional[float]:
+        return self.max_time
+
     def description(self) -> str:
         return f"现实时间达到 {self.max_time} 秒"
 
@@ -101,6 +108,9 @@ class AllPoolsEndCondition(StopCondition):
 
     def check(self, state: 'GachaState', stats: 'SimulationStats') -> bool:
         return state.real_time >= self.end_time
+
+    def next_boundary(self, state: 'GachaState') -> Optional[float]:
+        return self.end_time
 
     def description(self) -> str:
         return "所有池结束"
@@ -148,6 +158,15 @@ class CompositeStopCondition(StopCondition):
             return any(c.check(state, stats) for c in self.conditions)
         else:
             return all(c.check(state, stats) for c in self.conditions)
+
+    def next_boundary(self, state: 'GachaState') -> Optional[float]:
+        boundaries = [
+            b for b in (c.next_boundary(state) for c in self.conditions)
+            if b is not None
+        ]
+        if not boundaries:
+            return None
+        return min(boundaries) if self.mode == 'any' else max(boundaries)
 
     def description(self) -> str:
         ops = ' 或 ' if self.mode == 'any' else ' 且 '

@@ -197,8 +197,8 @@ def test_matrix_non_default_end_time_bounds(env_and_targets):
 
     默认配置 168 天 = 14515200 秒**同时被 86400 与 3600 整除**，于是
     `final_time == env.end_time` 恰好成立——这个巧合会掩盖步长取值错误。故在
-    非整除的 end_time 上复验：helper 系仍恰好落在终点（其步长自适应到最近关闭
-    时刻），target_hunting 则会真实上溢（固定 3600 步长）。
+    非整除的 end_time 上复验。等待改为按状态边界切分后，硬边界本身进入切点，
+    target_hunting 也不再越过终点。
     """
     from gacha_simulator.core.config_toml import load_toml
     from gacha_simulator.service.batch_simulator import (
@@ -225,12 +225,12 @@ def test_matrix_non_default_end_time_bounds(env_and_targets):
         assert env.end_time <= result.final_time <= env.end_time + step, \
             f'{strategy_key}: final_time={result.final_time} end_time={env.end_time}'
 
-    # target_hunting 用固定 3600 步长，非整除时确实会越过终点（容差被真实用到）
+    # 硬边界现在也是等待切点，target_hunting 不再越过终点。
     env.strategy_key = 'target_hunting'
     env.strategy_params = {}
     env.stop_condition = None
     hunting = _run_single(env, target_set, SEED, env.initial_resources)
-    assert hunting.final_time > env.end_time
+    assert hunting.final_time == env.end_time
 
 
 def test_matrix_warning_expectations(env_and_targets):

@@ -608,13 +608,29 @@ class GachaService:
                     real_time, state, total_consumed, total_gained,
                     recorded_resource_expiries)
                 while remaining > 0:
-                    next_expiry = next(
-                        (ret for rid, ret in self.resource_expiry_times_sorted
-                         if rid not in recorded_resource_expiries and ret > real_time),
-                        None,
+                    # 状态等价段边界：收入日、资源到期、Banner 开放/结束、
+                    # Banner 的 time_window 转换、硬边界。不能只按资源到期切。
+                    boundaries = [real_time + remaining]
+                    boundaries.extend(
+                        ret for rid, ret in self.resource_expiry_times_sorted
+                        if rid not in recorded_resource_expiries and ret > real_time
                     )
-                    step = (remaining if next_expiry is None
-                            else min(remaining, next_expiry - real_time))
+                    for _b in banners.values():
+                        for _t in (_b.available_from, _b.available_until):
+                            if _t is not None and _t > real_time:
+                                boundaries.append(_t)
+                        for _rule in _b.lifecycle:
+                            if (_rule.condition == 'time_window'
+                                    and _rule.at_value > real_time):
+                                boundaries.append(_rule.at_value)
+                    if _resource_gain:
+                        _next_gain = _resource_gain.next_boundary(real_time)
+                        if _next_gain is not None and _next_gain > real_time:
+                            boundaries.append(_next_gain)
+                    if _hard_end_time > real_time:
+                        boundaries.append(_hard_end_time)
+
+                    step = min(boundaries) - real_time
                     if step <= 0:
                         self._check_resource_expiries(
                             real_time, state, total_consumed, total_gained,
@@ -633,6 +649,19 @@ class GachaService:
                     self._check_resource_expiries(
                         real_time, state, total_consumed, total_gained,
                         recorded_resource_expiries)
+
+                    # 时间窗口/生命周期按边界结算，Banner 结束快照也停在边界点。
+                    for _b in active_banners:
+                        _b._check_transitions(real_time=state.real_time)
+                    for _bid, _bet in banner_end_times_sorted:
+                        if (_bid not in recorded_banner_ends
+                                and real_time >= _bet):
+                            _banner_obj = banners.get(_bid)
+                            if _banner_obj is not None:
+                                _banner_obj._exhaust()
+                            collector.on_banner_end(
+                                _bid, dict(resources), pity_state.to_dict())
+                            recorded_banner_ends.add(_bid)
                     remaining -= step
 
                 # ── 等待期纯时间条件评估（ISSUE-003）：仅 time_window 可能在此满足 ──

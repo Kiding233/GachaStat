@@ -132,6 +132,32 @@ def _run_wait(durations: List[float], max_iterations: int):
     )
 
 
+def test_wait_does_not_skip_banner_end_snapshot():
+    """等待跨过 banner 结束时刻时，结束快照必须停在结束点，而不是等待终点。"""
+    pool = Pool(
+        id='main', name='main', cost=[],
+        rewards=[(Reward(id='c1', name='c1'), 1.0)],
+    )
+    banner = Banner(
+        id='b', name='b', pools={'main': pool},
+        available_from=0, available_until=1 * DAY,
+    )
+    service = GachaService(
+        [banner],
+        _SeqWait([2 * DAY]),
+        AllPoolsEndCondition(100 * DAY),
+        TargetCardSet([]),
+        resource_gain=ScheduleResourceGain({2: {'r': 100.0}}),
+    )
+    result = service.run_simulation_compact(
+        GachaState(resources={'r': 0.0}),
+        max_iterations=1,
+    )
+    assert result.final_resources.get('r', 0.0) == pytest.approx(100.0)
+    snap = result.banner_end_resources['b']
+    assert snap.get('r', 0.0) == pytest.approx(0.0)
+
+
 def test_wait_split_is_atomic():
     """同一段 2 天等待，切成 1.5+0.5 或 1+1 不应改变终值。"""
     whole = _run_wait([2 * DAY], 1)

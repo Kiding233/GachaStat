@@ -53,6 +53,11 @@ class SimulationStats:
         pc[pool_id] = pc.get(pool_id, 0) + 1
 
     def on_wait(self, duration: float):
+        """记录一次**引擎切段**的等待。
+
+        `total_waits` 是切段数，不是策略请求的等待次数；一个
+        WaitAction 在状态边界处会被截断并计一段。
+        """
         self.total_actions += 1
         self.total_waits += 1
         self.last_action_time += duration
@@ -600,8 +605,9 @@ class GachaService:
                 # `elapsed_time` 作终点；此前先推进 `state.real_time` 再 compute，区间整体
                 # 后移一个 duration（实测：0 点等 9.5 天、每日 100，得 0 而非 900）。
                 #
-                # 2026-11-22（P0-3）：一次等待按资源到期时刻切分，逐段计收益、结算到期。
-                # 否则“等 2 天”和“等 1.5+0.5 天”会在到期点前后给出不同终值。
+                # 2026-11-22（P0-3）：等待最多推进到最近的状态等价段边界，
+                # 到边界即结束本次等待并返回策略。边界包括收入日、资源到期、
+                # Banner 开放/结束、time_window、停止条件时间与硬边界。
                 rg = {}
                 actual_duration = 0.0
                 self._check_resource_expiries(
@@ -651,9 +657,12 @@ class GachaService:
                             real_time, state, total_consumed, total_gained,
                             recorded_resource_expiries)
 
-                        # 时间窗口/生命周期按边界结算，Banner 结束快照也停在边界点。
-                        for _b in active_banners:
-                            _b._check_transitions(real_time=state.real_time)
+                        # 时间窗口/生命周期按边界结算；用当前时刻重算可用 Banner，
+                        # 否则刚刚 available_from 的 Banner 不在旧 active_banners 里，
+                        # 它的 time_window 会晚一个切点才生效。
+                        for _b in banners.values():
+                            if _b.is_available(state.real_time):
+                                _b._check_transitions(real_time=state.real_time)
                         for _bid, _bet in banner_end_times_sorted:
                             if (_bid not in recorded_banner_ends
                                     and real_time >= _bet):
@@ -665,8 +674,9 @@ class GachaService:
                                 recorded_banner_ends.add(_bid)
 
                 # ── 等待期纯时间条件评估（ISSUE-003）：仅 time_window 可能在此满足 ──
-                for b in active_banners:
-                    b._check_transitions(real_time=state.real_time)
+                for b in banners.values():
+                    if b.is_available(state.real_time):
+                        b._check_transitions(real_time=state.real_time)
 
                 # P77：资源到期结算先于 banner 快照（ISSUE-306：快照须含转换收尾结果）
                 self._check_resource_expiries(
@@ -700,6 +710,16 @@ class GachaService:
                     if banner_obj is not None:
                         banner_obj._exhaust()
                     collector.on_banner_end(bid, dict(resources), pity_state.to_dict())
+                    recorded_banner_ends.add(bid)
+
+            # 生命周期 exhaust_banner / max_draws 提前终结：在动作结束的同一时刻
+            # 补快照，不能等到名义 available_until。
+            for bid, banner_obj in banners.items():
+                if bid in recorded_banner_ends:
+                    continue
+                if banner_obj.is_exhausted:
+                    collector.on_banner_end(
+                        bid, dict(resources), pity_state.to_dict())
                     recorded_banner_ends.add(bid)
 
         state.real_time = real_time

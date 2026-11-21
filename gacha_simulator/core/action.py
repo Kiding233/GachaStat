@@ -31,6 +31,14 @@ class DrawAction(Action):
 
 @dataclass
 class WaitAction(Action):
+    """等待动作。
+
+    ``duration`` 是**上限**，不是必须等满的时长。引擎会在最近的状态等价
+    段边界（收入日、资源到期、Banner 开放/结束、time_window、停止条件时间、
+    硬边界）截断等待并返回策略；策略必须能被重复询问，不得假定单次等待
+    一定推进完整的 ``duration``。
+    """
+
     duration: float
     type: Literal['wait'] = 'wait'
 

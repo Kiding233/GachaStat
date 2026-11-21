@@ -4,7 +4,8 @@ from gacha_simulator.core.param_descriptor import ParamDescriptor
 from gacha_simulator.core.stop_condition import (
     FixedActionCountCondition, ResourceThresholdCondition,
     TargetAcquiredCondition, CompositeStopCondition, AllPoolsEndCondition,
-    NotCondition, create_stop_condition,
+    ConsecutivePoolTargetCondition, NotCondition, TimeLimitCondition,
+    create_stop_condition,
     STOP_CONDITION_REGISTRY, MAX_SIM_TIME,
 )
 from gacha_simulator.core.state import GachaState
@@ -36,6 +37,31 @@ def test_target_acquired():
     assert cond.check(state, stats) is False
     state.add_card('character_a')
     assert cond.check(state, stats) is True
+
+
+def test_next_boundary_time_conditions():
+    state = GachaState()
+    state.real_time = 10.0
+    assert TimeLimitCondition(50.0).next_boundary(state) == 50.0
+    assert AllPoolsEndCondition(80.0).next_boundary(state) == 80.0
+    assert CompositeStopCondition(
+        [TimeLimitCondition(50.0), AllPoolsEndCondition(80.0)], mode='any'
+    ).next_boundary(state) == 50.0
+    assert CompositeStopCondition(
+        [TimeLimitCondition(50.0), AllPoolsEndCondition(80.0)], mode='all'
+    ).next_boundary(state) == 80.0
+    assert NotCondition(TimeLimitCondition(50.0)).next_boundary(state) == 50.0
+
+
+def test_next_boundary_consecutive_pool_target():
+    state = GachaState()
+    state.real_time = 10.0
+    cond = ConsecutivePoolTargetCondition(
+        [('p1', 0.0, 100.0), ('p2', 100.0, 200.0)],
+        {'p1': 'A', 'p2': 'B'},
+        end_time=300.0,
+    )
+    assert cond.next_boundary(state) == 100.0
 
 
 def test_composite_any():

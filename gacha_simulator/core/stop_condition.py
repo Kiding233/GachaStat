@@ -137,6 +137,15 @@ class ConsecutivePoolTargetCondition(StopCondition):
                 return True
         return False
 
+    def next_boundary(self, state: 'GachaState') -> Optional[float]:
+        candidates = [
+            end for _pool_id, _start, end in self.pool_schedules
+            if end > state.real_time
+        ]
+        if self.end_time is not None and self.end_time > state.real_time:
+            candidates.append(self.end_time)
+        return min(candidates) if candidates else None
+
     def description(self) -> str:
         return "资源耗尽或连续池目标未达成"
 
@@ -160,6 +169,9 @@ class CompositeStopCondition(StopCondition):
             return all(c.check(state, stats) for c in self.conditions)
 
     def next_boundary(self, state: 'GachaState') -> Optional[float]:
+        # any: 最早可能成立的子条件边界；all: 最晚的子条件边界。
+        # 这里返回的是“唤醒检查点”，不是“复合条件首次成立的精确时刻”；
+        # 含否定节点或会随时间变假的条件时，精确性不成立。
         boundaries = [
             b for b in (c.next_boundary(state) for c in self.conditions)
             if b is not None
@@ -185,6 +197,11 @@ class NotCondition(StopCondition):
 
     def check(self, state: 'GachaState', stats: 'SimulationStats') -> bool:
         return not self.child.check(state, stats)
+
+    def next_boundary(self, state: 'GachaState') -> Optional[float]:
+        # 否定节点在子条件的时间边界处翻转；边界只用于唤醒检查，
+        # 不保证“该时刻复合条件一定成立”。
+        return self.child.next_boundary(state)
 
     def description(self) -> str:
         # StopCondition.description 是抽象方法，且 CompositeStopCondition.description

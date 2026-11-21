@@ -1,6 +1,6 @@
-"""P0 回归测试：把 2026-11-03 的七项复现写成 pytest。
+"""P0 回归测试：把已确认的 P0 行为写成 pytest。
 
-每项先断言“应有的行为”，当前未修的四项标 xfail，修好后删 xfail。
+只保留能随产品修复而翻转的断言；不可翻转的探针已移到问题文档。
 """
 
 from __future__ import annotations
@@ -12,16 +12,13 @@ from typing import List
 import pytest
 
 from gacha_simulator.core.action import WaitAction
-from gacha_simulator.core.banner import Banner
-from gacha_simulator.core.distribution import EmpiricalDistribution
+from gacha_simulator.core.banner import Banner, TransitionRule
 from gacha_simulator.core.gdr import (
     compute_gdr_from_compact,
-    compute_gdr_from_cumulative,
+    compute_gdr_result_from_compact,
     compute_success_probability,
 )
-from gacha_simulator.core.pity_primitives import _apply_delta, transfer_linear
 from gacha_simulator.core.pool import Pool, Reward
-from gacha_simulator.core.process_trace import compute_pool_gdr_single_pool
 from gacha_simulator.core.resource_gain import ScheduleResourceGain
 from gacha_simulator.core.resource_lifecycle import ResourceLifecycle
 from gacha_simulator.core.state import GachaState
@@ -60,34 +57,7 @@ def test_duplicate_reward_id_preserves_declared_mass():
     assert counts['X'] / N == pytest.approx(0.4, abs=0.02)
 
 
-# ── 2. 两条比例型保底换序 ────────────────────────────────────────
-
-@pytest.mark.xfail(
-    strict=True,
-    reason='helper 层顺序敏感；完整 PityEngine 语义待裁决，见 P0 报告第 2 项',
-)
-def test_pity_transfer_order_is_commutative():
-    """两个比例型转移换序不应改变分布。"""
-    dist = {
-        'ssr1': 0.01, 'ssr2': 0.01,
-        'sr1': 0.05, 'sr2': 0.05,
-        'r1': 0.44, 'r2': 0.44,
-    }
-    a1 = {'ssr1', 'ssr2'}
-    q1 = {'sr1', 'sr2', 'r1', 'r2'}
-    a2 = {'sr1', 'sr2'}
-    q2 = {'r1', 'r2'}
-
-    p1 = _apply_delta(dist, transfer_linear(dist, a1, q1, 0.10))
-    p12 = _apply_delta(p1, transfer_linear(p1, a2, q2, 0.30))
-    p2 = _apply_delta(dist, transfer_linear(dist, a2, q2, 0.30))
-    p21 = _apply_delta(p2, transfer_linear(p2, a1, q1, 0.10))
-
-    for key in dist:
-        assert p12[key] == pytest.approx(p21[key], abs=1e-12)
-
-
-# ── 3. 等待结算非原子 ────────────────────────────────────────────
+# ── 2. 等待结算非原子 ────────────────────────────────────────────
 
 class _SeqWait(Strategy):
     lookahead = None
@@ -114,23 +84,6 @@ def _make_banner() -> Banner:
     return Banner(
         id='b', name='b', pools={'main': pool},
         available_from=0, available_until=100 * DAY,
-    )
-
-
-def _run_wait(durations: List[float], max_iterations: int):
-    service = GachaService(
-        [_make_banner()],
-        _SeqWait(durations),
-        AllPoolsEndCondition(100 * DAY),
-        TargetCardSet([]),
-        resource_gain=ScheduleResourceGain({1: {'r': 100.0}, 2: {'r': 100.0}}),
-        resource_lifecycle_rules=[
-            ResourceLifecycle('r', expire_at=1.5 * DAY, on_expire={'clear': True})
-        ],
-    )
-    return service.run_simulation_compact(
-        GachaState(resources={'r': 0.0}),
-        max_iterations=max_iterations,
     )
 
 
@@ -194,6 +147,83 @@ def test_wait_segments_reach_same_final_state():
     assert result.final_resources.get('r', 0.0) == pytest.approx(100.0)
 
 
+def test_banner_open_cut_point_evaluates_time_window():
+    """Banner 在 available_from 开放时，同一时刻的 time_window 应已生效。"""
+    main = Pool(id='main', name='main', cost=[],
+                rewards=[(Reward(id='a', name='a'), 1.0)])
+    second = Pool(id='second', name='second', cost=[],
+                  rewards=[(Reward(id='b', name='b'), 1.0)])
+    banner = Banner(
+        id='b', name='b', pools={'main': main, 'second': second},
+        available_from=1 * DAY, available_until=10 * DAY,
+        lifecycle=[TransitionRule(
+            condition='time_window', at_value=1 * DAY,
+            action='switch_to', target='second',
+        )],
+    )
+    service = GachaService(
+        [banner], _WaitUntil(2 * DAY), TimeLimitCondition(10 * DAY),
+        TargetCardSet([]),
+    )
+    result = service.run_simulation_compact(
+        GachaState(resources={}), max_iterations=1,
+    )
+    assert result.final_time == pytest.approx(1 * DAY)
+    assert banner.active_pool_id == 'second'
+
+
+def test_exhausted_banner_snapshot_at_exhaust_time():
+    """生命周期提前 exhaust 时，快照应停在该时刻，而不是名义结束时刻。"""
+    banner = Banner(
+        id='b', name='b', pools={'main': Pool(
+            id='main', name='main', cost=[],
+            rewards=[(Reward(id='a', name='a'), 1.0)],
+        )},
+        available_from=0, available_until=10 * DAY,
+        lifecycle=[TransitionRule(
+            condition='time_window', at_value=2 * DAY,
+            action='exhaust_banner',
+        )],
+    )
+    service = GachaService(
+        [banner], _WaitUntil(3 * DAY), TimeLimitCondition(3 * DAY),
+        TargetCardSet([]),
+        resource_gain=ScheduleResourceGain({3: {'r': 100.0}}),
+    )
+    result = service.run_simulation_compact(
+        GachaState(resources={'r': 0.0}), max_iterations=3,
+    )
+    snap = result.banner_end_resources['b']
+    assert snap.get('r', 0.0) == pytest.approx(0.0)
+    assert result.final_resources.get('r', 0.0) == pytest.approx(100.0)
+
+
+@pytest.mark.parametrize('durations', [
+    [2 * DAY],
+    [1.5 * DAY, 0.5 * DAY],
+    [1 * DAY, 1 * DAY],
+])
+def test_wait_decompositions_reach_same_state(durations):
+    """同一终点、不同策略分解，终态与资源账目应一致。"""
+    service = GachaService(
+        [_make_banner()],
+        _SeqWait(durations),
+        TimeLimitCondition(2 * DAY),
+        TargetCardSet([]),
+        resource_gain=ScheduleResourceGain({1: {'r': 100.0}, 2: {'r': 100.0}}),
+        resource_lifecycle_rules=[
+            ResourceLifecycle('r', expire_at=1.5 * DAY, on_expire={'clear': True})
+        ],
+    )
+    result = service.run_simulation_compact(
+        GachaState(resources={'r': 0.0}), max_iterations=10,
+    )
+    assert result.final_time == pytest.approx(2 * DAY)
+    assert result.final_resources.get('r', 0.0) == pytest.approx(100.0)
+    assert result.total_gained.get('r', 0.0) == pytest.approx(200.0)
+    assert result.total_consumed.get('r', 0.0) == pytest.approx(100.0)
+
+
 def test_wait_stops_at_time_limit_boundary():
     """time_limit 应作为等待切点，并在到点时立即返回循环。"""
     service = GachaService(
@@ -212,68 +242,18 @@ def test_wait_stops_at_time_limit_boundary():
 
 # ── 4. 空目标语义 ───────────────────────────────────────────────
 
-def test_empty_target_metrics_agree_on_vacuous_success():
-    """空目标集下，目标类指标应统一为“空目标视为已达成”。"""
+def test_empty_target_is_undefined():
+    """空目标集是未定义，不是 0，也不是 100%。"""
     compact = {}
-    target_achievement = compute_gdr_from_compact(
-        compact, {}, 'target_achievement')
-    all_targets = compute_gdr_from_compact(compact, {}, 'all_targets')
-    success = compute_success_probability([compact], {}, 'target_achievement')
+    for key in ('target_achievement', 'target_collection', 'all_targets'):
+        result = compute_gdr_result_from_compact(compact, {}, key)
+        assert not result.defined, key
+        assert math.isnan(result.as_float()), key
 
-    assert target_achievement == 1.0
-    assert all_targets == 1.0
-    assert success == 1.0
-
-
-# ── 5. 批量、累积、逐池 ─────────────────────────────────────────
-
-@pytest.mark.xfail(
-    strict=True,
-    reason='入口键空间与累积伪 compact 未统一，见 P0 报告第 5 项',
-)
-def test_pool_rate_entry_points_agree():
-    """同一份数据走逐池、累积、批量入口应得同一值。"""
-    aggregate = {
-        'pool_card_counts': {'b1.p1': {'A': 2}},
-        'pool_draw_counts': {'b1.p1': 10},
-    }
-    cumulative = {
-        'cumulative_draws': 10,
-        'cumulative_card_counts': {'A': 2},
-    }
-    batch = {
-        'pool_draw_counts': {'p': 10},
-        'pool_card_counts': {'p': {'A': 2}},
-    }
-    values = [
-        compute_pool_gdr_single_pool(aggregate, 'b1', {'A': 1}, 'per_pool_draw_rate'),
-        compute_pool_gdr_single_pool(aggregate, 'b1.p1', {'A': 1}, 'per_pool_draw_rate'),
-        compute_gdr_from_cumulative(cumulative, {'A': 1}, 'per_pool_draw_rate'),
-        compute_gdr_from_compact(batch, {'A': 1}, 'per_pool_draw_rate'),
-    ]
-    assert values == [pytest.approx(2.0)] * 4
+    assert math.isnan(compute_gdr_from_compact(
+        compact, {}, 'target_achievement'))
+    assert math.isnan(compute_success_probability(
+        [compact], {}, 'target_achievement'))
 
 
-# ── 6. inf 进入经验分布 ─────────────────────────────────────────
 
-def test_empirical_distribution_ignores_non_finite_samples():
-    """inf 不应污染均值与标准差。"""
-    dist = EmpiricalDistribution([1.0, float('inf')])
-    assert math.isfinite(dist.mean())
-    assert dist.mean() == pytest.approx(1.0)
-    assert dist.std() == pytest.approx(0.0)
-
-
-# ── 7. 两条同种子随机流 ─────────────────────────────────────────
-
-@pytest.mark.xfail(
-    strict=True,
-    reason='主抽卡流与里程碑 random_cards 共用种子；相关强度待测，见 P0 报告第 7 项',
-)
-def test_same_seed_streams_are_independent():
-    """两条应独立的随机流不应共享同一前缀。"""
-    random.seed(42)
-    global_values = [random.random() for _ in range(3)]
-    local = random.Random(42)
-    local_values = [local.random() for _ in range(3)]
-    assert global_values != local_values

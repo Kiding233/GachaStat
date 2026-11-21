@@ -10,6 +10,31 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+@dataclass(frozen=True)
+class GDRResult:
+    """GDR 求值结果。
+
+    ``defined=False`` 表示该 GDR 在当前输入上没有定义（空目标、零分母等），
+    不是 0，也不是 1，更不是 inf。``value`` 只在 ``defined=True`` 时有意义。
+    """
+
+    defined: bool
+    value: Optional[float] = None
+    reason: str = ''
+
+    @classmethod
+    def ok(cls, value: float, reason: str = '') -> 'GDRResult':
+        return cls(defined=True, value=float(value), reason=reason)
+
+    @classmethod
+    def undefined(cls, reason: str) -> 'GDRResult':
+        return cls(defined=False, value=None, reason=reason)
+
+    def as_float(self) -> float:
+        """兼容旧 float API：未定义返回 NaN，调用方必须显式处理。"""
+        return self.value if self.defined and self.value is not None else float('nan')
+
+
 @dataclass
 class GDRContext:
     target_specs: Dict[str, int]
@@ -55,9 +80,8 @@ def _holding(compact, cid: str) -> int:
 def _gdr_target_achievement(compact, target_specs, **kwargs):
     total = sum(target_specs.values())
     if total == 0:
-        # 空目标集按空真约定视为“全部已达成”，与 all_targets 一致；
-        # 此前返回 0.0，同一空目标在 target_achievement 与 all_targets 之间相反。
-        return 1.0
+        # 兼容旧 float 入口；定义域判断由 compute_gdr_result 的 wrapper 负责。
+        return 0.0
     achieved = sum(min(_holding(compact, cid), qty) for cid, qty in target_specs.items())
     return achieved / total
 
@@ -65,8 +89,8 @@ def _gdr_target_achievement(compact, target_specs, **kwargs):
 def _gdr_target_collection(compact, target_specs, **kwargs):
     total_kinds = len(target_specs)
     if total_kinds == 0:
-        # 与 target_achievement / all_targets 的空目标约定一致。
-        return 1.0
+        # 兼容旧 float 入口；定义域判断由 compute_gdr_result 的 wrapper 负责。
+        return 0.0
     collected = sum(1 for cid in target_specs if _holding(compact, cid) > 0)
     return collected / total_kinds
 
@@ -340,6 +364,78 @@ def _gdr_weighted_satisfaction_obtainable(compact, target_specs, store=None,
                                        **kwargs)
 
 
+def _gdr_target_achievement_result(compact, target_specs, **kwargs):
+    if not target_specs:
+        return GDRResult.undefined('empty target_specs')
+    return GDRResult.ok(_gdr_target_achievement(compact, target_specs, **kwargs))
+
+
+def _gdr_target_collection_result(compact, target_specs, **kwargs):
+    if not target_specs:
+        return GDRResult.undefined('empty target_specs')
+    return GDRResult.ok(_gdr_target_collection(compact, target_specs, **kwargs))
+
+
+def _gdr_all_targets_result(compact, target_specs, **kwargs):
+    if not target_specs:
+        return GDRResult.undefined('empty target_specs')
+    return GDRResult.ok(_gdr_all_targets(compact, target_specs, **kwargs))
+
+
+def _gdr_weighted_satisfaction_result(compact, target_specs, **kwargs):
+    if not target_specs:
+        return GDRResult.undefined('empty target_specs')
+    return GDRResult.ok(_gdr_weighted_satisfaction(compact, target_specs, **kwargs))
+
+
+def _gdr_target_achievement_obtainable_result(compact, target_specs, store=None, **kwargs):
+    if not target_specs:
+        return GDRResult.undefined('empty target_specs')
+    final_time = (compact.get('final_time', 0)
+                  if isinstance(compact, dict)
+                  else getattr(compact, 'final_time', 0))
+    obtainable = filter_target_specs_by_obtainable(target_specs, store, final_time)
+    if not obtainable:
+        return GDRResult.ok(0.0, reason='zero obtainable targets')
+    return GDRResult.ok(_gdr_target_achievement(compact, obtainable, **kwargs))
+
+
+def _gdr_target_collection_obtainable_result(compact, target_specs, store=None, **kwargs):
+    if not target_specs:
+        return GDRResult.undefined('empty target_specs')
+    final_time = (compact.get('final_time', 0)
+                  if isinstance(compact, dict)
+                  else getattr(compact, 'final_time', 0))
+    obtainable = filter_target_specs_by_obtainable(target_specs, store, final_time)
+    if not obtainable:
+        return GDRResult.ok(0.0, reason='zero obtainable targets')
+    return GDRResult.ok(_gdr_target_collection(compact, obtainable, **kwargs))
+
+
+def _gdr_all_targets_obtainable_result(compact, target_specs, store=None, **kwargs):
+    if not target_specs:
+        return GDRResult.undefined('empty target_specs')
+    final_time = (compact.get('final_time', 0)
+                  if isinstance(compact, dict)
+                  else getattr(compact, 'final_time', 0))
+    obtainable = filter_target_specs_by_obtainable(target_specs, store, final_time)
+    if not obtainable:
+        return GDRResult.ok(0.0, reason='zero obtainable targets')
+    return GDRResult.ok(_gdr_all_targets(compact, obtainable, **kwargs))
+
+
+def _gdr_weighted_satisfaction_obtainable_result(compact, target_specs, store=None, **kwargs):
+    if not target_specs:
+        return GDRResult.undefined('empty target_specs')
+    final_time = (compact.get('final_time', 0)
+                  if isinstance(compact, dict)
+                  else getattr(compact, 'final_time', 0))
+    obtainable = filter_target_specs_by_obtainable(target_specs, store, final_time)
+    if not obtainable:
+        return GDRResult.ok(0.0, reason='zero obtainable targets')
+    return GDRResult.ok(_gdr_weighted_satisfaction(compact, obtainable, **kwargs))
+
+
 class GDRDefinition(NamedTuple):
     key: str
     display_name: str
@@ -352,6 +448,7 @@ class GDRDefinition(NamedTuple):
     lower_is_better: bool = False
     compatible_with_min_resource: bool = True
     needs_store: bool = False
+    compute_result_from_compact: Optional[Callable[..., GDRResult]] = None
 
 
 UNIFIED_GDR_REGISTRY: Dict[str, GDRDefinition] = {
@@ -360,6 +457,7 @@ UNIFIED_GDR_REGISTRY: Dict[str, GDRDefinition] = {
         display_name='简单目标达成率',
         default_threshold=1.0,
         compute_from_compact=_gdr_target_achievement,
+        compute_result_from_compact=_gdr_target_achievement_result,
     ),
     # P62 可达变体 —— 分母仅含模拟期间池子已开放的目标卡
     'target_achievement_obtainable': GDRDefinition(
@@ -367,6 +465,7 @@ UNIFIED_GDR_REGISTRY: Dict[str, GDRDefinition] = {
         display_name='简单目标达成率（可达）',
         default_threshold=1.0,
         compute_from_compact=_gdr_target_achievement_obtainable,
+        compute_result_from_compact=_gdr_target_achievement_obtainable_result,
         needs_store=True,
     ),
     'target_collection': GDRDefinition(
@@ -374,12 +473,14 @@ UNIFIED_GDR_REGISTRY: Dict[str, GDRDefinition] = {
         display_name='目标卡收集率',
         default_threshold=1.0,
         compute_from_compact=_gdr_target_collection,
+        compute_result_from_compact=_gdr_target_collection_result,
     ),
     'target_collection_obtainable': GDRDefinition(
         key='target_collection_obtainable',
         display_name='目标卡收集率（可达）',
         default_threshold=1.0,
         compute_from_compact=_gdr_target_collection_obtainable,
+        compute_result_from_compact=_gdr_target_collection_obtainable_result,
         needs_store=True,
     ),
     'all_targets': GDRDefinition(
@@ -387,12 +488,14 @@ UNIFIED_GDR_REGISTRY: Dict[str, GDRDefinition] = {
         display_name='抽出全部目标卡',
         default_threshold=1.0,
         compute_from_compact=_gdr_all_targets,
+        compute_result_from_compact=_gdr_all_targets_result,
     ),
     'all_targets_obtainable': GDRDefinition(
         key='all_targets_obtainable',
         display_name='抽出全部目标卡（可达）',
         default_threshold=1.0,
         compute_from_compact=_gdr_all_targets_obtainable,
+        compute_result_from_compact=_gdr_all_targets_obtainable_result,
         needs_store=True,
     ),
     'ssr_collection': GDRDefinition(
@@ -475,6 +578,7 @@ UNIFIED_GDR_REGISTRY: Dict[str, GDRDefinition] = {
         display_name='加权满意度',
         default_threshold=0.0,
         compute_from_compact=_gdr_weighted_satisfaction,
+        compute_result_from_compact=_gdr_weighted_satisfaction_result,
         needs_weights='desire+miss_cost',
         category='weighted',
     ),
@@ -483,6 +587,7 @@ UNIFIED_GDR_REGISTRY: Dict[str, GDRDefinition] = {
         display_name='加权满意度（可达）',
         default_threshold=0.0,
         compute_from_compact=_gdr_weighted_satisfaction_obtainable,
+        compute_result_from_compact=_gdr_weighted_satisfaction_obtainable_result,
         needs_weights='desire+miss_cost',
         category='weighted',
         needs_store=True,
@@ -614,6 +719,47 @@ def register_gdr(definition: GDRDefinition, *, overwrite: bool = False) -> None:
     UNIFIED_GDR_REGISTRY[definition.key] = definition
 
 
+def compute_gdr_result_from_compact(
+    compact: Union[Dict[str, Any], CompactResult],
+    target_specs: Dict[str, int],
+    gdr_key: str = 'target_achievement',
+    desire_weights: Dict[str, float] = None,
+    miss_cost_weights: Dict[str, float] = None,
+    card_value_weights: Dict[str, float] = None,
+    ssr_ids: Set[str] = None,
+    weapon_character_map: Dict[str, str] = None,
+    store: 'ConfigStore' = None,
+    **gdr_kwargs,
+) -> GDRResult:
+    """带定义域的 GDR 求值入口。旧 float 入口是它的 ``as_float()``。"""
+    _, resource_id = parse_gdr_key(gdr_key)
+    defn = resolve_gdr_definition(gdr_key)
+    if defn is None:
+        return GDRResult.undefined(f'unknown gdr key: {gdr_key}')
+    gdr_kwargs.pop('resource_id', None)  # 防冲突：解析值优先
+
+    # P62: needs_store 校验缺失时的可观测性提示
+    if getattr(defn, 'needs_store', False) and store is None:
+        logger.debug('GDR %s 需要 store 参数但未传入，回退至全量 target_specs（非可达过滤）', gdr_key)
+
+    # P62: 过滤由 wrapper 函数自行执行，此处仅透传 store
+    kwargs = dict(
+        target_specs=target_specs,
+        desire_weights=desire_weights,
+        miss_cost_weights=miss_cost_weights,
+        card_value_weights=card_value_weights,
+        ssr_ids=ssr_ids,
+        weapon_character_map=weapon_character_map,
+        resource_id=resource_id,
+        store=store,
+        **gdr_kwargs,
+    )
+    result_fn = getattr(defn, 'compute_result_from_compact', None)
+    if result_fn is not None:
+        return result_fn(compact, **kwargs)
+    return GDRResult.ok(defn.compute_from_compact(compact, **kwargs))
+
+
 def compute_gdr_from_compact(
     compact: Union[Dict[str, Any], CompactResult],
     target_specs: Dict[str, int],
@@ -626,29 +772,19 @@ def compute_gdr_from_compact(
     store: 'ConfigStore' = None,
     **gdr_kwargs,
 ) -> float:
-    _, resource_id = parse_gdr_key(gdr_key)
-    defn = resolve_gdr_definition(gdr_key)
-    if defn is None:
-        return 0.0
-    gdr_kwargs.pop('resource_id', None)  # 防冲突：解析值优先
-
-    # P62: needs_store 校验缺失时的可观测性提示
-    if getattr(defn, 'needs_store', False) and store is None:
-        logger.debug('GDR %s 需要 store 参数但未传入，回退至全量 target_specs（非可达过滤）', gdr_key)
-
-    # P62: 过滤由 wrapper 函数自行执行，此处仅透传 store
-    return defn.compute_from_compact(
+    """旧 float 入口：未定义返回 NaN；需要区分定义域时改用 result 入口。"""
+    return compute_gdr_result_from_compact(
         compact,
-        target_specs=target_specs,
-        desire_weights=desire_weights,
-        miss_cost_weights=miss_cost_weights,
-        card_value_weights=card_value_weights,
-        ssr_ids=ssr_ids,
-        weapon_character_map=weapon_character_map,
-        resource_id=resource_id,
+        target_specs,
+        gdr_key,
+        desire_weights,
+        miss_cost_weights,
+        card_value_weights,
+        ssr_ids,
+        weapon_character_map,
         store=store,
         **gdr_kwargs,
-    )
+    ).as_float()
 
 
 class GDRCalculator:
@@ -679,8 +815,8 @@ class GDRCalculator:
             self.gdr_threshold = gdr_threshold
         self.lower_is_better = defn.lower_is_better if defn else False
 
-    def compute_gdr(self, compact_or_aggregate):
-        return compute_gdr_from_compact(
+    def compute_gdr_result(self, compact_or_aggregate) -> GDRResult:
+        return compute_gdr_result_from_compact(
             compact_or_aggregate,
             target_specs=self.target_specs,
             gdr_key=self.gdr_key,
@@ -692,8 +828,14 @@ class GDRCalculator:
             store=self.store,
         )
 
+    def compute_gdr(self, compact_or_aggregate):
+        return self.compute_gdr_result(compact_or_aggregate).as_float()
+
     def is_success(self, compact_or_aggregate):
-        val = self.compute_gdr(compact_or_aggregate)
+        result = self.compute_gdr_result(compact_or_aggregate)
+        if not result.defined:
+            return False
+        val = result.value
         if self.lower_is_better:
             return val <= self.gdr_threshold
         return val >= self.gdr_threshold
@@ -746,19 +888,20 @@ def compute_success_probability(
     valid = [h for h in histories if h is not None]
     if not valid:
         return 0.0
-    total_needed = sum(target_specs.values())
-    if total_needed == 0 and gdr_key == 'target_achievement':
-        return 1.0
     defn = resolve_gdr_definition(gdr_key)
     lower_is_better = defn.lower_is_better if defn else False
     success_count = 0
     for h in valid:
-        val = compute_gdr_from_compact(
+        result = compute_gdr_result_from_compact(
             h, target_specs, gdr_key,
             desire_weights, miss_cost_weights, card_value_weights,
             ssr_ids, weapon_character_map,
             store=store,
         )
+        if not result.defined:
+            # 未定义既不算成功，也不算失败；整批成功率因此未定义。
+            return float('nan')
+        val = result.value
         if lower_is_better:
             if val <= gdr_threshold:
                 success_count += 1

@@ -225,7 +225,9 @@ EVENT_WAIT_CAP = 86400  # 等待粒度硬上限（一天）
 
 
 def next_event_wait(ctx: StrategyContext) -> float:
-    """返回推进到下一事件所需的等待秒数。
+    """返回推进到下一事件所需的等待秒数（等待动作的上限）。
+
+    引擎仍可能在更近的状态边界截断该等待；本 helper 只负责给出上限。
 
     **返回 float 时长（秒），不是 Action。** 调用点一律写作
     ``return WaitAction(duration=next_event_wait(ctx))``——「helper 产数值 /

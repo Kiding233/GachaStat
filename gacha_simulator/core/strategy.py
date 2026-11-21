@@ -6,6 +6,7 @@ from typing import Any, List, Optional, Dict, Set, TYPE_CHECKING
 import logging
 
 from .action import Action
+from .pool import probabilities_by_reward_id
 from .schedule import PoolSchedule
 from .target_card import TargetCardSet
 
@@ -176,7 +177,7 @@ class StrategyContext:
             pool = next((p for p in self.current_pools if p.id == pool_id), None)
         if pool is None or pool.is_exchange:
             return {}
-        probs = {r.id: p for r, p in pool.rewards}
+        probs = probabilities_by_reward_id(pool.rewards)
         # P64 S9-2（§3.10.2，通道 B）：本通道**完全绕过 `Banner.draw`**，故必须
         # 自行填 `sim`：`StrategyContext` 持有 `GachaState`（`self.state`），
         # 视图由它就地自产，与通道 A 共用同一 `GachaState` 源（§六 的「两通道必须

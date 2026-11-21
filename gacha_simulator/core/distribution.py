@@ -26,9 +26,12 @@ class JointSamples:
 
 class EmpiricalDistribution:
     def __init__(self, samples: List[float]):
-        self._sorted = sorted(samples)
-        self._samples = list(samples)
-        self._n = len(samples)
+        # 非有限值（inf / nan）不是样本，不能进入均值与标准差；否则
+        # 一个 inf 就会让整条分布失效。过滤而不是静默保留。
+        clean = [float(x) for x in samples if math.isfinite(float(x))]
+        self._sorted = sorted(clean)
+        self._samples = list(clean)
+        self._n = len(clean)
         self._evt_lower = None  # 下尾 GPD 拟合缓存 (ξ, β, threshold_Y, phi)
         self._evt_upper = None  # 上尾 GPD 拟合缓存 (ξ, β, threshold, phi)
         self._distinct_count = None  # 不同取值数（惰性计算 + 缓存），用于退化检测

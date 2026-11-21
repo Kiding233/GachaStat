@@ -138,6 +138,18 @@ class Reward:
     extra_info: Dict[str, Any] = field(default_factory=dict)
 
 
+def probabilities_by_reward_id(
+    rewards: List[Tuple[Reward, float]],
+) -> Dict[str, float]:
+    """按 reward.id 聚合概率；同一 id 的多行相加，而不是后者覆盖前者。"""
+    probabilities: Dict[str, float] = {}
+    for reward, probability in rewards:
+        probabilities[reward.id] = (
+            probabilities.get(reward.id, 0.0) + probability
+        )
+    return probabilities
+
+
 @dataclass
 class Pool:
     """Banner 内部的独立抽取单元——自包含，不引用外部。

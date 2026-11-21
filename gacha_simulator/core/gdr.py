@@ -55,7 +55,9 @@ def _holding(compact, cid: str) -> int:
 def _gdr_target_achievement(compact, target_specs, **kwargs):
     total = sum(target_specs.values())
     if total == 0:
-        return 0.0
+        # 空目标集按空真约定视为“全部已达成”，与 all_targets 一致；
+        # 此前返回 0.0，同一空目标在 target_achievement 与 all_targets 之间相反。
+        return 1.0
     achieved = sum(min(_holding(compact, cid), qty) for cid, qty in target_specs.items())
     return achieved / total
 
@@ -63,7 +65,8 @@ def _gdr_target_achievement(compact, target_specs, **kwargs):
 def _gdr_target_collection(compact, target_specs, **kwargs):
     total_kinds = len(target_specs)
     if total_kinds == 0:
-        return 0.0
+        # 与 target_achievement / all_targets 的空目标约定一致。
+        return 1.0
     collected = sum(1 for cid in target_specs if _holding(compact, cid) > 0)
     return collected / total_kinds
 
@@ -301,6 +304,10 @@ def _gdr_target_achievement_obtainable(compact, target_specs, store=None, **kwar
     """简单目标达成率（可达）——分母仅含模拟期间池子已开放的目标卡。"""
     final_time = compact.get('final_time', 0) if isinstance(compact, dict) else getattr(compact, 'final_time', 0)
     obtainable = filter_target_specs_by_obtainable(target_specs, store, final_time)
+    if not obtainable:
+        # 可达集为空与“目标集为空”不同：没有可达目标时，达成率按 0.0 登记
+        # （P62 的零可达约定），不能套用非可达版的空真 1.0。
+        return 0.0
     return _gdr_target_achievement(compact, obtainable, **kwargs)
 
 
@@ -308,6 +315,8 @@ def _gdr_target_collection_obtainable(compact, target_specs, store=None, **kwarg
     """目标卡收集率（可达）——分母仅含可达目标卡种类数。"""
     final_time = compact.get('final_time', 0) if isinstance(compact, dict) else getattr(compact, 'final_time', 0)
     obtainable = filter_target_specs_by_obtainable(target_specs, store, final_time)
+    if not obtainable:
+        return 0.0
     return _gdr_target_collection(compact, obtainable, **kwargs)
 
 
@@ -315,6 +324,8 @@ def _gdr_all_targets_obtainable(compact, target_specs, store=None, **kwargs):
     """抽出全部目标卡（可达）——判定域仅含可达目标卡。"""
     final_time = compact.get('final_time', 0) if isinstance(compact, dict) else getattr(compact, 'final_time', 0)
     obtainable = filter_target_specs_by_obtainable(target_specs, store, final_time)
+    if not obtainable:
+        return 0.0
     return _gdr_all_targets(compact, obtainable, **kwargs)
 
 

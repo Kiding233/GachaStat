@@ -13,6 +13,8 @@ TransitionRule 描述，边缘触发（edge-triggered），由 after_draw 事件
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Set
 
+from .pool import probabilities_by_reward_id
+
 DAY = 86400
 
 
@@ -215,7 +217,7 @@ class Banner:
         pool_key = self._pool_key_of(pool)
         qualified_key = f"{self.id}.{pool_key}"
 
-        probabilities = {r.id: p for r, p in pool.rewards}
+        probabilities = probabilities_by_reward_id(pool.rewards)
         pity_triggered = False
         triggered_pity_name = None
         featured_hit = False

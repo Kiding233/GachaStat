@@ -83,6 +83,9 @@ def env_and_targets():
 
     load_plugin_strategies()
     store = load_toml(CONFIG)
+    # 与 golden 固化脚本使用同一模拟起始日；否则 monthly_day 收入会随墙上
+    # 日期移动，final_resources 在非 2026-09-12 的日期与基线差 50。
+    store.sim_start_date = '2026-09-12'
     env = SimulationEnvBuilder.from_config_store(store)
     specs = {tc.card_id: tc.quantity for tc in store.target_cards}
     return store, env, _build_target_set(env.card_defs, specs)

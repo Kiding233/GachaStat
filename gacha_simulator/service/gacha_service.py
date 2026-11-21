@@ -599,17 +599,41 @@ class GachaService:
                 # `ScheduleResourceGain.compute` 用 `state.real_time` 作区间起点、再加
                 # `elapsed_time` 作终点；此前先推进 `state.real_time` 再 compute，区间整体
                 # 后移一个 duration（实测：0 点等 9.5 天、每日 100，得 0 而非 900）。
+                #
+                # 2026-11-22（P0-3）：一次等待按资源到期时刻切分，逐段计收益、结算到期。
+                # 否则“等 2 天”和“等 1.5+0.5 天”会在到期点前后给出不同终值。
                 rg = {}
-                if _resource_gain:
-                    rg = _resource_gain.compute(action.duration, state)
-                    for k, v in rg.items():
-                        resources[k] = resources.get(k, 0) + v
-                    for k, v in rg.items():
-                        total_gained[k] = total_gained.get(k, 0) + v
-                        _pending_wait_gains[k] = _pending_wait_gains.get(k, 0) + v
-
-                real_time += action.duration
-                state.real_time = real_time
+                remaining = action.duration
+                self._check_resource_expiries(
+                    real_time, state, total_consumed, total_gained,
+                    recorded_resource_expiries)
+                while remaining > 0:
+                    next_expiry = next(
+                        (ret for rid, ret in self.resource_expiry_times_sorted
+                         if rid not in recorded_resource_expiries and ret > real_time),
+                        None,
+                    )
+                    step = (remaining if next_expiry is None
+                            else min(remaining, next_expiry - real_time))
+                    if step <= 0:
+                        self._check_resource_expiries(
+                            real_time, state, total_consumed, total_gained,
+                            recorded_resource_expiries)
+                        continue
+                    if _resource_gain:
+                        rg_step = _resource_gain.compute(step, state)
+                        for k, v in rg_step.items():
+                            resources[k] = resources.get(k, 0) + v
+                            total_gained[k] = total_gained.get(k, 0) + v
+                            _pending_wait_gains[k] = (
+                                _pending_wait_gains.get(k, 0) + v)
+                            rg[k] = rg.get(k, 0) + v
+                    real_time += step
+                    state.real_time = real_time
+                    self._check_resource_expiries(
+                        real_time, state, total_consumed, total_gained,
+                        recorded_resource_expiries)
+                    remaining -= step
 
                 # ── 等待期纯时间条件评估（ISSUE-003）：仅 time_window 可能在此满足 ──
                 for b in active_banners:

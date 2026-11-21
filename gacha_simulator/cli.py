@@ -420,8 +420,11 @@ def main():
     # quantity=3 抽满即显示 200%，超抽到 5 显示 300%），后者封顶 100%。
     # 注册表是本项目 GDR 的中央定义，快统计不应另立第三个算式，故**直接调它的函数**
     # 而不是重抄表达式；显示名同样取它的 display_name，杜绝「同一量两处两个名字」。
-    # 未配目标卡时 target_specs 为空，函数按定义返回 0.0 —— 与 GUI / WebUI 同口径。
-    from gacha_simulator.core.gdr import UNIFIED_GDR_REGISTRY as _GDR_REG
+    # 未配目标卡时 target_specs 为空，GDR 未定义；旧 float 入口返回 NaN。
+    from gacha_simulator.core.gdr import (
+        UNIFIED_GDR_REGISTRY as _GDR_REG,
+        compute_gdr_result_from_compact as _compute_gdr_result,
+    )
     _GDR_ACH = _GDR_REG['target_achievement']
     target_specs_for_stat = _cli_target_specs(store)
 
@@ -439,7 +442,8 @@ def main():
         total_draws.append(draws)
         cc = r.get('card_counts', {})
         ssr_counts.append(sum(cc.get(sid, 0) for sid in ssr_ids))
-        gdr_percents.append(_GDR_ACH.compute_from_compact(r, target_specs_for_stat) * 100)
+        _gdr = _compute_gdr_result(r, target_specs_for_stat, 'target_achievement')
+        gdr_percents.append(_gdr.value * 100 if _gdr.defined else float('nan'))
 
     import numpy as np
 

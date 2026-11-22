@@ -66,6 +66,8 @@ class GDRBatchResult:
     @classmethod
     def ok(cls, values, reasons=()) -> 'GDRBatchResult':
         vals = tuple(float(v) for v in values)
+        if not vals:
+            return cls.undefined(0, 0, 0, reason='empty batch')
         for v in vals:
             if not math.isfinite(v):
                 raise ValueError(f'GDRBatchResult.ok requires finite values, got {v!r}')
@@ -111,7 +113,11 @@ class GDRSuccessResult:
 
     @classmethod
     def ok(cls, n_total: int, n_success: int, reasons=()) -> 'GDRSuccessResult':
-        if n_total <= 0:
+        if n_total < 0 or n_success < 0 or n_success > n_total:
+            raise ValueError(
+                f'invalid success counts: n_success={n_success}, n_total={n_total}'
+            )
+        if n_total == 0:
             return cls.undefined(0, 0, 0, reasons=reasons, reason='empty batch')
         return cls(
             defined=True,
@@ -183,26 +189,42 @@ def _holding(compact, cid: str) -> int:
             + int(compact.get('card_counts', {}).get(cid, 0) or 0))
 
 
+def _resource_id_known(compact, resource_id: str) -> bool:
+    """资源 key 是否在样本里出现过；用于区分“零余额”与“资源 key 拼错”。"""
+    for section in ('final_resources', 'total_consumed', 'total_gained',
+                    'initial_resources'):
+        values = compact.get(section, {})
+        if isinstance(values, dict) and resource_id in values:
+            return True
+    return False
+
+
+def _positive_targets(target_specs):
+    return {cid: qty for cid, qty in target_specs.items() if qty > 0}
+
+
 def _gdr_target_achievement(compact, target_specs, **kwargs):
-    total = sum(target_specs.values())
+    positive = _positive_targets(target_specs)
+    total = sum(positive.values())
     if total == 0:
         # 兼容旧 float 入口；定义域判断由 compute_gdr_result 的 wrapper 负责。
         return 0.0
-    achieved = sum(min(_holding(compact, cid), qty) for cid, qty in target_specs.items())
+    achieved = sum(min(_holding(compact, cid), qty) for cid, qty in positive.items())
     return achieved / total
 
 
 def _gdr_target_collection(compact, target_specs, **kwargs):
-    total_kinds = len(target_specs)
+    positive = _positive_targets(target_specs)
+    total_kinds = len(positive)
     if total_kinds == 0:
         # 兼容旧 float 入口；定义域判断由 compute_gdr_result 的 wrapper 负责。
         return 0.0
-    collected = sum(1 for cid in target_specs if _holding(compact, cid) > 0)
+    collected = sum(1 for cid in positive if _holding(compact, cid) > 0)
     return collected / total_kinds
 
 
 def _gdr_all_targets(compact, target_specs, **kwargs):
-    for cid, qty in target_specs.items():
+    for cid, qty in _positive_targets(target_specs).items():
         if _holding(compact, cid) < qty:
             return 0.0
     return 1.0
@@ -331,12 +353,7 @@ def _gdr_resource_per_card(compact, target_specs, **kw):
         for cid, qty in target_specs.items()
     )
     if obtained <= 0:
-        logger.warning(
-            "resource_per_card: obtained=%d <= 0, returning inf "
-            "(零获得——目标卡片在模拟中完全未出现或GDR指标定义与数据不匹配)",
-            obtained,
-        )
-        return float('inf')
+        return float('nan')
     return consumed / obtained
 
 
@@ -470,20 +487,24 @@ def _gdr_weighted_satisfaction_obtainable(compact, target_specs, store=None,
                                        **kwargs)
 
 
+def _has_positive_targets(target_specs) -> bool:
+    return any(qty > 0 for qty in target_specs.values())
+
+
 def _gdr_target_achievement_result(compact, target_specs, **kwargs):
-    if not target_specs:
+    if not _has_positive_targets(target_specs):
         return GDRResult.undefined('empty target_specs')
     return GDRResult.ok(_gdr_target_achievement(compact, target_specs, **kwargs))
 
 
 def _gdr_target_collection_result(compact, target_specs, **kwargs):
-    if not target_specs:
+    if not _has_positive_targets(target_specs):
         return GDRResult.undefined('empty target_specs')
     return GDRResult.ok(_gdr_target_collection(compact, target_specs, **kwargs))
 
 
 def _gdr_all_targets_result(compact, target_specs, **kwargs):
-    if not target_specs:
+    if not _has_positive_targets(target_specs):
         return GDRResult.undefined('empty target_specs')
     return GDRResult.ok(_gdr_all_targets(compact, target_specs, **kwargs))
 
@@ -494,36 +515,42 @@ def _gdr_weighted_satisfaction_result(compact, target_specs, **kwargs):
 
 
 def _gdr_target_achievement_obtainable_result(compact, target_specs, store=None, **kwargs):
-    if not target_specs:
+    if not _has_positive_targets(target_specs):
         return GDRResult.undefined('empty target_specs')
     final_time = (compact.get('final_time', 0)
                   if isinstance(compact, dict)
                   else getattr(compact, 'final_time', 0))
-    obtainable = filter_target_specs_by_obtainable(target_specs, store, final_time)
+    obtainable = _positive_targets(
+        filter_target_specs_by_obtainable(target_specs, store, final_time)
+    )
     if not obtainable:
         return GDRResult.undefined('zero obtainable targets')
     return GDRResult.ok(_gdr_target_achievement(compact, obtainable, **kwargs))
 
 
 def _gdr_target_collection_obtainable_result(compact, target_specs, store=None, **kwargs):
-    if not target_specs:
+    if not _has_positive_targets(target_specs):
         return GDRResult.undefined('empty target_specs')
     final_time = (compact.get('final_time', 0)
                   if isinstance(compact, dict)
                   else getattr(compact, 'final_time', 0))
-    obtainable = filter_target_specs_by_obtainable(target_specs, store, final_time)
+    obtainable = _positive_targets(
+        filter_target_specs_by_obtainable(target_specs, store, final_time)
+    )
     if not obtainable:
         return GDRResult.undefined('zero obtainable targets')
     return GDRResult.ok(_gdr_target_collection(compact, obtainable, **kwargs))
 
 
 def _gdr_all_targets_obtainable_result(compact, target_specs, store=None, **kwargs):
-    if not target_specs:
+    if not _has_positive_targets(target_specs):
         return GDRResult.undefined('empty target_specs')
     final_time = (compact.get('final_time', 0)
                   if isinstance(compact, dict)
                   else getattr(compact, 'final_time', 0))
-    obtainable = filter_target_specs_by_obtainable(target_specs, store, final_time)
+    obtainable = _positive_targets(
+        filter_target_specs_by_obtainable(target_specs, store, final_time)
+    )
     if not obtainable:
         return GDRResult.undefined('zero obtainable targets')
     return GDRResult.ok(_gdr_all_targets(compact, obtainable, **kwargs))
@@ -540,6 +567,20 @@ def _gdr_weighted_satisfaction_obtainable_result(compact, target_specs, store=No
     return GDRResult.ok(_gdr_weighted_satisfaction(compact, obtainable, **kwargs))
 
 
+def _gdr_resource_remaining_result(compact, **kwargs):
+    resource_id = kwargs.get('resource_id', 'draw_resource')
+    if not _resource_id_known(compact, resource_id):
+        return GDRResult.undefined(f'unknown resource_id: {resource_id}')
+    return GDRResult.ok(_gdr_resource_remaining(compact, **kwargs))
+
+
+def _gdr_resource_consumed_result(compact, target_specs, **kwargs):
+    resource_id = kwargs.get('resource_id', 'draw_resource')
+    if not _resource_id_known(compact, resource_id):
+        return GDRResult.undefined(f'unknown resource_id: {resource_id}')
+    return GDRResult.ok(_gdr_resource_consumed(compact, target_specs, **kwargs))
+
+
 def _gdr_ssr_collection_result(compact, target_specs, ssr_ids=None, **kwargs):
     if not ssr_ids:
         return GDRResult.undefined('empty ssr_ids')
@@ -548,6 +589,8 @@ def _gdr_ssr_collection_result(compact, target_specs, ssr_ids=None, **kwargs):
 
 def _gdr_resource_efficiency_result(compact, target_specs, **kwargs):
     resource_id = kwargs.get('resource_id', 'draw_resource')
+    if not _resource_id_known(compact, resource_id):
+        return GDRResult.undefined(f'unknown resource_id: {resource_id}')
     consumed = compact.get('total_consumed', {}).get(resource_id, 0)
     if consumed <= 0:
         return GDRResult.undefined(f'zero consumed resource: {resource_id}')
@@ -555,9 +598,11 @@ def _gdr_resource_efficiency_result(compact, target_specs, **kwargs):
 
 
 def _gdr_resource_per_card_result(compact, target_specs, **kwargs):
-    if not target_specs:
+    if not _has_positive_targets(target_specs):
         return GDRResult.undefined('empty target_specs')
     resource_id = kwargs.get('resource_id', 'draw_resource')
+    if not _resource_id_known(compact, resource_id):
+        return GDRResult.undefined(f'unknown resource_id: {resource_id}')
     consumed = compact.get('total_consumed', {}).get(resource_id, 0)
     obtained = sum(
         min(compact.get('card_counts', {}).get(cid, 0), qty)
@@ -680,12 +725,14 @@ UNIFIED_GDR_REGISTRY: Dict[str, GDRDefinition] = {
         display_name='资源剩余',
         default_threshold=0.0,
         compute_from_compact=_gdr_resource_remaining,
+        compute_result_from_compact=_gdr_resource_remaining_result,
     ),
     'resource_consumed': GDRDefinition(
         key='resource_consumed',
         display_name='资源消耗',
         default_threshold=0.0,
         compute_from_compact=_gdr_resource_consumed,
+        compute_result_from_compact=_gdr_resource_consumed_result,
         lower_is_better=True,
         compatible_with_min_resource=False,
         category='resource',
@@ -975,28 +1022,36 @@ def compute_gdr_batch(
     **gdr_kwargs,
 ) -> GDRBatchResult:
     """批次门：任一样本未定义，整批标量 GDR 就未定义。"""
-    valid = [c for c in compacts if c is not None]
-    if not valid:
+    items = list(compacts)
+    if not items:
         return GDRBatchResult.undefined(0, 0, 0, reason='empty batch')
 
-    results = [
-        compute_gdr_result_from_compact(
+    results = []
+    missing = 0
+    for compact in items:
+        if compact is None:
+            missing += 1
+            results.append(None)
+            continue
+        results.append(compute_gdr_result_from_compact(
             compact, target_specs, gdr_key,
             desire_weights, miss_cost_weights, card_value_weights,
             ssr_ids, weapon_character_map,
             store=store,
             **gdr_kwargs,
-        )
-        for compact in valid
-    ]
-    undefined = [r for r in results if not r.defined]
-    if undefined:
+        ))
+    undefined = [r for r in results if r is not None and not r.defined]
+    n_undefined = missing + len(undefined)
+    if n_undefined:
+        reasons = list(dict.fromkeys(r.reason for r in undefined))
+        if missing:
+            reasons.append('missing sample (None)')
         return GDRBatchResult.undefined(
-            n_total=len(valid),
-            n_defined=len(valid) - len(undefined),
-            n_undefined=len(undefined),
-            reasons=tuple(r.reason for r in undefined),
-            reason=f'{len(undefined)}/{len(valid)} samples undefined',
+            n_total=len(items),
+            n_defined=len(items) - n_undefined,
+            n_undefined=n_undefined,
+            reasons=tuple(reasons),
+            reason=f'{n_undefined}/{len(items)} samples undefined',
         )
     return GDRBatchResult.ok(tuple(r.value for r in results))
 
@@ -1075,9 +1130,11 @@ class GDRCalculator:
         success = 0
         reasons = []
         for r in results:
-            if r is None:
-                continue
             total += 1
+            if r is None:
+                undefined += 1
+                reasons.append('missing sample (None)')
+                continue
             verdict = self.is_success(r)
             if verdict is None:
                 undefined += 1
@@ -1171,16 +1228,9 @@ def get_default_threshold(gdr_key: str) -> float:
     return defn.default_threshold if defn else 1.0
 
 
-def compute_gdr_from_cumulative(cum_snapshot, target_specs, gdr_key,
-                                 desire_weights=None, miss_cost_weights=None,
-                                 card_value_weights=None, ssr_ids=None,
-                                 weapon_character_map=None,
-                                 initial_resources=None,
-                                 store=None,
-                                 **gdr_kwargs):
+def _build_cumulative_pseudo_compact(cum_snapshot, resource_id, initial_resources=None):
     cum_consumed = cum_snapshot.get('cumulative_consumed', {})
     cum_gained = cum_snapshot.get('cumulative_gained', {})
-    _, resource_id = parse_gdr_key(gdr_key)
     # P61（Ph7 / ISSUE-322）：累积快照字段已改 banner_end_*（streaming.py 生产端同步），
     # 键为 banner_id——per-pool 累计 GDR 与 P62 可达过滤伪最终资源读真实数据
     #（旧 pool_end_* 读点 .get 静默拿空、回退 initial_resources/derive 推算分支）。
@@ -1197,9 +1247,13 @@ def compute_gdr_from_cumulative(cum_snapshot, target_specs, gdr_key,
                 for k, v in initial_resources.items():
                     pseudo_final_resources[k] = v
             for k in set(list(cum_consumed.keys()) + list(cum_gained.keys())):
-                pseudo_final_resources[k] = pseudo_final_resources.get(k, 0) + cum_gained.get(k, 0) - cum_consumed.get(k, 0)
+                pseudo_final_resources[k] = (
+                    pseudo_final_resources.get(k, 0)
+                    + cum_gained.get(k, 0)
+                    - cum_consumed.get(k, 0)
+                )
 
-    pseudo_compact = {
+    return {
         'card_counts': cum_snapshot.get('cumulative_card_counts', {}),
         # 2026-10-28（审查 F4）：初始持有随累积快照透传，否则 _holding 静默退化为 0
         'initial_counts': cum_snapshot.get('cumulative_initial_counts', {}),
@@ -1213,10 +1267,42 @@ def compute_gdr_from_cumulative(cum_snapshot, target_specs, gdr_key,
         'pool_card_counts': {},
         'pool_pity_counts': {},
     }
-    return compute_gdr_from_compact(
+
+
+def compute_gdr_result_from_cumulative(cum_snapshot, target_specs, gdr_key,
+                                       desire_weights=None, miss_cost_weights=None,
+                                       card_value_weights=None, ssr_ids=None,
+                                       weapon_character_map=None,
+                                       initial_resources=None,
+                                       store=None,
+                                       **gdr_kwargs) -> GDRResult:
+    """累计快照的 result 入口：未定义不会被压成 NaN。"""
+    _, resource_id = parse_gdr_key(gdr_key)
+    pseudo_compact = _build_cumulative_pseudo_compact(
+        cum_snapshot, resource_id, initial_resources,
+    )
+    return compute_gdr_result_from_compact(
         pseudo_compact, target_specs, gdr_key,
         desire_weights, miss_cost_weights, card_value_weights,
         ssr_ids, weapon_character_map,
         store=store,
         **gdr_kwargs,
     )
+
+
+def compute_gdr_from_cumulative(cum_snapshot, target_specs, gdr_key,
+                                 desire_weights=None, miss_cost_weights=None,
+                                 card_value_weights=None, ssr_ids=None,
+                                 weapon_character_map=None,
+                                 initial_resources=None,
+                                 store=None,
+                                 **gdr_kwargs):
+    """旧 float 入口：未定义返回 NaN。"""
+    return compute_gdr_result_from_cumulative(
+        cum_snapshot, target_specs, gdr_key,
+        desire_weights, miss_cost_weights, card_value_weights,
+        ssr_ids, weapon_character_map,
+        initial_resources=initial_resources,
+        store=store,
+        **gdr_kwargs,
+    ).as_float()

@@ -231,6 +231,7 @@ def extract_process(compact, target_ids, target_specs, gdr_key,
         ssr_ids, weapon_character_map,
     )
     val = checker.compute_gdr(compact)
+    verdict = checker.is_success(compact)
 
     pool_events = infer_events(compact, target_ids)
 
@@ -245,7 +246,8 @@ def extract_process(compact, target_ids, target_specs, gdr_key,
             }
             for pid, ev in pool_events.items()
         },
-        'success': (val <= checker.gdr_threshold) if checker.lower_is_better else (val >= checker.gdr_threshold),
+        'success': verdict,
+        'success_defined': verdict is not None,
         'gdr_value': val,
     }
 

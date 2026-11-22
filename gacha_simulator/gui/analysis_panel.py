@@ -216,7 +216,7 @@ class AnalysisWorker(QThread):
         aggregate_data = self.results
         alpha = self.alpha
 
-        from gacha_simulator.core.gdr import make_gdr_calculator, compute_gdr_from_cumulative, get_expanded_gdr_entries, resolve_gdr_definition, is_resource_gdr, parse_gdr_key
+        from gacha_simulator.core.gdr import make_gdr_calculator, compute_gdr_result_from_cumulative, get_expanded_gdr_entries, resolve_gdr_definition, is_resource_gdr, parse_gdr_key
         from gacha_simulator.core.gdr_binning import compute_bins
         from gacha_simulator.core.distribution import EmpiricalDistribution, JointSamples
         from gacha_simulator.core.per_pool_analysis import (
@@ -265,6 +265,9 @@ class AnalysisWorker(QThread):
 
         target_specs = ctx.target_specs if ctx else {}
         ssr_ids = ctx.ssr_ids if ctx else set()
+        weapon_character_map = (
+            getattr(ctx, 'weapon_character_map', None) if ctx else None
+        )
         _gdr_entries = get_expanded_gdr_entries(
             self._store.resource_defs if self._store else None
         )
@@ -283,7 +286,10 @@ class AnalysisWorker(QThread):
             self._emit('计算GDR分布 (0/1)...', 0)
             for gdr_key, display, lower_is_better, _thr in _gdr_entries:
                 try:
-                    checker = make_gdr_calculator(self._store, target_specs, gdr_key, ssr_ids=ssr_ids)
+                    checker = make_gdr_calculator(
+                        self._store, target_specs, gdr_key, ssr_ids=ssr_ids,
+                        weapon_character_map=weapon_character_map,
+                    )
                     batch = checker.compute_batch_result(aggregate_data)
                     if not batch.defined:
                         undefined_gdrs[gdr_key] = batch
@@ -399,7 +405,10 @@ class AnalysisWorker(QThread):
             _spec = JointGDRSpec(tuple(_joint_keys))
             try:
                 _calcs = [
-                    make_gdr_calculator(self._store, target_specs, _k, ssr_ids=ssr_ids)
+                    make_gdr_calculator(
+                        self._store, target_specs, _k, ssr_ids=ssr_ids,
+                        weapon_character_map=weapon_character_map,
+                    )
                     for _k in _joint_keys
                 ]
             except Exception:
@@ -482,6 +491,22 @@ class AnalysisWorker(QThread):
                     chart_type="table",
                     data=TableData(headers=headers, rows=table_rows),
                     title='GDR 风险指标 (VaR/CVaR)',
+                )
+            if undefined_gdrs:
+                _rows = []
+                for _k, _b in undefined_gdrs.items():
+                    _rows.append([
+                        _key_to_display.get(_k, _k),
+                        f"{_b.n_undefined} / {_b.n_total}",
+                        "；".join(dict.fromkeys(_b.reasons)) or _b.reason,
+                    ])
+                charts['risk_var_cvar_undefined'] = ChartSpec(
+                    chart_type="table",
+                    data=TableData(
+                        headers=["GDR", "未定义样本", "原因"],
+                        rows=_rows,
+                    ),
+                    title='未参与风险表的 GDR',
                 )
             step_done('VaR/CVaR分析')
 
@@ -765,10 +790,41 @@ class AnalysisWorker(QThread):
             cond_key = _gdr_key_by_name_cond.get(cond_name)
             target_key = _gdr_key_by_name_cond.get(target_name)
             if cond_key and target_key:
-                cond_checker = make_gdr_calculator(self._store, target_specs, cond_key, ssr_ids=ssr_ids)
-                target_checker = make_gdr_calculator(self._store, target_specs, target_key, ssr_ids=ssr_ids)
-                cond_values = [cond_checker.compute_gdr(agg) for agg in aggregate_data]
-                target_values = [target_checker.compute_gdr(agg) for agg in aggregate_data]
+                cond_checker = make_gdr_calculator(
+                    self._store, target_specs, cond_key, ssr_ids=ssr_ids,
+                    weapon_character_map=weapon_character_map,
+                )
+                target_checker = make_gdr_calculator(
+                    self._store, target_specs, target_key, ssr_ids=ssr_ids,
+                    weapon_character_map=weapon_character_map,
+                )
+                cond_batch = cond_checker.compute_batch_result(aggregate_data)
+                target_batch = target_checker.compute_batch_result(aggregate_data)
+                if not cond_batch.defined or not target_batch.defined:
+                    charts['conditional_dist'] = ChartSpec(
+                        chart_type="table",
+                        data=TableData(
+                            headers=["项目", "值"],
+                            rows=[
+                                ["状态", "不可用"],
+                                ["条件指标未定义", (
+                                    f"{cond_batch.n_undefined} / {cond_batch.n_total}"
+                                    if not cond_batch.defined else "0"
+                                )],
+                                ["目标指标未定义", (
+                                    f"{target_batch.n_undefined} / {target_batch.n_total}"
+                                    if not target_batch.defined else "0"
+                                )],
+                                ["建议", "改用联合 GDR 选择两个或三个始终有定义的指标"],
+                            ],
+                        ),
+                        title='条件分布',
+                    )
+                    cond_values = []
+                    target_values = []
+                else:
+                    cond_values = list(cond_batch.values)
+                    target_values = list(target_batch.values)
                 _target_unit_suffix = ''
                 if is_resource_gdr(target_key) and self.use_draw_units and self.cost_per_draw > 0:
                     target_values = [v / self.cost_per_draw for v in target_values]
@@ -1182,21 +1238,43 @@ class AnalysisWorker(QThread):
                         continue
 
                     pool_dists = []
+                    undefined_pools = []
                     for pid in pool_ids:
                         raw = []
+                        snap_reasons = []
                         for snap in self.cumulative_snapshots.get(pid, []):
                             try:
-                                v = compute_gdr_from_cumulative(
+                                result = compute_gdr_result_from_cumulative(
                                     snap, target_specs, metric_key, ssr_ids=ssr_ids,
+                                    weapon_character_map=weapon_character_map,
                                     desire_weights=self._store.desire_weights if self._store else None,
                                     miss_cost_weights=self._store.miss_cost_weights if self._store else None,
                                     card_value_weights=self._store.card_value_weights if self._store else None,
                                     store=self._store,
                                 )
-                                raw.append(float(v))
-                            except Exception:
-                                pass
+                                if not result.defined:
+                                    snap_reasons.append(result.reason)
+                                    continue
+                                raw.append(float(result.value))
+                            except Exception as exc:
+                                snap_reasons.append(str(exc))
+                        if snap_reasons:
+                            undefined_pools.append((pid, snap_reasons))
+                            raw = []
                         pool_dists.append(raw)
+                    if undefined_pools:
+                        _rows = [
+                            [_strip_pid(pid), '；'.join(dict.fromkeys(reasons))]
+                            for pid, reasons in undefined_pools
+                        ]
+                        charts[f'cumulative_by_banner_undefined_{metric_name}'] = ChartSpec(
+                            chart_type="table",
+                            data=TableData(
+                                headers=["池子", "未定义原因"],
+                                rows=_rows,
+                            ),
+                            title=f'{metric_name} 未定义的池子',
+                        )
 
                     # 防御全空快照（所有池 snaps 均为 []）
                     # 旧代码通过 if not cum_data: 安全退出；新代码 if not self.cumulative_snapshots
@@ -1287,29 +1365,8 @@ class AnalysisWorker(QThread):
 
         if 'correlation' in self.selected:
             self._emit('生成相关性分析...', int(completed / total_steps * 100))
-            if undefined_gdrs:
-                _names = '、'.join(
-                    _key_to_display.get(k, k) for k in list(undefined_gdrs)[:6]
-                )
-                if len(undefined_gdrs) > 6:
-                    _names += f' 等 {len(undefined_gdrs)} 个'
-                charts['correlation'] = ChartSpec(
-                    chart_type="table",
-                    data=TableData(
-                        headers=["项目", "值"],
-                        rows=[
-                            ["状态", "不可用"],
-                            ["原因", "存在未定义样本的标量 GDR，联合相关矩阵未定义"],
-                            ["未定义指标", _names],
-                            ["建议", "改用联合 GDR 选择两个或三个始终有定义的指标"],
-                        ],
-                    ),
-                    title='GDR指标相关性',
-                )
-                names = []
-            else:
-                names = [n for n in gdr_dists if gdr_dists[n].n > 1]
-            if not undefined_gdrs and len(names) >= 2:
+            names = [n for n in gdr_dists if gdr_dists[n].n > 1]
+            if len(names) >= 2:
                 data_matrix = np.array([gdr_dists[n].samples for n in names])
                 # 过滤零方差 GDR（如二元指标全部为 0 或全部为 1，导致 corrcoef 除零）
                 stds = np.std(data_matrix, axis=1)
@@ -1331,6 +1388,22 @@ class AnalysisWorker(QThread):
                     ),
                     title='GDR指标相关性',
                 )
+            if undefined_gdrs:
+                _rows = []
+                for _k, _b in undefined_gdrs.items():
+                    _rows.append([
+                        _key_to_display.get(_k, _k),
+                        f"{_b.n_undefined} / {_b.n_total}",
+                        "；".join(dict.fromkeys(_b.reasons)) or _b.reason,
+                    ])
+                charts['correlation_undefined'] = ChartSpec(
+                    chart_type="table",
+                    data=TableData(
+                        headers=["GDR", "未定义样本", "原因"],
+                        rows=_rows,
+                    ),
+                    title='未参与相关矩阵的 GDR',
+                )
             step_done('相关性分析')
 
         # P43: 成功率分析
@@ -1342,8 +1415,11 @@ class AnalysisWorker(QThread):
             pool_idx = self.success_rate_pool_idx
             conf_level = self.success_rate_conf
 
-            calc = make_gdr_calculator(self._store, target_specs, gdr_key,
-                                       gdr_threshold=threshold)
+            calc = make_gdr_calculator(
+                self._store, target_specs, gdr_key,
+                gdr_threshold=threshold,
+                weapon_character_map=weapon_character_map,
+            )
             ok = False
 
             if scope == 'single_pool' and is_resource_gdr(gdr_key):
@@ -1414,23 +1490,48 @@ class AnalysisWorker(QThread):
                 else:
                     from gacha_simulator.core.per_pool_analysis import (
                         compute_transition_flags_from_gdr)
-                    all_flags = compute_transition_flags_from_gdr(
-                        cumulative_snapshots, pool_ids_ordered,
-                        target_specs, gdr_key=gdr_key, threshold=threshold,
-                        scope=scope, aggregates=self.results,
-                        ssr_ids=ssr_ids,
-                        desire_weights=self._store.desire_weights if self._store else None,
-                        miss_cost_weights=self._store.miss_cost_weights if self._store else None,
-                        card_value_weights=self._store.card_value_weights if self._store else None,
-                        bonus_events=[r.get('bonus_events', []) for r in self.results],   # P58（ISSUE-312）：per-sim 赠卡透传，draw-only 口径
-                    )
-                    success_flags = [flags[pool_idx] for flags in all_flags]
-                    ok = True
+                    try:
+                        all_flags = compute_transition_flags_from_gdr(
+                            cumulative_snapshots, pool_ids_ordered,
+                            target_specs, gdr_key=gdr_key, threshold=threshold,
+                            scope=scope, aggregates=self.results,
+                            ssr_ids=ssr_ids,
+                            desire_weights=self._store.desire_weights if self._store else None,
+                            miss_cost_weights=self._store.miss_cost_weights if self._store else None,
+                            card_value_weights=self._store.card_value_weights if self._store else None,
+                            bonus_events=[r.get('bonus_events', []) for r in self.results],   # P58（ISSUE-312）：per-sim 赠卡透传，draw-only 口径
+                        )
+                        success_flags = [flags[pool_idx] for flags in all_flags]
+                        ok = True
+                    except Exception as exc:
+                        charts['success_rate'] = ChartSpec(
+                            chart_type="table",
+                            data=TableData(
+                                headers=["项目", "值"],
+                                rows=[
+                                    ["状态", "不可用"],
+                                    ["原因", str(exc)],
+                                    ["建议", "改用联合 GDR 选择两个或三个始终有定义的指标"],
+                                ],
+                            ),
+                            title='成功率分析',
+                        )
+                        ok = False
 
+            if ok and not success_flags:
+                charts['success_rate'] = ChartSpec(
+                    chart_type="table",
+                    data=TableData(
+                        headers=["项目", "值"],
+                        rows=[["状态", "不可用"], ["原因", "没有可用于成功率分母的样本"]],
+                    ),
+                    title='成功率分析',
+                )
+                ok = False
             if ok:
                 success = sum(success_flags)
                 total = len(success_flags)
-                rate = success / total if total else 0.0
+                rate = success / total
 
                 from gacha_simulator.core.process_analysis import wilson_ci
                 ci_lower, ci_upper = wilson_ci(success, total, conf_level)
@@ -1489,16 +1590,31 @@ class AnalysisWorker(QThread):
                     gdr_key, scope, threshold = criteria_map.get(
                         self.success_criteria, ('all_targets', 'cumulative', 1.0)
                     )
-                    success_flags_per_sim = compute_transition_flags_from_gdr(
-                        self.cumulative_snapshots, pool_ids_ordered,
-                        target_specs, gdr_key=gdr_key, threshold=threshold,
-                        scope=scope, aggregates=self.results,
-                        ssr_ids=ssr_ids,
-                        desire_weights=self._store.desire_weights if self._store else None,
-                        miss_cost_weights=self._store.miss_cost_weights if self._store else None,
-                        card_value_weights=self._store.card_value_weights if self._store else None,
-                        bonus_events=[r.get('bonus_events', []) for r in self.results],   # P58（ISSUE-312）：per-sim 赠卡透传，draw-only 口径
-                    )
+                    try:
+                        success_flags_per_sim = compute_transition_flags_from_gdr(
+                            self.cumulative_snapshots, pool_ids_ordered,
+                            target_specs, gdr_key=gdr_key, threshold=threshold,
+                            scope=scope, aggregates=self.results,
+                            ssr_ids=ssr_ids,
+                            desire_weights=self._store.desire_weights if self._store else None,
+                            miss_cost_weights=self._store.miss_cost_weights if self._store else None,
+                            card_value_weights=self._store.card_value_weights if self._store else None,
+                            bonus_events=[r.get('bonus_events', []) for r in self.results],   # P58（ISSUE-312）：per-sim 赠卡透传，draw-only 口径
+                        )
+                    except Exception as exc:
+                        charts['transition_analysis'] = ChartSpec(
+                            chart_type="table",
+                            data=TableData(
+                                headers=["项目", "值"],
+                                rows=[
+                                    ["状态", "不可用"],
+                                    ["原因", str(exc)],
+                                    ["建议", "改用联合 GDR 选择两个或三个始终有定义的指标"],
+                                ],
+                            ),
+                            title='转变分析',
+                        )
+                        success_flags_per_sim = []
                 else:
                     self._emit('警告: 转变分析缺少数据——transition_flags 和 cumulative_snapshots 均为空',
                                int(completed / total_steps * 100))
@@ -2193,8 +2309,21 @@ class AnalysisPanel(QWidget):
             return
         target_specs = self._gdr_context.target_specs if self._gdr_context else {}
         ssr_ids = self._gdr_context.ssr_ids if self._gdr_context else set()
-        checker = make_gdr_calculator(self._store, target_specs, cond_key, ssr_ids=ssr_ids)
-        vals = [checker.compute_gdr(h) for h in self.results]
+        weapon_character_map = (
+            getattr(self._gdr_context, 'weapon_character_map', None)
+            if self._gdr_context else None
+        )
+        checker = make_gdr_calculator(
+            self._store, target_specs, cond_key, ssr_ids=ssr_ids,
+            weapon_character_map=weapon_character_map,
+        )
+        batch = checker.compute_batch_result(self.results)
+        if not batch.defined:
+            self.status_label.setText(
+                f"该指标有 {batch.n_undefined}/{batch.n_total} 条轨道未定义，无法生成预设阈值"
+            )
+            return
+        vals = list(batch.values)
         dist = EmpiricalDistribution(vals)
         if dist.n == 0:
             return
@@ -2442,6 +2571,10 @@ class AnalysisPanel(QWidget):
 
         target_specs = self._gdr_context.target_specs if self._gdr_context else {}
         ssr_ids = self._gdr_context.ssr_ids if self._gdr_context else set()
+        weapon_character_map = (
+            getattr(self._gdr_context, 'weapon_character_map', None)
+            if self._gdr_context else None
+        )
 
         alpha = self.alpha_spin.value()
         ci_level = self.ci_level_spin.value()
@@ -2467,8 +2600,19 @@ class AnalysisPanel(QWidget):
         from gacha_simulator.core.distribution import EmpiricalDistribution
         for key, _d_name, lower_is_better, _thr in _entries:
             try:
-                checker = make_gdr_calculator(self._store, target_specs, key, ssr_ids=ssr_ids)
-                vals = [checker.compute_gdr(r) for r in self.results]
+                checker = make_gdr_calculator(
+                    self._store, target_specs, key, ssr_ids=ssr_ids,
+                    weapon_character_map=weapon_character_map,
+                )
+                batch = checker.compute_batch_result(self.results)
+                _display_name = ('(-)' + _d_name) if lower_is_better else _d_name
+                if is_resource_gdr(key) and use_draw_units:
+                    _display_name = f'{_display_name} (抽)'
+                if not batch.defined:
+                    rows.append([_display_name, "不可用", "-", "-", "-", "-", "-", "-"])
+                    self._summary_data[_display_name] = {'mean': "-"}
+                    continue
+                vals = list(batch.values)
                 if is_resource_gdr(key) and use_draw_units and cost_per_draw > 0:
                     vals = [v / cost_per_draw for v in vals]
                 n = len(vals)

@@ -18,7 +18,7 @@ import numpy as np
 
 from gacha_simulator.core.gdr import (
     make_gdr_calculator, resolve_gdr_definition, is_resource_gdr, parse_gdr_key,
-    compute_gdr_from_cumulative, GDRContext, GDRUndefinedError,
+    compute_gdr_result_from_cumulative, GDRContext, GDRUndefinedError,
 )
 from gacha_simulator.core.gdr_binning import compute_bins
 from gacha_simulator.core.joint_gdr import JointGDRSpec, compute_joint_gdr_batch
@@ -113,6 +113,7 @@ class AnalysisService:
         self.cost_per_draw = 160
         self.alpha = 0.05
         self._store = store
+        self._undefined_gdrs = []
         # 池显示名映射（banner 键 → 中文名；对齐旧 analysis_panel P72 ISSUE-701）
         self.pool_names = _build_pool_names(store)
 
@@ -121,17 +122,26 @@ class AnalysisService:
     def _calc_gdr(self, gdr_key):
         """构造单指标计算器。"""
         weights_ok = True
+        weapon_map = (
+            getattr(self.gdr_context, 'weapon_character_map', None)
+            if self.gdr_context else None
+        )
         try:
-            return make_gdr_calculator(self.store, self.target_specs, gdr_key,
-                                       gdr_threshold=None, ssr_ids=self.ssr_ids), weights_ok
+            return make_gdr_calculator(
+                self.store, self.target_specs, gdr_key,
+                gdr_threshold=None, ssr_ids=self.ssr_ids,
+                weapon_character_map=weapon_map,
+            ), weights_ok
         except Exception:
             # store 缺失/权重问题 → 退化无权重计算（直接构造 GDRCalculator 传空权重，
             # 避免 make_gdr_calculator 对 store=None 解引用抛 AttributeError 在 try 外崩溃）
             from gacha_simulator.core.gdr import GDRCalculator
-            return GDRCalculator(self.target_specs, gdr_key=gdr_key,
-                                 gdr_threshold=None, ssr_ids=self.ssr_ids,
-                                 desire_weights={}, miss_cost_weights={},
-                                 card_value_weights={}), False
+            return GDRCalculator(
+                self.target_specs, gdr_key=gdr_key,
+                gdr_threshold=None, ssr_ids=self.ssr_ids,
+                desire_weights={}, miss_cost_weights={},
+                card_value_weights={}, weapon_character_map=weapon_map,
+            ), False
 
     def _gdr_batch(self, gdr_key, aggregate_data=None):
         agg = aggregate_data if aggregate_data is not None else self.aggregate_data
@@ -190,32 +200,37 @@ class AnalysisService:
             entries = []
         for key, display, lower_is_better, _thr in entries:
             try:
-                vals = self._gdr_values(key)
-                out[key] = EmpiricalDistribution(vals)
-            except GDRUndefinedError:
-                undefined.append(key)
+                batch = self._gdr_batch(key)
+                if not batch.defined:
+                    undefined.append((key, batch))
+                    continue
+                out[key] = EmpiricalDistribution(list(batch.values))
             except Exception:
                 pass
-        if undefined:
-            names = '、'.join(
-                (resolve_gdr_definition(k).display_name if resolve_gdr_definition(k) else k)
-                for k in undefined[:6]
-            )
-            if len(undefined) > 6:
-                names += f' 等 {len(undefined)} 个'
-            raise GDRUndefinedError(
-                f'全指标分析不可用：{names} 存在未定义样本；'
-                '请改用联合 GDR 选择两个或三个始终有定义的指标'
-            )
+        self._undefined_gdrs = undefined
         if not out:
             # 兜底：至少 target_achievement / resource_remaining
             for key in ('target_achievement', 'resource_remaining'):
                 try:
-                    vals = self._gdr_values(key)
-                    out[key] = EmpiricalDistribution(vals)
+                    batch = self._gdr_batch(key)
+                    if batch.defined:
+                        out[key] = EmpiricalDistribution(list(batch.values))
+                    else:
+                        undefined.append((key, batch))
                 except Exception:
                     pass
         return out
+
+    def _undefined_gdr_table(self, title='未参与计算的 GDR') -> dict:
+        """把“这个指标不可用”与“其他指标仍可用”分开呈现。"""
+        rows = []
+        for key, batch in self._undefined_gdrs:
+            defn = resolve_gdr_definition(key)
+            display = defn.display_name if defn else key
+            reason = '；'.join(dict.fromkeys(batch.reasons)) or batch.reason
+            rows.append([display, f'{batch.n_undefined} / {batch.n_total}', reason])
+        return {'key': 'table', 'title': title,
+                'headers': ['GDR', '未定义样本', '原因'], 'rows': rows}
 
     def _unique_count(self, samples):
         return len(set(samples))
@@ -468,27 +483,18 @@ class AnalysisService:
             vals = batch.values
             if len(vals) > 1:
                 gdr_dists[key] = EmpiricalDistribution(list(vals))
-        if undefined:
-            # 相关性矩阵是多个标量 GDR 的联合分析；任一分量未定义，矩阵无定义。
-            names = '、'.join(
-                (resolve_gdr_definition(k).display_name if resolve_gdr_definition(k) else k)
-                for k, _ in undefined[:6]
-            )
-            if len(undefined) > 6:
-                names += f' 等 {len(undefined)} 个'
-            return [
-                {'key': 'summary', 'title': '相关性分析', 'items': {
-                    '状态': '不可用',
-                    '原因': '存在未定义样本的标量 GDR，联合相关矩阵未定义',
-                    '未定义指标': names,
-                    '建议': '改用联合 GDR 选择两个或三个始终有定义的指标',
-                }},
-            ]
+        self._undefined_gdrs = undefined
         if not gdr_dists:
-            return [{'key': 'summary', 'title': '相关性分析', 'items': {'状态': '无数据'}}]
+            sections = [{'key': 'summary', 'title': '相关性分析', 'items': {'状态': '无数据'}}]
+            if undefined:
+                sections.append(self._undefined_gdr_table('未参与相关矩阵的 GDR'))
+            return sections
         keys = [k for k in gdr_dists if gdr_dists[k].n > 1]
         if len(keys) < 2:
-            return [{'key': 'summary', 'title': '相关性分析', 'items': {'状态': '需至少 2 个 GDR 指标'}}]
+            sections = [{'key': 'summary', 'title': '相关性分析', 'items': {'状态': '需至少 2 个 GDR 指标'}}]
+            if undefined:
+                sections.append(self._undefined_gdr_table('未参与相关矩阵的 GDR'))
+            return sections
         data_matrix = np.array([gdr_dists[k].samples for k in keys])
         stds = np.std(data_matrix, axis=1)
         valid_mask = stds > 1e-12
@@ -506,18 +512,25 @@ class AnalysisService:
                                           col_labels=short,
                                           colorscale='RdBu_r'),
                          title='GDR指标相关性')
-        return [_sec_summary('相关性', {'指标数': len(keys), '样本数': gdr_dists[keys[0]].n}),
-                _sec_chart('GDR 指标相关性矩阵', spec)]
+        sections = [_sec_summary('相关性', {'指标数': len(keys), '样本数': gdr_dists[keys[0]].n}),
+                    _sec_chart('GDR 指标相关性矩阵', spec)]
+        if undefined:
+            sections.append(self._undefined_gdr_table('未参与相关矩阵的 GDR'))
+        return sections
 
     def _success_rate(self, p):
         gdr_key = p.get('gdr', 'target_achievement')
         threshold = float(p.get('threshold', 1.0))
         scope = p.get('scope', 'overall')
         conf = float(p.get('ci', 0.95))
-        calc = make_gdr_calculator(self.store, self.target_specs, gdr_key, gdr_threshold=threshold,
-                                   ssr_ids=self.ssr_ids)
+        calc, _ = self._calc_gdr(gdr_key)
+        calc.gdr_threshold = threshold
         defn = resolve_gdr_definition(gdr_key)
         display = defn.display_name if defn else gdr_key
+        if scope == 'single_pool' and is_resource_gdr(gdr_key):
+            return [_sec_table('成功率分析', ['状态', '说明'],
+                               [['范围不支持',
+                                 f'资源类 GDR（{display}）仅支持「总体」和「第k池累积」范围']])]
         batch_all = calc.check_batch_result(self.aggregate_data)
         if not batch_all.defined:
             return [
@@ -629,11 +642,18 @@ class AnalysisService:
             rows.append([display, f"{dist.mean():.4f}", f"{dist.median():.4f}",
                          f"{dist.std():.4f}", f"{dist.var(alpha):.4f}", f"{dist.cvar(alpha):.4f}",
                          f"{dist.var_mean_diff(alpha):.4f}", f"{dist.var_median_diff(alpha):.4f}"])
-        if not rows:
-            return [{'key': 'summary', 'title': 'VaR / CVaR', 'items': {'状态': '无数据'}}]
-        return [_sec_table(f'GDR 风险指标 (VaR/CVaR α={alpha})',
-                           ['GDR指标', '均值', '中位数', '标准差', f'VaR({alpha})', f'CVaR({alpha})', 'VaR-均值差', 'VaR-中位数差'],
-                           rows)]
+        sections = []
+        if rows:
+            sections.append(_sec_table(
+                f'GDR 风险指标 (VaR/CVaR α={alpha})',
+                ['GDR指标', '均值', '中位数', '标准差', f'VaR({alpha})', f'CVaR({alpha})', 'VaR-均值差', 'VaR-中位数差'],
+                rows,
+            ))
+        else:
+            sections.append({'key': 'summary', 'title': 'VaR / CVaR', 'items': {'状态': '无可用指标'}})
+        if self._undefined_gdrs:
+            sections.append(self._undefined_gdr_table('未参与风险表的 GDR'))
+        return sections
 
     def _risk_worst_case(self, p):
         return self._risk_tail(p, worst=True)
@@ -647,7 +667,19 @@ class AnalysisService:
         dists = self._compute_all_gdr_dists()
         primary = dists.get(gdr_key)
         if not primary or primary.n == 0:
-            return [{'key': 'summary', 'title': '风险分析', 'items': {'状态': '无数据'}}]
+            reason = ''
+            for key, batch in self._undefined_gdrs:
+                if key == gdr_key:
+                    reason = '；'.join(dict.fromkeys(batch.reasons)) or batch.reason
+                    break
+            items = {'状态': '不可用' if reason else '无数据'}
+            if reason:
+                items['原因'] = reason
+                items['建议'] = '改用联合 GDR 选择两个或三个始终有定义的指标'
+            sections = [{'key': 'summary', 'title': '风险分析', 'items': items}]
+            if self._undefined_gdrs:
+                sections.append(self._undefined_gdr_table('未参与风险表的 GDR'))
+            return sections
         defn = resolve_gdr_definition(gdr_key)
         lower = defn.lower_is_better if defn else False
         display = defn.display_name if defn else gdr_key
@@ -730,14 +762,30 @@ class AnalysisService:
                                                       dash='dash', text=f'{tail_label}={val:.4f}')],
                          layout_hints=bin_result.to_layout_hints())
         sections.append(_sec_chart(f'{("最差" if worst else "最好")}情形分布', spec))
+        if self._undefined_gdrs:
+            sections.append(self._undefined_gdr_table('未参与风险表的 GDR'))
         return sections
 
     def _conditional_dist(self, p):
         cond_key = p.get('cond', 'target_achievement')
         target_key = p.get('gdr', 'resource_remaining')
         threshold = float(p.get('threshold', 0.5))
-        cond_vals = self._gdr_values(cond_key)
-        target_vals = self._gdr_values(target_key)
+        cond_batch = self._gdr_batch(cond_key)
+        target_batch = self._gdr_batch(target_key)
+        if not cond_batch.defined or not target_batch.defined:
+            items = {'状态': '不可用', '原因': '条件指标或目标指标存在未定义样本'}
+            if not cond_batch.defined:
+                items['条件指标未定义'] = (
+                    f'{cond_batch.n_undefined} / {cond_batch.n_total}'
+                )
+            if not target_batch.defined:
+                items['目标指标未定义'] = (
+                    f'{target_batch.n_undefined} / {target_batch.n_total}'
+                )
+            items['建议'] = '改用联合 GDR 选择两个或三个始终有定义的指标'
+            return [{'key': 'summary', 'title': '条件分布', 'items': items}]
+        cond_vals = list(cond_batch.values)
+        target_vals = list(target_batch.values)
         n = min(len(cond_vals), len(target_vals))
         if n < 2:
             return [{'key': 'summary', 'title': '条件分布', 'items': {'状态': '数据不足'}}]
@@ -1018,25 +1066,46 @@ class AnalysisService:
         pool_ids = sorted(self.cumulative_snapshots.keys())
         series = {}
         labels = {}
+        undefined_pools = []
+        weapon_map = (
+            getattr(self.gdr_context, 'weapon_character_map', None)
+            if self.gdr_context else None
+        )
         for pid in pool_ids:
             raw = []
+            reasons = []
             for snap in self.cumulative_snapshots.get(pid, []):
                 try:
-                    v = compute_gdr_from_cumulative(
+                    result = compute_gdr_result_from_cumulative(
                         snap, self.target_specs, gdr_key, ssr_ids=self.ssr_ids,
+                        weapon_character_map=weapon_map,
                         desire_weights=self.store.desire_weights if self.store else None,
                         miss_cost_weights=self.store.miss_cost_weights if self.store else None,
                         card_value_weights=self.store.card_value_weights if self.store else None,
                         store=self.store,
                     )
-                    raw.append(float(v))
-                except Exception:
-                    pass
+                    if not result.defined:
+                        reasons.append(result.reason)
+                        continue
+                    raw.append(float(result.value))
+                except Exception as exc:
+                    reasons.append(str(exc))
+            if reasons:
+                undefined_pools.append((pid, reasons))
+                raw = []
             if raw:
                 series[pid] = np.array(raw)
                 labels[pid] = self.pool_names.get(pid, pid)
         if not series:
-            return [{'key': 'summary', 'title': '截止每池 GDR', 'items': {'状态': '计算失败'}}]
+            sections = [{'key': 'summary', 'title': '截止每池 GDR', 'items': {'状态': '不可用'}}]
+            if undefined_pools:
+                sections.append({
+                    'key': 'table', 'title': '未定义的池子',
+                    'headers': ['池子', '原因'],
+                    'rows': [[self.pool_names.get(pid, pid), '；'.join(dict.fromkeys(rs))]
+                             for pid, rs in undefined_pools],
+                })
+            return sections
         defn = resolve_gdr_definition(gdr_key)
         display = defn.display_name if defn else gdr_key
         baselines = {}
@@ -1060,7 +1129,15 @@ class AnalysisService:
         spec = ChartSpec(chart_type='ridge', data=RidgeData(series=series, baselines=baselines, labels=labels),
                          title=f'{display} (截止每池)', xlabel=display, ylabel='池子',
                          layout_hints=layout_hints)
-        return [_sec_chart(f'{display} 截止每池', spec)]
+        sections = [_sec_chart(f'{display} 截止每池', spec)]
+        if undefined_pools:
+            sections.append({
+                'key': 'table', 'title': '未定义的池子',
+                'headers': ['池子', '原因'],
+                'rows': [[self.pool_names.get(pid, pid), '；'.join(dict.fromkeys(rs))]
+                         for pid, rs in undefined_pools],
+            })
+        return sections
 
     def _transition_analysis(self, p):
         if not self.pool_end_times:
@@ -1081,15 +1158,22 @@ class AnalysisService:
         if self.transition_flags:
             flags = self.transition_flags
         elif self.cumulative_snapshots:
-            flags = compute_transition_flags_from_gdr(
-                self.cumulative_snapshots, pool_ids_ordered, self.target_specs,
-                gdr_key=gdr_key, threshold=threshold, scope=scope,
-                aggregates=self.aggregate_data, ssr_ids=self.ssr_ids,
-                desire_weights=self.store.desire_weights if self.store else None,
-                miss_cost_weights=self.store.miss_cost_weights if self.store else None,
-                card_value_weights=self.store.card_value_weights if self.store else None,
-                bonus_events=[r.get('bonus_events', []) for r in self.aggregate_data],
-            )
+            try:
+                flags = compute_transition_flags_from_gdr(
+                    self.cumulative_snapshots, pool_ids_ordered, self.target_specs,
+                    gdr_key=gdr_key, threshold=threshold, scope=scope,
+                    aggregates=self.aggregate_data, ssr_ids=self.ssr_ids,
+                    desire_weights=self.store.desire_weights if self.store else None,
+                    miss_cost_weights=self.store.miss_cost_weights if self.store else None,
+                    card_value_weights=self.store.card_value_weights if self.store else None,
+                    bonus_events=[r.get('bonus_events', []) for r in self.aggregate_data],
+                )
+            except Exception as exc:
+                return [{'key': 'summary', 'title': '转变分析', 'items': {
+                    '状态': '不可用',
+                    '原因': str(exc),
+                    '建议': '改用联合 GDR 选择两个或三个始终有定义的指标',
+                }}]
         else:
             return [{'key': 'summary', 'title': '转变分析', 'items': {'状态': '缺少 transition_flags 与累计快照'}}]
         trans = compute_transition_matrices_from_flags(flags, pool_ids_ordered)

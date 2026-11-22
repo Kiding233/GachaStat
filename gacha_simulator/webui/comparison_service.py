@@ -48,7 +48,7 @@ def run_comparison(datasets: list, store, params: dict) -> dict:
         values_list, names, _ = compute_gdr_values_for_datasets(
             ds_objs, gdr_key, target_specs_list, threshold,
             desire_weights=desire, miss_cost_weights=miss, card_value_weights=cv,
-            ssr_ids=ssr_ids,
+            ssr_ids=ssr_ids, store=store,
         )
 
         sections = []
@@ -167,10 +167,12 @@ def run_comparison(datasets: list, store, params: dict) -> dict:
             try:
                 xv, _, _ = compute_gdr_values_for_datasets(ds_objs, x_key, target_specs_list, threshold,
                                                            desire_weights=desire, miss_cost_weights=miss,
-                                                           card_value_weights=cv, ssr_ids=ssr_ids)
+                                                           card_value_weights=cv, ssr_ids=ssr_ids,
+                                                           store=store)
                 yv, _, _ = compute_gdr_values_for_datasets(ds_objs, y_key, target_specs_list, threshold,
                                                            desire_weights=desire, miss_cost_weights=miss,
-                                                           card_value_weights=cv, ssr_ids=ssr_ids)
+                                                           card_value_weights=cv, ssr_ids=ssr_ids,
+                                                           store=store)
                 pf = ParetoFrontier.compute(xv, yv, names, x_key, y_key,
                                             x_lower_is_better=False, y_lower_is_better=False)
                 pts = pf.points

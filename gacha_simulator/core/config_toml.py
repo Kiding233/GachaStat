@@ -2343,10 +2343,16 @@ def _build_rarity_defaults(data: dict, store: ConfigStore) -> None:
 
 def _build_targets(data: dict, store: ConfigStore) -> None:
     """[[targets]] → store.target_cards"""
+    from .config_store import ConfigError
     for t in data.get('targets', []):
+        quantity = int(t.get('quantity', 1))
+        if quantity <= 0:
+            raise ConfigError(
+                f'target {t.get("card_id")!r} quantity must be positive, got {quantity}'
+            )
         store.target_cards.append(TargetCardEntry(
             card_id=t['card_id'],
-            quantity=t.get('quantity', 1),
+            quantity=quantity,
             pool_ids=list(t.get('pool_ids', [])),
         ))
 

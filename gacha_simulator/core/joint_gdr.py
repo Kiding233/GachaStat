@@ -7,6 +7,7 @@
 
 from dataclasses import dataclass
 from typing import Optional, Sequence, Tuple
+import math
 
 from .gdr import GDRCalculator
 
@@ -19,8 +20,12 @@ class JointGDRSpec:
     labels: Tuple[str, ...] = ()
 
     def __post_init__(self):
+        if isinstance(self.keys, str):
+            raise ValueError('JointGDRSpec keys must be a sequence, not a string')
         keys = tuple(self.keys)
         labels = tuple(self.labels)
+        if any(not isinstance(k, str) or not k for k in keys):
+            raise ValueError(f'JointGDRSpec keys must be non-empty strings, got {keys!r}')
         if len(keys) not in (2, 3):
             raise ValueError(f'JointGDRSpec requires 2 or 3 keys, got {len(keys)}')
         if len(set(keys)) != len(keys):
@@ -59,13 +64,24 @@ class JointGDRBatch:
     reason: str = ''
 
     @classmethod
-    def ok(cls, samples) -> 'JointGDRBatch':
+    def ok(cls, samples, arity: Optional[int] = None) -> 'JointGDRBatch':
         rows = tuple(tuple(float(v) for v in row) for row in samples)
+        if not rows:
+            return cls.undefined(0, 0, 0, reason='empty batch')
         if rows:
             width = len(rows[0])
+            if arity is not None and width != arity:
+                raise ValueError(
+                    f'JointGDRBatch row width {width} does not match arity {arity}'
+                )
             for row in rows:
                 if len(row) != width:
                     raise ValueError('JointGDRBatch rows must have equal width')
+                for v in row:
+                    if not math.isfinite(v):
+                        raise ValueError(
+                            f'JointGDRBatch.ok requires finite values, got {v!r}'
+                        )
         return cls(
             defined=True,
             n_total=len(rows),
@@ -128,9 +144,12 @@ def compute_joint_gdr_batch(compacts, spec: JointGDRSpec,
     rows = []
     reasons = []
     for compact in compacts:
-        if compact is None:
-            continue
         total += 1
+        if compact is None:
+            undefined += 1
+            if 'missing sample (None)' not in reasons:
+                reasons.append('missing sample (None)')
+            continue
         ok, values, sample_reasons = compute_joint_gdr_sample(compact, spec, calculators)
         if not ok:
             undefined += 1
@@ -151,4 +170,4 @@ def compute_joint_gdr_batch(compacts, spec: JointGDRSpec,
         )
     if total == 0:
         return JointGDRBatch.undefined(0, 0, 0, reason='empty batch')
-    return JointGDRBatch.ok(rows)
+    return JointGDRBatch.ok(rows, spec.arity)

@@ -101,6 +101,7 @@ def compute_gdr_values_for_datasets(
     card_value_weights: Dict[str, float] = None,
     ssr_ids: set = None,
     weapon_character_map: Dict[str, str] = None,
+    store=None,
 ) -> Tuple[List[np.ndarray], List[str], bool]:
     """从多个数据集提取指定 GDR 的逐次模拟值。
 
@@ -135,6 +136,7 @@ def compute_gdr_values_for_datasets(
                 card_value_weights=card_value_weights,
                 ssr_ids=ssr_ids,
                 weapon_character_map=weapon_character_map,
+                store=store,
             )
             if not result.defined:
                 undefined.append(result.reason)

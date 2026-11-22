@@ -30,9 +30,13 @@ class ConditionalResourceDistribution:
                  resource='draw_resource'):
         self.success_resources: List[float] = []
         self.failure_resources: List[float] = []
+        undefined = 0
 
         for r in simulation_results:
             is_success = success_checker(r)
+            if is_success is None:
+                undefined += 1
+                continue
             final_res = r.get('final_resources', {})
             res_val = final_res.get(resource, 0.0)
 
@@ -40,6 +44,13 @@ class ConditionalResourceDistribution:
                 self.success_resources.append(res_val)
             else:
                 self.failure_resources.append(res_val)
+
+        if undefined:
+            from .gdr import GDRUndefinedError
+            raise GDRUndefinedError(
+                f'worst impact conditional distribution: {undefined} samples have '
+                'an undefined GDR; success/failure split is unavailable'
+            )
 
     def get_conditional_distribution(self, condition='all', use_evt=True):
         if condition == 'success':

@@ -61,3 +61,19 @@ def test_joint_gdr_unavailable_when_component_undefined():
     summary = next(s for s in sections if s['key'] == 'summary')
     assert summary['items']['状态'] == '不可用'
     assert summary['items']['未定义样本'] == '1 / 2'
+
+
+def test_risk_table_still_available_when_some_metrics_undefined():
+    """一个指标未定义不应让整张风险表失效；未定义指标单独列表。"""
+    svc = _service()
+    sections = svc._risk_var_cvar({})
+    assert any(s['key'] == 'table' and s['title'].startswith('GDR 风险指标')
+               for s in sections)
+    assert any(s.get('title') == '未参与风险表的 GDR' for s in sections)
+
+
+def test_correlation_matrix_still_available_when_some_metrics_undefined():
+    svc = _service()
+    sections = svc._correlation({})
+    assert any(s['key'] == 'chart' for s in sections)
+    assert any(s.get('title') == '未参与相关矩阵的 GDR' for s in sections)

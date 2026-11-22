@@ -8,6 +8,7 @@ from gacha_simulator.core.gdr import (
     GDRCalculator,
     GDRResult,
     compute_gdr_batch,
+    compute_gdr_result_from_cumulative,
     compute_gdr_result_from_compact,
     compute_success_probability,
 )
@@ -59,8 +60,8 @@ def test_ssr_collection_defined_with_ssr_ids():
 
 def test_resource_efficiency_zero_consumed_is_undefined():
     result = compute_gdr_result_from_compact(
-        _compact(total_consumed={}, card_counts={'a': 1}), {'a': 1},
-        'resource_efficiency',
+        _compact(total_consumed={'draw_resource': 0.0}, card_counts={'a': 1}),
+        {'a': 1}, 'resource_efficiency',
     )
     assert not result.defined
     assert 'zero consumed resource' in result.reason
@@ -170,6 +171,23 @@ def test_weighted_satisfaction_obtainable_empty_target_is_zero():
     assert result.value == 0.0
 
 
+def test_cumulative_result_api_marks_zero_obtained_undefined():
+    snapshot = {
+        'cumulative_consumed': {'draw_resource': 160.0},
+        'cumulative_gained': {},
+        'cumulative_card_counts': {},
+        'cumulative_initial_counts': {},
+        'cumulative_draws': 1,
+        'cumulative_pity_draws': 0,
+        'pool_end_time': 0.0,
+    }
+    result = compute_gdr_result_from_cumulative(
+        snapshot, {'a': 1}, 'resource_per_card',
+    )
+    assert not result.defined
+    assert result.reason == 'no target card obtained'
+
+
 # ── 批次门 ────────────────────────────────────────────────────────
 
 def test_batch_gate_all_defined():
@@ -201,6 +219,16 @@ def test_batch_gate_empty_batch_is_undefined():
     batch = compute_gdr_batch([], {'a': 1}, 'target_card_draws')
     assert not batch.defined
     assert batch.reason == 'empty batch'
+
+
+def test_batch_gate_none_is_counted_as_undefined():
+    batch = compute_gdr_batch(
+        [_compact(card_counts={'a': 1}), None], {'a': 1}, 'target_card_draws',
+    )
+    assert not batch.defined
+    assert batch.n_total == 2
+    assert batch.n_undefined == 1
+    assert 'missing sample (None)' in batch.reasons
 
 
 def test_success_batch_undefined_not_counted_as_failure():

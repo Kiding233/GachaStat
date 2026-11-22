@@ -264,7 +264,7 @@ def _bins_with_inf(vals: np.ndarray) -> BinningResult:
         return BinningResult(
             density=False, bar_mode=False,
             inf_fraction=inf_frac,
-            inf_label=f"非有限值: {inf_frac:.1%} ({inf_count}/{len(vals)})",
+            inf_label=f"未定义/非有限值: {inf_frac:.1%} ({inf_count}/{len(vals)})",
         )
 
     base = _bins_continuous(finite)
@@ -273,7 +273,7 @@ def _bins_with_inf(vals: np.ndarray) -> BinningResult:
         density=base.density,
         _extra=base._extra,
         inf_fraction=inf_frac,
-        inf_label=f"inf占比: {inf_frac:.1%} ({inf_count}/{len(vals)})"
+        inf_label=f"未定义/非有限值占比: {inf_frac:.1%} ({inf_count}/{len(vals)})"
                   if inf_frac > 0 else None,
     )
 

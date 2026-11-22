@@ -8,6 +8,8 @@ GDR 分母隔离 / 结算幂等 / 零余额跳过 / 同到期原子结算 / bann
 否则时间轴不越到期点、转换永不触发（P77 §3.3 触发时机边界）。
 """
 
+import math
+
 import pytest
 
 from gacha_simulator.core.action import WaitAction
@@ -134,7 +136,9 @@ class TestAccounting:
             r_without.total_consumed.get('draw_resource', 0)
 
         calc = GDRCalculator(target_specs={}, gdr_key='draw_conversion_efficiency')
-        assert calc.compute_gdr(r_with) == calc.compute_gdr(r_without)
+        # 两次都未消耗 draw_resource，分母为零，结果未定义（NaN），不是 0。
+        assert math.isnan(calc.compute_gdr(r_with))
+        assert math.isnan(calc.compute_gdr(r_without))
 
     def test_idempotent(self):
         """越过到期点后继续推进不重复转换。"""

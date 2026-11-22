@@ -106,14 +106,21 @@ class StreamingSuccessCounter(StreamingAnalyzer):
         )
         self.total = 0
         self.success = 0
+        self.undefined = 0
 
     def on_result(self, compact):
         self.total += 1
-        if self._checker.is_success(compact):
+        verdict = self._checker.is_success(compact)
+        if verdict is None:
+            self.undefined += 1
+        elif verdict:
             self.success += 1
 
     def get_probability(self) -> float:
-        return self.success / self.total if self.total > 0 else 0.0
+        # 未定义样本既不成功也不失败；存在时整批成功率未定义。
+        if self.total == 0 or self.undefined > 0:
+            return float('nan')
+        return self.success / self.total
 
     def get_result(self):
         return self.get_probability()

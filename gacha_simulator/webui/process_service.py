@@ -11,7 +11,7 @@ from gacha_simulator.core.process_analysis import (
     compute_aa, compute_bb, compute_ab, compute_ba,
     _get_event_label,
 )
-from gacha_simulator.core.gdr import make_gdr_calculator
+from gacha_simulator.core.gdr import GDRUndefinedError, make_gdr_calculator
 
 
 def _make_checker(store, target_specs, gdr_key, threshold, ssr_ids):
@@ -95,6 +95,13 @@ def run_process_analysis(dataset, store, params: dict) -> dict:
         success_n = params.get('successN')
         success_n = int(success_n) if success_n is not None else None
         checker = _make_checker(store, target_specs, gdr_key, threshold, ssr_ids)
+        success_batch = checker.check_batch_result(aggregate_data)
+        if not success_batch.defined:
+            raise GDRUndefinedError(
+                f'process analysis: GDR {gdr_key} has '
+                f'{success_batch.n_undefined}/{success_batch.n_total} undefined samples; '
+                'success/failure traces are unavailable'
+            )
 
         traces = []
         for idx, agg in enumerate(aggregate_data):

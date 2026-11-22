@@ -475,6 +475,13 @@ class ProcessAnalysisPanel(QWidget):
             ssr_ids=ssr_ids,
             weapon_character_map=weapon_character_map,
         )
+        from gacha_simulator.core.gdr import GDRUndefinedError
+        success_batch = checker.check_batch_result(self._aggregate_data)
+        if not success_batch.defined:
+            raise GDRUndefinedError(
+                f'过程分析不可用：{success_batch.n_undefined}/{success_batch.n_total} '
+                f'条轨道上 GDR {gdr_key} 未定义'
+            )
 
         for sample_idx, agg in enumerate(self._aggregate_data):
             val = checker.compute_gdr(agg)

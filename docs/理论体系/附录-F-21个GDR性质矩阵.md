@@ -44,7 +44,7 @@
 | 11 | `non_pity_draws` | \(D-P\) | 否 |
 | 12 | `pity_draws` | \(P\) | 否 |
 | 13 | `resource_efficiency` | \(\dfrac{\sum_c\min(C_c,a_c)}{R}\)，\(R=0\) 时 0 | 否 |
-| 14 | `resource_per_card` | \(\dfrac{R}{\sum_c\min(C_c,a_c)}\)，分母 \(\le0\) 时 \(\inf\) | 否 |
+| 14 | `resource_per_card` | \(\dfrac{R}{\sum_c\min(C_c,a_c)}\)，分母 \(\le0\) 时未定义（`GDRResult.undefined`，旧入口 `NaN`） | 否 |
 | 15 | `per_pool_draw_rate` | \(\dfrac{\sum_p\sum_{c\in\mathrm{target}}C_{p,c}}{\lvert\{p:Q_p>0\}\rvert}\) | 否 |
 | 16 | `weapon_character_ratio` | \(\dfrac{\sum_{w\mapsto c,\ C_c>0}C_w}{\sum_{c\in\mathrm{chars}}C_c}\) | 否 |
 | 17 | `target_card_draws` | \(\sum_{c\in\mathrm{target}}C_c\) | 否 |
@@ -164,7 +164,7 @@
 1. `target_achievement` 的 \(T=0\) 分支与空目标语义。
 2. `ssr_collection` 在 `ssr_ids` 为空时返回 0 是否符合语义。
 3. `resource_efficiency` 使用 \(C_c\) 而非 \(H_c\) 是否有意。
-4. `resource_per_card` 返回 `inf` 后如何进入统计泛函。
+4. `resource_per_card` 零获得时如何进入统计泛函（现由批次门与联合 GDR 处理）。
 5. `per_pool_draw_rate` 的“有抽数池数”是否是想要的归一化。
 6. `weapon_character_ratio` 的条件计数是否符合“专武率”语义。
 7. `draw_conversion_efficiency` 的 `pool_types` 默认“角色”是否合理。

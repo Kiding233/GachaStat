@@ -119,14 +119,18 @@ def test_gdr_resource_per_card_normal():
 
 
 def test_gdr_resource_per_card_zero_obtained():
-    """未获得任何目标卡 → 返回 inf（零获得=无穷消耗）"""
+    """未获得任何目标卡 → 未定义，不是 inf，也不是 0。"""
     UNIFIED_GDR_REGISTRY['resource_per_card']
+    from gacha_simulator.core.gdr import compute_gdr_result_from_compact
     compact = make_compact(
         total_consumed={'draw_resource': 200},
         card_counts={'card_A': 0},
     )
-    result = compute_gdr_from_compact(compact, {'card_A': 1}, 'resource_per_card')
-    assert math.isinf(result)
+    result = compute_gdr_result_from_compact(compact, {'card_A': 1}, 'resource_per_card')
+    assert not result.defined
+    assert 'no target card obtained' in result.reason
+    assert math.isnan(compute_gdr_from_compact(
+        compact, {'card_A': 1}, 'resource_per_card'))
 
 
 def test_gdr_resource_per_card_excess_capped():
@@ -212,16 +216,19 @@ def test_draw_conversion_efficiency_low():
 
 
 def test_draw_conversion_efficiency_no_consumption():
-    """未消耗资源 → 0（避免除零）"""
+    """未消耗资源 → 未定义（分母为零），不是 0。"""
+    from gacha_simulator.core.gdr import compute_gdr_result_from_compact
     compact = make_compact_extended(
         total_consumed={},
         card_counts={},
     )
-    result = compute_gdr_from_compact(
+    result = compute_gdr_result_from_compact(
         compact, {}, 'draw_conversion_efficiency',
         cost_per_draw=160,
     )
-    assert result == 0.0
+    assert not result.defined
+    assert math.isnan(compute_gdr_from_compact(
+        compact, {}, 'draw_conversion_efficiency', cost_per_draw=160))
 
 
 def test_draw_conversion_efficiency_fallback_total_draws():
@@ -481,7 +488,7 @@ class TestMultiResourceCompute:
             'card_counts': {},
         }
         val = compute_gdr_from_compact(compact, {'card_a': 1}, 'resource_per_card:exchange_currency')
-        assert math.isinf(val)
+        assert math.isnan(val)
 
     def test_gdr_kwargs_resource_id_priority(self):
         """通过 **gdr_kwargs 传入 resource_id 会被解析值覆盖，不抛 TypeError"""
@@ -753,14 +760,18 @@ class TestObtainableGdrComputation:
         assert val == pytest.approx(1.0 / 3.0)
 
     def test_target_achievement_obtainable_zero_obtainable(self):
-        """无任何可达卡 → 返回 0.0"""
-        from gacha_simulator.core.gdr import compute_gdr_from_compact
+        """无任何可达卡 → 未定义（分母为零），不是 0。"""
+        from gacha_simulator.core.gdr import compute_gdr_from_compact, compute_gdr_result_from_compact
         store = _make_store_for_p62()
         compact = self._make_compact({'card_a': 3}, final_time=-1.0)
+        result = compute_gdr_result_from_compact(
+            compact, {'card_a': 1}, 'target_achievement_obtainable', store=store,
+        )
+        assert not result.defined
         val = compute_gdr_from_compact(
             compact, {'card_a': 1}, 'target_achievement_obtainable', store=store,
         )
-        assert val == 0.0  # 非 NaN/非 inf
+        assert math.isnan(val)
 
     # ── target_collection_obtainable ──
 

@@ -223,8 +223,9 @@ class PlanSearchEngine:
             target_specs, self.gdr_key,
             gdr_threshold=self.gdr_threshold,
         )
-        _, _, prob = checker.check_batch(histories)
-        return prob
+        batch = checker.check_batch_result(histories)
+        # 未定义时返回 NaN，让上层搜索看到“不可用”，而不是把它当成 0% 成功。
+        return batch.success_rate if batch.defined else float('nan')
 
     def _extract_cost_per_draw(self, env):
         """[DEPRECATED] 请使用模块级 get_cost_per_draw(env.pools)"""

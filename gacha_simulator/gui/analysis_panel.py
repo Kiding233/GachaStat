@@ -204,6 +204,7 @@ class AnalysisWorker(QThread):
             ChartSpec, ChartAnnotation,
             HistogramData, HistogramOverlay, CDFData, RidgeData,
             ScatterData, ScatterTrace, BarData, HeatmapData, Waterfall3DData,
+            TableData,
         )
 
         def _strip_pid(pid: str) -> str:
@@ -277,13 +278,17 @@ class AnalysisWorker(QThread):
         }
 
         gdr_dists = {}
+        undefined_gdrs = {}
         if any(s[0] == '_prepare_gdr_dists' for s in active_steps):
             self._emit('计算GDR分布 (0/1)...', 0)
             for gdr_key, display, lower_is_better, _thr in _gdr_entries:
                 try:
                     checker = make_gdr_calculator(self._store, target_specs, gdr_key, ssr_ids=ssr_ids)
-                    values = [checker.compute_gdr(agg) for agg in aggregate_data]
-                    gdr_dists[gdr_key] = EmpiricalDistribution(values)
+                    batch = checker.compute_batch_result(aggregate_data)
+                    if not batch.defined:
+                        undefined_gdrs[gdr_key] = batch
+                        continue
+                    gdr_dists[gdr_key] = EmpiricalDistribution(list(batch.values))
                 except Exception:
                     pass
             step_done('GDR分布计算完成')
@@ -301,6 +306,23 @@ class AnalysisWorker(QThread):
             self._emit('生成GDR分布...', int(completed / total_steps * 100))
             for metric_name, chart_types in self.gdr_dist_selections.items():
                 metric_key = _display_to_key.get(metric_name, metric_name)
+                _batch = undefined_gdrs.get(metric_key)
+                if _batch is not None:
+                    charts[f'gdr_undefined_{metric_key}'] = ChartSpec(
+                        chart_type="table",
+                        data=TableData(
+                            headers=["项目", "值"],
+                            rows=[
+                                ["指标", metric_name],
+                                ["状态", "标量分布不可用"],
+                                ["未定义样本", f"{_batch.n_undefined} / {_batch.n_total}"],
+                                ["原因", "；".join(dict.fromkeys(_batch.reasons)) or _batch.reason],
+                                ["建议", "改用联合 GDR 选择两个或三个始终有定义的指标"],
+                            ],
+                        ),
+                        title=f'{metric_name} 未定义',
+                    )
+                    continue
                 dist = gdr_dists.get(metric_key)
                 if not dist or dist.n == 0:
                     continue
@@ -366,6 +388,66 @@ class AnalysisWorker(QThread):
                     )
                     charts[f'gdr_dist_{metric_name}_cdf'] = spec
             step_done('GDR分布')
+
+        # 联合 GDR：用户在 GDR 分布里恰好选 2 或 3 个指标时，额外给联合视图。
+        _joint_keys = [
+            _display_to_key.get(_name, _name)
+            for _name in self.gdr_dist_selections
+        ]
+        if len(_joint_keys) in (2, 3) and len(set(_joint_keys)) == len(_joint_keys):
+            from gacha_simulator.core.joint_gdr import JointGDRSpec, compute_joint_gdr_batch
+            _spec = JointGDRSpec(tuple(_joint_keys))
+            try:
+                _calcs = [
+                    make_gdr_calculator(self._store, target_specs, _k, ssr_ids=ssr_ids)
+                    for _k in _joint_keys
+                ]
+            except Exception:
+                _calcs = []
+            _joint_batch = (
+                compute_joint_gdr_batch(aggregate_data, _spec, _calcs)
+                if _calcs else None
+            )
+            if _joint_batch is not None and _joint_batch.defined:
+                _arr = np.asarray(_joint_batch.samples, dtype=float)
+                _labels = [_key_to_display.get(_k, _k) for _k in _joint_keys]
+                if len(_joint_keys) == 2:
+                    charts['joint_gdr'] = ChartSpec(
+                        chart_type="scatter",
+                        data=ScatterData(x=_arr[:, 0], y=_arr[:, 1], mode="markers"),
+                        title=f'联合 GDR：{_labels[0]} vs {_labels[1]}',
+                        xlabel=_labels[0], ylabel=_labels[1],
+                    )
+                else:
+                    charts['joint_gdr'] = ChartSpec(
+                        chart_type="scatter",
+                        data=ScatterData(
+                            x=_arr[:, 0], y=_arr[:, 1], mode="markers",
+                            color_values=_arr[:, 2], colorbar_title=_labels[2],
+                        ),
+                        title=f'联合 GDR：{_labels[0]} vs {_labels[1]}（颜色={_labels[2]}）',
+                        xlabel=_labels[0], ylabel=_labels[1],
+                    )
+            else:
+                charts['joint_gdr'] = ChartSpec(
+                    chart_type="table",
+                    data=TableData(
+                        headers=["项目", "值"],
+                        rows=[
+                            ["状态", "联合 GDR 不可用"],
+                            ["未定义样本", (
+                                f"{_joint_batch.n_undefined} / {_joint_batch.n_total}"
+                                if _joint_batch is not None else '未知'
+                            )],
+                            ["原因", (
+                                "；".join(dict.fromkeys(_joint_batch.reasons)) or _joint_batch.reason
+                                if _joint_batch is not None else 'GDR 计算器构造失败'
+                            )],
+                            ["建议", "改选两个或三个始终有定义的 GDR"],
+                        ],
+                    ),
+                    title='联合 GDR',
+                )
 
         if 'risk_var_cvar' in self.selected:
             self._emit('生成VaR/CVaR分析...', int(completed / total_steps * 100))
@@ -1205,8 +1287,29 @@ class AnalysisWorker(QThread):
 
         if 'correlation' in self.selected:
             self._emit('生成相关性分析...', int(completed / total_steps * 100))
-            names = [n for n in gdr_dists if gdr_dists[n].n > 1]
-            if len(names) >= 2:
+            if undefined_gdrs:
+                _names = '、'.join(
+                    _key_to_display.get(k, k) for k in list(undefined_gdrs)[:6]
+                )
+                if len(undefined_gdrs) > 6:
+                    _names += f' 等 {len(undefined_gdrs)} 个'
+                charts['correlation'] = ChartSpec(
+                    chart_type="table",
+                    data=TableData(
+                        headers=["项目", "值"],
+                        rows=[
+                            ["状态", "不可用"],
+                            ["原因", "存在未定义样本的标量 GDR，联合相关矩阵未定义"],
+                            ["未定义指标", _names],
+                            ["建议", "改用联合 GDR 选择两个或三个始终有定义的指标"],
+                        ],
+                    ),
+                    title='GDR指标相关性',
+                )
+                names = []
+            else:
+                names = [n for n in gdr_dists if gdr_dists[n].n > 1]
+            if not undefined_gdrs and len(names) >= 2:
                 data_matrix = np.array([gdr_dists[n].samples for n in names])
                 # 过滤零方差 GDR（如二元指标全部为 0 或全部为 1，导致 corrcoef 除零）
                 stds = np.std(data_matrix, axis=1)
@@ -1259,8 +1362,29 @@ class AnalysisWorker(QThread):
                     title='成功率分析',
                 )
             elif scope == "overall":
-                success_flags = [calc.is_success(r) for r in self.results]
-                ok = True
+                success_batch = calc.check_batch_result(self.results)
+                if not success_batch.defined:
+                    charts['success_rate'] = ChartSpec(
+                        chart_type="table",
+                        data=TableData(
+                            headers=["项目", "值"],
+                            rows=[
+                                ["状态", "不可用"],
+                                ["未定义样本", f"{success_batch.n_undefined} / {success_batch.n_total}"],
+                                ["原因", success_batch.reason],
+                                ["建议", "改用联合 GDR 选择两个或三个始终有定义的指标"],
+                            ],
+                        ),
+                        title='成功率分析',
+                    )
+                    ok = False
+                    success_flags = []
+                else:
+                    success_flags = (
+                        [True] * success_batch.n_success
+                        + [False] * (success_batch.n_total - success_batch.n_success)
+                    )
+                    ok = True
             else:
                 cumulative_snapshots = self.cumulative_snapshots
                 if self.pool_end_times:

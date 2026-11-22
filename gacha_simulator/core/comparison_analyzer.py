@@ -110,7 +110,9 @@ def compute_gdr_values_for_datasets(
 
     返回: (values_list, names_list, lower_is_better)
     """
-    from gacha_simulator.core.gdr import resolve_gdr_definition, compute_gdr_from_compact
+    from gacha_simulator.core.gdr import (
+        GDRUndefinedError, compute_gdr_result_from_compact, resolve_gdr_definition,
+    )
 
     defn = resolve_gdr_definition(gdr_key)
     if defn is None:
@@ -122,10 +124,11 @@ def compute_gdr_values_for_datasets(
 
     for ds, specs in zip(datasets, target_specs_list):
         vals = []
+        undefined = []
         for compact in ds.aggregate_data:
             if compact is None:
                 continue
-            v = compute_gdr_from_compact(
+            result = compute_gdr_result_from_compact(
                 compact, target_specs=specs, gdr_key=gdr_key,
                 desire_weights=desire_weights,
                 miss_cost_weights=miss_cost_weights,
@@ -133,8 +136,15 @@ def compute_gdr_values_for_datasets(
                 ssr_ids=ssr_ids,
                 weapon_character_map=weapon_character_map,
             )
-            if not np.isnan(v):
-                vals.append(v)
+            if not result.defined:
+                undefined.append(result.reason)
+                continue
+            vals.append(result.value)
+        if undefined:
+            raise GDRUndefinedError(
+                f'dataset {ds.name!r}: GDR {gdr_key} has {len(undefined)} undefined '
+                f'samples; scalar comparison is unavailable ({undefined[0]})'
+            )
         names.append(ds.name)
         values_list.append(np.array(vals, dtype=float))
 

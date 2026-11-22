@@ -1,6 +1,7 @@
-from typing import List, Dict, Set, Optional, Callable, Any, NamedTuple, Union, TYPE_CHECKING
+from typing import List, Dict, Set, Optional, Callable, Any, NamedTuple, Union, Tuple, TYPE_CHECKING
 from dataclasses import dataclass, field
 import logging
+import math
 
 from .result_types import CompactResult
 
@@ -8,6 +9,10 @@ if TYPE_CHECKING:
     from .config_store import ConfigStore
 
 logger = logging.getLogger(__name__)
+
+
+class GDRUndefinedError(ValueError):
+    """批次中存在未定义样本，标量分析结果不可用。"""
 
 
 @dataclass(frozen=True)
@@ -24,7 +29,14 @@ class GDRResult:
 
     @classmethod
     def ok(cls, value: float, reason: str = '') -> 'GDRResult':
-        return cls(defined=True, value=float(value), reason=reason)
+        """构造有定义的结果。只接受有限值；inf/nan 不是实值结果。"""
+        v = float(value)
+        if not math.isfinite(v):
+            raise ValueError(
+                f'GDRResult.ok requires a finite value, got {v!r}; '
+                'use GDRResult.undefined() for a missing value'
+            )
+        return cls(defined=True, value=v, reason=reason)
 
     @classmethod
     def undefined(cls, reason: str) -> 'GDRResult':
@@ -33,6 +45,100 @@ class GDRResult:
     def as_float(self) -> float:
         """兼容旧 float API：未定义返回 NaN，调用方必须显式处理。"""
         return self.value if self.defined and self.value is not None else float('nan')
+
+
+@dataclass(frozen=True)
+class GDRBatchResult:
+    """一个 GDR 在一批轨道上的结果。
+
+    标量 GDR 是部分函数：只要有一条轨道未定义，整批的标量分布就不存在。
+    批次门不剔除未定义样本，而是把整批标为未定义。
+    """
+
+    defined: bool
+    n_total: int
+    n_defined: int
+    n_undefined: int
+    values: Optional[Tuple[float, ...]] = None
+    reasons: Tuple[str, ...] = ()
+    reason: str = ''
+
+    @classmethod
+    def ok(cls, values, reasons=()) -> 'GDRBatchResult':
+        vals = tuple(float(v) for v in values)
+        for v in vals:
+            if not math.isfinite(v):
+                raise ValueError(f'GDRBatchResult.ok requires finite values, got {v!r}')
+        return cls(
+            defined=True,
+            n_total=len(vals),
+            n_defined=len(vals),
+            n_undefined=0,
+            values=vals,
+            reasons=tuple(reasons),
+        )
+
+    @classmethod
+    def undefined(cls, n_total: int, n_defined: int, n_undefined: int,
+                  reasons=(), reason: str = '') -> 'GDRBatchResult':
+        return cls(
+            defined=False,
+            n_total=n_total,
+            n_defined=n_defined,
+            n_undefined=n_undefined,
+            values=None,
+            reasons=tuple(reasons),
+            reason=reason,
+        )
+
+
+@dataclass(frozen=True)
+class GDRSuccessResult:
+    """一个 GDR 阈值判定在一批轨道上的结果。
+
+    未定义样本既不算成功，也不算失败。只要存在未定义样本，整批成功率未定义。
+    """
+
+    defined: bool
+    n_total: int
+    n_defined: int
+    n_undefined: int
+    n_success: int
+    n_failure: int
+    success_rate: Optional[float] = None
+    reasons: Tuple[str, ...] = ()
+    reason: str = ''
+
+    @classmethod
+    def ok(cls, n_total: int, n_success: int, reasons=()) -> 'GDRSuccessResult':
+        if n_total <= 0:
+            return cls.undefined(0, 0, 0, reasons=reasons, reason='empty batch')
+        return cls(
+            defined=True,
+            n_total=n_total,
+            n_defined=n_total,
+            n_undefined=0,
+            n_success=n_success,
+            n_failure=n_total - n_success,
+            success_rate=n_success / n_total,
+            reasons=tuple(reasons),
+        )
+
+    @classmethod
+    def undefined(cls, n_total: int, n_defined: int, n_undefined: int,
+                  reasons=(), reason: str = '',
+                  n_success: int = 0) -> 'GDRSuccessResult':
+        return cls(
+            defined=False,
+            n_total=n_total,
+            n_defined=n_defined,
+            n_undefined=n_undefined,
+            n_success=n_success,
+            n_failure=max(n_defined - n_success, 0),
+            success_rate=None,
+            reasons=tuple(reasons),
+            reason=reason,
+        )
 
 
 @dataclass
@@ -383,8 +489,7 @@ def _gdr_all_targets_result(compact, target_specs, **kwargs):
 
 
 def _gdr_weighted_satisfaction_result(compact, target_specs, **kwargs):
-    if not target_specs:
-        return GDRResult.undefined('empty target_specs')
+    # 求和型：空目标集的空和是 0，不是未定义。
     return GDRResult.ok(_gdr_weighted_satisfaction(compact, target_specs, **kwargs))
 
 
@@ -396,7 +501,7 @@ def _gdr_target_achievement_obtainable_result(compact, target_specs, store=None,
                   else getattr(compact, 'final_time', 0))
     obtainable = filter_target_specs_by_obtainable(target_specs, store, final_time)
     if not obtainable:
-        return GDRResult.ok(0.0, reason='zero obtainable targets')
+        return GDRResult.undefined('zero obtainable targets')
     return GDRResult.ok(_gdr_target_achievement(compact, obtainable, **kwargs))
 
 
@@ -408,7 +513,7 @@ def _gdr_target_collection_obtainable_result(compact, target_specs, store=None, 
                   else getattr(compact, 'final_time', 0))
     obtainable = filter_target_specs_by_obtainable(target_specs, store, final_time)
     if not obtainable:
-        return GDRResult.ok(0.0, reason='zero obtainable targets')
+        return GDRResult.undefined('zero obtainable targets')
     return GDRResult.ok(_gdr_target_collection(compact, obtainable, **kwargs))
 
 
@@ -420,20 +525,84 @@ def _gdr_all_targets_obtainable_result(compact, target_specs, store=None, **kwar
                   else getattr(compact, 'final_time', 0))
     obtainable = filter_target_specs_by_obtainable(target_specs, store, final_time)
     if not obtainable:
-        return GDRResult.ok(0.0, reason='zero obtainable targets')
+        return GDRResult.undefined('zero obtainable targets')
     return GDRResult.ok(_gdr_all_targets(compact, obtainable, **kwargs))
 
 
 def _gdr_weighted_satisfaction_obtainable_result(compact, target_specs, store=None, **kwargs):
-    if not target_specs:
-        return GDRResult.undefined('empty target_specs')
+    # 求和型：空目标集或空可达集的空和都是 0。
     final_time = (compact.get('final_time', 0)
                   if isinstance(compact, dict)
                   else getattr(compact, 'final_time', 0))
     obtainable = filter_target_specs_by_obtainable(target_specs, store, final_time)
     if not obtainable:
-        return GDRResult.ok(0.0, reason='zero obtainable targets')
+        return GDRResult.ok(0.0, reason='empty target set')
     return GDRResult.ok(_gdr_weighted_satisfaction(compact, obtainable, **kwargs))
+
+
+def _gdr_ssr_collection_result(compact, target_specs, ssr_ids=None, **kwargs):
+    if not ssr_ids:
+        return GDRResult.undefined('empty ssr_ids')
+    return GDRResult.ok(_gdr_ssr_collection(compact, target_specs, ssr_ids=ssr_ids, **kwargs))
+
+
+def _gdr_resource_efficiency_result(compact, target_specs, **kwargs):
+    resource_id = kwargs.get('resource_id', 'draw_resource')
+    consumed = compact.get('total_consumed', {}).get(resource_id, 0)
+    if consumed <= 0:
+        return GDRResult.undefined(f'zero consumed resource: {resource_id}')
+    return GDRResult.ok(_gdr_resource_efficiency(compact, target_specs, **kwargs))
+
+
+def _gdr_resource_per_card_result(compact, target_specs, **kwargs):
+    if not target_specs:
+        return GDRResult.undefined('empty target_specs')
+    resource_id = kwargs.get('resource_id', 'draw_resource')
+    consumed = compact.get('total_consumed', {}).get(resource_id, 0)
+    obtained = sum(
+        min(compact.get('card_counts', {}).get(cid, 0), qty)
+        for cid, qty in target_specs.items()
+    )
+    if obtained <= 0:
+        return GDRResult.undefined('no target card obtained')
+    return GDRResult.ok(consumed / obtained)
+
+
+def _gdr_per_pool_draw_rate_result(compact, target_specs, **kwargs):
+    pool_draw_counts = compact.get('pool_draw_counts', {})
+    pools_with_draws = sum(1 for c in pool_draw_counts.values() if c > 0)
+    if pools_with_draws == 0:
+        return GDRResult.undefined('no pool with draws')
+    return GDRResult.ok(_gdr_per_pool_draw_rate(compact, target_specs, **kwargs))
+
+
+def _gdr_weapon_character_ratio_result(compact, target_specs, weapon_character_map=None, **kwargs):
+    if not weapon_character_map:
+        return GDRResult.undefined('empty weapon_character_map')
+    card_counts = compact.get('card_counts', {})
+    char_ids = set(weapon_character_map.values())
+    char_count = sum(card_counts.get(cid, 0) for cid in char_ids)
+    if char_count == 0:
+        return GDRResult.undefined('no character card obtained')
+    return GDRResult.ok(
+        _gdr_weapon_character_ratio(
+            compact, target_specs, weapon_character_map=weapon_character_map, **kwargs,
+        )
+    )
+
+
+def _gdr_draw_conversion_efficiency_result(compact, target_specs,
+                                           cost_per_draw=160, **kwargs):
+    resource_consumed = compact.get('total_consumed', {}).get('draw_resource', 0)
+    if resource_consumed <= 0:
+        return GDRResult.undefined('zero draw resource consumed')
+    if cost_per_draw <= 0:
+        return GDRResult.undefined('invalid cost_per_draw')
+    return GDRResult.ok(
+        _gdr_draw_conversion_efficiency(
+            compact, target_specs, cost_per_draw=cost_per_draw, **kwargs,
+        )
+    )
 
 
 class GDRDefinition(NamedTuple):
@@ -503,6 +672,7 @@ UNIFIED_GDR_REGISTRY: Dict[str, GDRDefinition] = {
         display_name='SSR收集率',
         default_threshold=0.05,
         compute_from_compact=_gdr_ssr_collection,
+        compute_result_from_compact=_gdr_ssr_collection_result,
         needs_ssr_ids=True,
     ),
     'resource_remaining': GDRDefinition(
@@ -543,6 +713,7 @@ UNIFIED_GDR_REGISTRY: Dict[str, GDRDefinition] = {
         display_name='目标卡出卡效率',
         default_threshold=0.01,
         compute_from_compact=_gdr_resource_efficiency,
+        compute_result_from_compact=_gdr_resource_efficiency_result,
         compatible_with_min_resource=False,
     ),
     'resource_per_card': GDRDefinition(
@@ -550,6 +721,7 @@ UNIFIED_GDR_REGISTRY: Dict[str, GDRDefinition] = {
         display_name='每目标卡资源消耗',
         default_threshold=0.0,
         compute_from_compact=_gdr_resource_per_card,
+        compute_result_from_compact=_gdr_resource_per_card_result,
         lower_is_better=True,
         compatible_with_min_resource=False,
         category='resource',
@@ -559,12 +731,14 @@ UNIFIED_GDR_REGISTRY: Dict[str, GDRDefinition] = {
         display_name='每池下池出卡率',
         default_threshold=0.0,
         compute_from_compact=_gdr_per_pool_draw_rate,
+        compute_result_from_compact=_gdr_per_pool_draw_rate_result,
     ),
     'weapon_character_ratio': GDRDefinition(
         key='weapon_character_ratio',
         display_name='专武角色比',
         default_threshold=0.0,
         compute_from_compact=_gdr_weapon_character_ratio,
+        compute_result_from_compact=_gdr_weapon_character_ratio_result,
         needs_weapon_map=True,
     ),
     'target_card_draws': GDRDefinition(
@@ -605,6 +779,7 @@ UNIFIED_GDR_REGISTRY: Dict[str, GDRDefinition] = {
         display_name='抽数转化效率',
         default_threshold=0.0,
         compute_from_compact=_gdr_draw_conversion_efficiency,
+        compute_result_from_compact=_gdr_draw_conversion_efficiency_result,
         compatible_with_min_resource=False,
         category='resource',
     ),
@@ -787,10 +962,49 @@ def compute_gdr_from_compact(
     ).as_float()
 
 
+def compute_gdr_batch(
+    compacts,
+    target_specs: Dict[str, int],
+    gdr_key: str = 'target_achievement',
+    desire_weights: Dict[str, float] = None,
+    miss_cost_weights: Dict[str, float] = None,
+    card_value_weights: Dict[str, float] = None,
+    ssr_ids: Set[str] = None,
+    weapon_character_map: Dict[str, str] = None,
+    store: 'ConfigStore' = None,
+    **gdr_kwargs,
+) -> GDRBatchResult:
+    """批次门：任一样本未定义，整批标量 GDR 就未定义。"""
+    valid = [c for c in compacts if c is not None]
+    if not valid:
+        return GDRBatchResult.undefined(0, 0, 0, reason='empty batch')
+
+    results = [
+        compute_gdr_result_from_compact(
+            compact, target_specs, gdr_key,
+            desire_weights, miss_cost_weights, card_value_weights,
+            ssr_ids, weapon_character_map,
+            store=store,
+            **gdr_kwargs,
+        )
+        for compact in valid
+    ]
+    undefined = [r for r in results if not r.defined]
+    if undefined:
+        return GDRBatchResult.undefined(
+            n_total=len(valid),
+            n_defined=len(valid) - len(undefined),
+            n_undefined=len(undefined),
+            reasons=tuple(r.reason for r in undefined),
+            reason=f'{len(undefined)}/{len(valid)} samples undefined',
+        )
+    return GDRBatchResult.ok(tuple(r.value for r in results))
+
+
 class GDRCalculator:
     """绑定了 gdr_key + 权重的 GDR 计算器。
 
-    构造后零参调用 compute_gdr() / is_success() / check_batch()。
+    构造后零参调用 compute_gdr() / is_success() / check_batch_result()。
     推荐通过 make_gdr_calculator() 工厂函数构造——自动从 ConfigStore 提取权重。
     """
     def __init__(self, target_specs, gdr_key='target_achievement',
@@ -831,25 +1045,62 @@ class GDRCalculator:
     def compute_gdr(self, compact_or_aggregate):
         return self.compute_gdr_result(compact_or_aggregate).as_float()
 
-    def is_success(self, compact_or_aggregate):
+    def compute_batch_result(self, compacts) -> GDRBatchResult:
+        return compute_gdr_batch(
+            compacts,
+            target_specs=self.target_specs,
+            gdr_key=self.gdr_key,
+            desire_weights=self.desire_weights,
+            miss_cost_weights=self.miss_cost_weights,
+            card_value_weights=self.card_value_weights,
+            ssr_ids=self.ssr_ids,
+            weapon_character_map=self.weapon_character_map,
+            store=self.store,
+        )
+
+    def is_success(self, compact_or_aggregate) -> Optional[bool]:
+        """未定义返回 None；不要把它当成失败。"""
         result = self.compute_gdr_result(compact_or_aggregate)
         if not result.defined:
-            return False
+            return None
         val = result.value
         if self.lower_is_better:
             return val <= self.gdr_threshold
         return val >= self.gdr_threshold
 
-    def check_batch(self, results):
+    def check_batch_result(self, results) -> GDRSuccessResult:
         total = 0
+        defined = 0
+        undefined = 0
         success = 0
+        reasons = []
         for r in results:
-            if r is not None:
-                total += 1
-                if self.is_success(r):
-                    success += 1
-        prob = success / total if total > 0 else 0.0
-        return success, total, prob
+            if r is None:
+                continue
+            total += 1
+            verdict = self.is_success(r)
+            if verdict is None:
+                undefined += 1
+                gdr_result = self.compute_gdr_result(r)
+                reasons.append(gdr_result.reason)
+                continue
+            defined += 1
+            if verdict:
+                success += 1
+        if undefined > 0:
+            return GDRSuccessResult.undefined(
+                n_total=total,
+                n_defined=defined,
+                n_undefined=undefined,
+                reasons=tuple(reasons),
+                reason=f'{undefined}/{total} samples undefined',
+                n_success=success,
+            )
+        return GDRSuccessResult.ok(total, success, reasons=tuple(reasons))
+
+    def check_batch(self, results) -> GDRSuccessResult:
+        """返回批次成功率结果；未定义样本存在时 success_rate 为 None。"""
+        return self.check_batch_result(results)
 
 
 def make_gdr_calculator(store, target_specs, gdr_key, *,
@@ -887,28 +1138,22 @@ def compute_success_probability(
 ) -> float:
     valid = [h for h in histories if h is not None]
     if not valid:
-        return 0.0
-    defn = resolve_gdr_definition(gdr_key)
-    lower_is_better = defn.lower_is_better if defn else False
-    success_count = 0
-    for h in valid:
-        result = compute_gdr_result_from_compact(
-            h, target_specs, gdr_key,
-            desire_weights, miss_cost_weights, card_value_weights,
-            ssr_ids, weapon_character_map,
-            store=store,
-        )
-        if not result.defined:
-            # 未定义既不算成功，也不算失败；整批成功率因此未定义。
-            return float('nan')
-        val = result.value
-        if lower_is_better:
-            if val <= gdr_threshold:
-                success_count += 1
-        else:
-            if val >= gdr_threshold:
-                success_count += 1
-    return success_count / len(valid)
+        return float('nan')
+    calc = GDRCalculator(
+        target_specs=target_specs,
+        gdr_key=gdr_key,
+        gdr_threshold=gdr_threshold,
+        desire_weights=desire_weights,
+        miss_cost_weights=miss_cost_weights,
+        card_value_weights=card_value_weights,
+        ssr_ids=ssr_ids,
+        weapon_character_map=weapon_character_map,
+        store=store,
+    )
+    batch = calc.check_batch_result(valid)
+    if not batch.defined:
+        return float('nan')
+    return batch.success_rate
 
 
 def populate_gdr_combo(combo, resource_defs=None):

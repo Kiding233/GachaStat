@@ -334,8 +334,15 @@ class WorstImpactAnalyzer:
         success_counts = defaultdict(int)
         checker = None
         if condition in ('success', 'failure'):
+            from .gdr import GDRUndefinedError
             checker = self._build_success_checker(
                 target_specs=self.target_specs, ssr_ids=self._ssr_ids)
+            batch = checker.check_batch_result(aggregate_data)
+            if not batch.defined:
+                raise GDRUndefinedError(
+                    f'worst impact analysis: {batch.n_undefined}/{batch.n_total} '
+                    'samples have an undefined GDR; success/failure split is unavailable'
+                )
 
         filtered = []
         for result in aggregate_data:

@@ -171,6 +171,13 @@ def test_weighted_satisfaction_obtainable_empty_target_is_zero():
     assert result.value == 0.0
 
 
+def test_zero_quantity_target_is_undefined_for_ratio_metrics():
+    compact = _compact(card_counts={'a': 1})
+    for key in ('target_achievement', 'target_collection', 'all_targets'):
+        result = compute_gdr_result_from_compact(compact, {'a': 0}, key)
+        assert not result.defined, key
+
+
 def test_cumulative_result_api_marks_zero_obtained_undefined():
     snapshot = {
         'cumulative_consumed': {'draw_resource': 160.0},

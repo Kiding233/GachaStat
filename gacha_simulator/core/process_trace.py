@@ -270,13 +270,10 @@ def compute_pool_gdr_cumulative(cum_snapshot: Dict, pool_id: str,
                                  target_specs: Dict[str, int], gdr_key: str,
                                  **kwargs) -> Optional[float]:
     from .gdr import compute_gdr_result_from_cumulative
-    try:
-        result = compute_gdr_result_from_cumulative(
-            cum_snapshot, target_specs, gdr_key, **kwargs
-        )
-        return result.value if result.defined else None
-    except Exception:
-        return None
+    result = compute_gdr_result_from_cumulative(
+        cum_snapshot, target_specs, gdr_key, **kwargs
+    )
+    return result.value if result.defined else None
 
 
 def compute_pool_gdr_single_pool(aggregate: Dict, pool_id: str,
@@ -320,14 +317,11 @@ def compute_pool_gdr_single_pool(aggregate: Dict, pool_id: str,
         'pool_pity_counts': {pool_id: pool_pity_counts.get(pool_id, 0)},
     }
 
-    try:
-        from .gdr import compute_gdr_result_from_compact
-        result = compute_gdr_result_from_compact(
-            pseudo_compact, target_specs, gdr_key,
-            ssr_ids=ssr_ids,
-            weapon_character_map=weapon_character_map,
-            **kwargs,
-        )
-        return result.value if result.defined else None
-    except Exception:
-        return None
+    from .gdr import compute_gdr_result_from_compact
+    result = compute_gdr_result_from_compact(
+        pseudo_compact, target_specs, gdr_key,
+        ssr_ids=ssr_ids,
+        weapon_character_map=weapon_character_map,
+        **kwargs,
+    )
+    return result.value if result.defined else None

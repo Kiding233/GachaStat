@@ -517,6 +517,22 @@ class AnalysisWorker(QThread):
             primary_dist = gdr_dists.get(primary_key)
             primary_defn = resolve_gdr_definition(primary_key)
             primary_lib = primary_defn.lower_is_better if primary_defn else False
+            if not primary_dist or primary_dist.n == 0:
+                _b = undefined_gdrs.get(primary_key)
+                charts['risk_worst_case'] = ChartSpec(
+                    chart_type="table",
+                    data=TableData(
+                        headers=["项目", "值"],
+                        rows=[
+                            ["状态", "不可用"],
+                            ["指标", primary_name],
+                            ["未定义样本", f"{_b.n_undefined} / {_b.n_total}" if _b else "未知"],
+                            ["原因", ("；".join(dict.fromkeys(_b.reasons)) or _b.reason) if _b else "无数据"],
+                            ["建议", "改用联合 GDR 选择两个或三个始终有定义的指标"],
+                        ],
+                    ),
+                    title='最差情形分析',
+                )
             if primary_dist and primary_dist.n > 0:
                 from gacha_simulator.core.distribution import JointSamples
                 if primary_lib:
@@ -567,6 +583,17 @@ class AnalysisWorker(QThread):
                         chart_type="table",
                         data=TableData(headers=headers, rows=table_rows),
                         title=f'各GDR在 {primary_name} 条件分布下的统计量',
+                    )
+                if undefined_gdrs:
+                    _rows = []
+                    for _k, _b in undefined_gdrs.items():
+                        _rows.append([_key_to_display.get(_k, _k),
+                                      f"{_b.n_undefined} / {_b.n_total}",
+                                      "；".join(dict.fromkeys(_b.reasons)) or _b.reason])
+                    charts['risk_worst_case_undefined'] = ChartSpec(
+                        chart_type="table",
+                        data=TableData(headers=["GDR", "未定义样本", "原因"], rows=_rows),
+                        title='未参与最差情形表的 GDR',
                     )
 
                 # 主概览图: 直方图 + 尾部叠加
@@ -652,6 +679,22 @@ class AnalysisWorker(QThread):
             primary_dist = gdr_dists.get(primary_key)
             primary_defn_best = resolve_gdr_definition(primary_key)
             primary_lib_best = primary_defn_best.lower_is_better if primary_defn_best else False
+            if not primary_dist or primary_dist.n == 0:
+                _b = undefined_gdrs.get(primary_key)
+                charts['risk_best_case'] = ChartSpec(
+                    chart_type="table",
+                    data=TableData(
+                        headers=["项目", "值"],
+                        rows=[
+                            ["状态", "不可用"],
+                            ["指标", primary_name],
+                            ["未定义样本", f"{_b.n_undefined} / {_b.n_total}" if _b else "未知"],
+                            ["原因", ("；".join(dict.fromkeys(_b.reasons)) or _b.reason) if _b else "无数据"],
+                            ["建议", "改用联合 GDR 选择两个或三个始终有定义的指标"],
+                        ],
+                    ),
+                    title='最好情形分析',
+                )
             if primary_dist and primary_dist.n > 0:
                 from gacha_simulator.core.distribution import JointSamples
                 if primary_lib_best:
@@ -703,6 +746,17 @@ class AnalysisWorker(QThread):
                         chart_type="table",
                         data=TableData(headers=headers, rows=table_rows),
                         title=f'各GDR在 {best_primary_name} 条件分布下的统计量',
+                    )
+                if undefined_gdrs:
+                    _rows = []
+                    for _k, _b in undefined_gdrs.items():
+                        _rows.append([_key_to_display.get(_k, _k),
+                                      f"{_b.n_undefined} / {_b.n_total}",
+                                      "；".join(dict.fromkeys(_b.reasons)) or _b.reason])
+                    charts['risk_best_case_undefined'] = ChartSpec(
+                        chart_type="table",
+                        data=TableData(headers=["GDR", "未定义样本", "原因"], rows=_rows),
+                        title='未参与最好情形表的 GDR',
                     )
 
                 # 主概览图: 直方图 + 顶部叠加
@@ -1417,7 +1471,7 @@ class AnalysisWorker(QThread):
 
             calc = make_gdr_calculator(
                 self._store, target_specs, gdr_key,
-                gdr_threshold=threshold,
+                gdr_threshold=threshold, ssr_ids=ssr_ids,
                 weapon_character_map=weapon_character_map,
             )
             ok = False

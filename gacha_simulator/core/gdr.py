@@ -344,14 +344,17 @@ def _gdr_target_card_draws(compact, target_specs, **kw):
     )
 
 
+def _obtained_target_count(compact, target_specs) -> int:
+    """按目标需求封顶的新获得数；resource_per_card 的分母。"""
+    card_counts = compact.get('card_counts', {})
+    return sum(min(card_counts.get(cid, 0), qty) for cid, qty in target_specs.items())
+
+
 def _gdr_resource_per_card(compact, target_specs, **kw):
     """每张目标卡的资源消耗。越低越好。"""
     resource_id = kw.get('resource_id', 'draw_resource')
     consumed = compact.get('total_consumed', {}).get(resource_id, 0)
-    obtained = sum(
-        min(compact.get('card_counts', {}).get(cid, 0), qty)
-        for cid, qty in target_specs.items()
-    )
+    obtained = _obtained_target_count(compact, target_specs)
     if obtained <= 0:
         return float('nan')
     return consumed / obtained
@@ -383,8 +386,8 @@ def _gdr_draw_conversion_efficiency(compact, target_specs,
         # 旧字面 '角色','武器','' 中 '武器'/'' 为 derive_type 不产出的死分支，已去除。
         if pt == '角色':
             draw_pool_draws += cnt
-    if draw_pool_draws == 0:
-        draw_pool_draws = compact.get('total_draws', 0)
+    # 没有普通抽卡池抽数时，分子为 0；不能用 total_draws 回退，否则兑换池/资源池
+    # 的抽数会被计入“抽数转化效率”，与 docstring 的白名单矛盾。
     return (draw_pool_draws * cost_per_draw) / resource_consumed
 
 
@@ -452,9 +455,8 @@ def _gdr_target_achievement_obtainable(compact, target_specs, store=None, **kwar
     final_time = compact.get('final_time', 0) if isinstance(compact, dict) else getattr(compact, 'final_time', 0)
     obtainable = filter_target_specs_by_obtainable(target_specs, store, final_time)
     if not obtainable:
-        # 可达集为空与“目标集为空”不同：没有可达目标时，达成率按 0.0 登记
-        # （P62 的零可达约定），不能套用非可达版的空真 1.0。
-        return 0.0
+        # 旧 float 入口：零可达是未定义，不是 0。
+        return float('nan')
     return _gdr_target_achievement(compact, obtainable, **kwargs)
 
 
@@ -463,7 +465,7 @@ def _gdr_target_collection_obtainable(compact, target_specs, store=None, **kwarg
     final_time = compact.get('final_time', 0) if isinstance(compact, dict) else getattr(compact, 'final_time', 0)
     obtainable = filter_target_specs_by_obtainable(target_specs, store, final_time)
     if not obtainable:
-        return 0.0
+        return float('nan')
     return _gdr_target_collection(compact, obtainable, **kwargs)
 
 
@@ -472,7 +474,7 @@ def _gdr_all_targets_obtainable(compact, target_specs, store=None, **kwargs):
     final_time = compact.get('final_time', 0) if isinstance(compact, dict) else getattr(compact, 'final_time', 0)
     obtainable = filter_target_specs_by_obtainable(target_specs, store, final_time)
     if not obtainable:
-        return 0.0
+        return float('nan')
     return _gdr_all_targets(compact, obtainable, **kwargs)
 
 
@@ -604,10 +606,7 @@ def _gdr_resource_per_card_result(compact, target_specs, **kwargs):
     if not _resource_id_known(compact, resource_id):
         return GDRResult.undefined(f'unknown resource_id: {resource_id}')
     consumed = compact.get('total_consumed', {}).get(resource_id, 0)
-    obtained = sum(
-        min(compact.get('card_counts', {}).get(cid, 0), qty)
-        for cid, qty in target_specs.items()
-    )
+    obtained = _obtained_target_count(compact, target_specs)
     if obtained <= 0:
         return GDRResult.undefined('no target card obtained')
     return GDRResult.ok(consumed / obtained)
@@ -643,6 +642,8 @@ def _gdr_draw_conversion_efficiency_result(compact, target_specs,
         return GDRResult.undefined('zero draw resource consumed')
     if cost_per_draw <= 0:
         return GDRResult.undefined('invalid cost_per_draw')
+    if compact.get('total_draws', 0) > 0 and not compact.get('pool_draw_counts'):
+        return GDRResult.undefined('missing pool draw metadata')
     return GDRResult.ok(
         _gdr_draw_conversion_efficiency(
             compact, target_specs, cost_per_draw=cost_per_draw, **kwargs,
@@ -979,7 +980,11 @@ def compute_gdr_result_from_compact(
     result_fn = getattr(defn, 'compute_result_from_compact', None)
     if result_fn is not None:
         return result_fn(compact, **kwargs)
-    return GDRResult.ok(defn.compute_from_compact(compact, **kwargs))
+    try:
+        return GDRResult.ok(defn.compute_from_compact(compact, **kwargs))
+    except ValueError as exc:
+        # 插件 GDR 返回 inf/nan：这是未定义，不是可传播的实值。
+        return GDRResult.undefined(f'non-finite GDR result: {exc}')
 
 
 def compute_gdr_from_compact(
@@ -1193,9 +1198,6 @@ def compute_success_probability(
     weapon_character_map: Dict[str, str] = None,
     store: 'ConfigStore' = None,
 ) -> float:
-    valid = [h for h in histories if h is not None]
-    if not valid:
-        return float('nan')
     calc = GDRCalculator(
         target_specs=target_specs,
         gdr_key=gdr_key,
@@ -1207,7 +1209,7 @@ def compute_success_probability(
         weapon_character_map=weapon_character_map,
         store=store,
     )
-    batch = calc.check_batch_result(valid)
+    batch = calc.check_batch_result(histories)
     if not batch.defined:
         return float('nan')
     return batch.success_rate
@@ -1277,6 +1279,8 @@ def compute_gdr_result_from_cumulative(cum_snapshot, target_specs, gdr_key,
                                        store=None,
                                        **gdr_kwargs) -> GDRResult:
     """累计快照的 result 入口：未定义不会被压成 NaN。"""
+    if not cum_snapshot:
+        return GDRResult.undefined('empty cumulative snapshot')
     _, resource_id = parse_gdr_key(gdr_key)
     pseudo_compact = _build_cumulative_pseudo_compact(
         cum_snapshot, resource_id, initial_resources,

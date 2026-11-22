@@ -231,18 +231,22 @@ def test_draw_conversion_efficiency_no_consumption():
         compact, {}, 'draw_conversion_efficiency', cost_per_draw=160))
 
 
-def test_draw_conversion_efficiency_fallback_total_draws():
-    """不传 draw_pool_ids 时回退到 total_draws"""
+def test_draw_conversion_efficiency_missing_pool_metadata_is_undefined():
+    """没有 pool_draw_counts 时不能把 total_draws 当成角色池抽数。"""
+    from gacha_simulator.core.gdr import compute_gdr_result_from_compact
     compact = make_compact_extended(
         total_consumed={'draw_resource': 8000},
         card_counts={},
         total_draws=50,
     )
-    result = compute_gdr_from_compact(
+    result = compute_gdr_result_from_compact(
         compact, {}, 'draw_conversion_efficiency',
         cost_per_draw=160,
     )
-    assert result == pytest.approx(1.0)
+    assert not result.defined
+    assert result.reason == 'missing pool draw metadata'
+    assert math.isnan(compute_gdr_from_compact(
+        compact, {}, 'draw_conversion_efficiency', cost_per_draw=160))
 
 
 def test_populate_gdr_combo_lower_is_better_prefix():

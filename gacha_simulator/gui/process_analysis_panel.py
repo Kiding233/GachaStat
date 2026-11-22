@@ -493,22 +493,29 @@ class ProcessAnalysisPanel(QWidget):
 
             pool_success = {}
             pool_gdr_values = {}
+            undefined_pools = []
             for pid in pool_ids_sorted:
                 pool_gdr_val = self._compute_pool_gdr(
                     pool_gdr_mode, agg, pid, sample_idx,
                     target_specs, gdr_key, ssr_ids,
                     weapon_character_map, initial_resources,
+                    store=self._store,
                     desire_weights=self._store.desire_weights,
                     miss_cost_weights=self._store.miss_cost_weights,
                     card_value_weights=self._store.card_value_weights,
                 )
-                pool_gdr_values[pid] = pool_gdr_val if pool_gdr_val is not None else 0.0
+                pool_gdr_values[pid] = pool_gdr_val
                 if pool_gdr_val is None:
-                    pool_success[pid] = False
+                    pool_success[pid] = None
+                    undefined_pools.append(pid)
                 elif checker.lower_is_better:
                     pool_success[pid] = pool_gdr_val <= checker.gdr_threshold
                 else:
                     pool_success[pid] = pool_gdr_val >= checker.gdr_threshold
+            if undefined_pools:
+                raise GDRUndefinedError(
+                    f'过程分析：逐池 GDR {gdr_key} 在 {len(undefined_pools)} 个池上未定义'
+                )
 
             traces.append(SampleTrace(
                 events=events_list,

@@ -114,6 +114,7 @@ class AnalysisService:
         self.alpha = 0.05
         self._store = store
         self._undefined_gdrs = []
+        self._cumulative_success_error = None
         # 池显示名映射（banner 键 → 中文名；对齐旧 analysis_panel P72 ISSUE-701）
         self.pool_names = _build_pool_names(store)
 
@@ -160,8 +161,9 @@ class AnalysisService:
         }
         if parse_gdr_key(gdr_key)[0] == 'resource_per_card':
             items['建议'] = (
-                '改用联合 GDR：resource_consumed × target_card_draws；'
-                '若要精确重建 (资源, 目标卡数)，需要 target_cards_obtained'
+                '改用联合 GDR：resource_consumed × target_card_draws，'
+                '可保留零获得轨道的资源消耗；target_card_draws 不按目标数量封顶，'
+                '不能精确重建 R/N'
             )
         else:
             items['建议'] = '改用联合 GDR，选择两个或三个始终有定义的指标'
@@ -565,6 +567,11 @@ class AnalysisService:
             pool_idx = int(p.get('pool_index', 0))
             flags = self._cumulative_success_flags(gdr_key, threshold, calc, pool_idx)
             if flags is None:
+                if self._cumulative_success_error:
+                    return [_sec_table('成功率分析', ['状态', '原因', '建议'], [[
+                        '不可用', self._cumulative_success_error,
+                        '改用联合 GDR 选择两个或三个始终有定义的指标',
+                    ]])]
                 return [_sec_table('成功率分析', ['状态', '说明'],
                                    [['数据不足', '逐池分析需要 cumulative_snapshots，当前批次未提供或池索引越界']])]
             success = sum(flags)
@@ -582,6 +589,11 @@ class AnalysisService:
         for pi in range(self._cumulative_pool_count(gdr_key, threshold)):
             flags = self._cumulative_success_flags(gdr_key, threshold, calc, pi)
             if flags is None:
+                if self._cumulative_success_error:
+                    return [_sec_table('成功率分析', ['状态', '原因', '建议'], [[
+                        '不可用', self._cumulative_success_error,
+                        '改用联合 GDR 选择两个或三个始终有定义的指标',
+                    ]])]
                 continue
             success = sum(flags)
             total = len(flags)
@@ -615,6 +627,7 @@ class AnalysisService:
         pool_ids_ordered = [pid for pid in pool_ids_ordered if pid in self.cumulative_snapshots]
         if not pool_ids_ordered or pool_idx >= len(pool_ids_ordered):
             return None
+        self._cumulative_success_error = None
         try:
             from gacha_simulator.core.per_pool_analysis import compute_transition_flags_from_gdr
             all_flags = compute_transition_flags_from_gdr(
@@ -626,6 +639,9 @@ class AnalysisService:
                 card_value_weights=self.store.card_value_weights if self.store else None,
                 bonus_events=[r.get('bonus_events', []) for r in self.aggregate_data],
             )
+        except GDRUndefinedError as exc:
+            self._cumulative_success_error = str(exc)
+            return None
         except Exception:
             return None
         return [flags[pool_idx] for flags in all_flags]
@@ -932,7 +948,10 @@ class AnalysisService:
 
     def _draws_vs_gdr(self, p):
         gdr_key = p.get('gdr', 'target_achievement')
-        vals = self._gdr_values(gdr_key)
+        batch = self._gdr_batch(gdr_key)
+        if not batch.defined:
+            return self._undefined_section(gdr_key, batch, '抽卡数-达成率')
+        vals = list(batch.values)
         draws = [r.get('total_draws', 0) for r in self.aggregate_data if r]
         n = min(len(vals), len(draws))
         if n < 2:

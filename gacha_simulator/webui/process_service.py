@@ -110,15 +110,26 @@ def run_process_analysis(dataset, store, params: dict) -> dict:
             events_list = [pool_events[pid] for pid in pool_ids_sorted]
             pool_success = {}
             pool_gdr_values = {}
+            undefined_pools = []
             for pid in pool_ids_sorted:
-                val = compute_pool_gdr_single_pool(agg, pid, target_specs, gdr_key, ssr_ids=ssr_ids)
-                pool_gdr_values[pid] = val if val is not None else 0.0
+                val = compute_pool_gdr_single_pool(
+                    agg, pid, target_specs, gdr_key, ssr_ids=ssr_ids,
+                    store=store,
+                )
+                pool_gdr_values[pid] = val
                 if val is None:
-                    pool_success[pid] = False
+                    # 逐池未定义不是失败；整个过程分析不可用，避免 0/False 进入分母。
+                    pool_success[pid] = None
+                    undefined_pools.append(pid)
                 elif checker.lower_is_better:
                     pool_success[pid] = val <= checker.gdr_threshold
                 else:
                     pool_success[pid] = val >= checker.gdr_threshold
+            if undefined_pools:
+                raise GDRUndefinedError(
+                    f'process analysis: per-pool GDR {gdr_key} is undefined for '
+                    f'{len(undefined_pools)} pool(s): {", ".join(undefined_pools)}'
+                )
             try:
                 val = checker.compute_gdr(agg)
             except Exception:

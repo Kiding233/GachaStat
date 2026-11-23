@@ -315,6 +315,7 @@ def compute_pool_gdr_single_pool(aggregate: Dict, pool_id: str,
         'pool_card_counts': {pool_id: pcc},
         'pool_draw_counts': {pool_id: pool_draw_counts.get(pool_id, 0)},
         'pool_pity_counts': {pool_id: pool_pity_counts.get(pool_id, 0)},
+        'final_time': aggregate.get('final_time', 0.0),
     }
 
     from .gdr import compute_gdr_result_from_compact

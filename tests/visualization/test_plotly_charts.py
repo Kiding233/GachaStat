@@ -169,6 +169,20 @@ class TestScatter3D:
         assert list(trace.z) == [5.0, 6.0]
         assert fig.layout.scene.zaxis.title.text == "Z"
 
+    def test_density_coloring(self, renderer):
+        spec = ChartSpec(
+            "scatter3d",
+            Scatter3DData(
+                np.array([1.0, 2.0]), np.array([3.0, 4.0]), np.array([5.0, 6.0]),
+                color_values=np.array([1.0, 9.0]), colorbar_title="样本密度",
+            ),
+            "3D", "X", "Y",
+        )
+        fig = renderer.to_figure(spec)
+        trace = fig.data[0]
+        assert list(trace.marker.color) == [1.0, 9.0]
+        assert trace.marker.colorbar.title.text == "样本密度"
+
 
 class TestBar:
 

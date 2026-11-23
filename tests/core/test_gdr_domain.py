@@ -16,6 +16,7 @@ from gacha_simulator.core.joint_gdr import (
     JointGDRSpec,
     compute_joint_gdr_batch,
     compute_joint_gdr_sample,
+    estimate_joint_density,
 )
 
 
@@ -321,3 +322,24 @@ def test_joint_gdr_one_undefined_component_poisons_batch():
     assert batch.n_total == 2
     assert batch.n_undefined == 1
     assert batch.samples is None
+
+
+def test_estimate_joint_density_marks_dense_cluster_higher():
+    import numpy as np
+    dense = np.zeros((40, 3))
+    outlier = np.array([[10.0, 10.0, 10.0]])
+    density = estimate_joint_density(np.vstack([dense, outlier]), bins=6)
+    assert density.shape == (41,)
+    assert density[0] > density[-1]
+
+
+def test_estimate_joint_density_empty():
+    import numpy as np
+    assert estimate_joint_density(np.zeros((0, 3))).shape == (0,)
+
+
+def test_estimate_joint_density_rejects_wrong_shape():
+    import numpy as np
+    import pytest
+    with pytest.raises(ValueError):
+        estimate_joint_density(np.zeros((4, 2)))

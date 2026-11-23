@@ -465,8 +465,8 @@ def filter_target_specs_by_obtainable(
         index: 预构建的 ReachabilityIndex；为 None 时现场构建
 
     Returns:
-        仅含可达目标卡的 Dict。若 store 为 None，返回原始 target_specs（保守回退）。
-        若无一可达，返回空 dict。
+        仅含可达目标卡的 Dict。若提供了 index，优先用 index；否则 store 为 None
+        时返回原始 target_specs（保守回退）。若无一可达，返回空 dict。
     """
     if index is None:
         index = ReachabilityIndex.from_store(store)

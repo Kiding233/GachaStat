@@ -9,6 +9,8 @@ from dataclasses import dataclass
 from typing import Optional, Sequence, Tuple
 import math
 
+import numpy as np
+
 from .gdr import GDRCalculator
 
 
@@ -171,3 +173,30 @@ def compute_joint_gdr_batch(compacts, spec: JointGDRSpec,
     if total == 0:
         return JointGDRBatch.undefined(0, 0, 0, reason='empty batch')
     return JointGDRBatch.ok(rows, spec.arity)
+
+
+def estimate_joint_density(samples, bins: int = 20) -> np.ndarray:
+    """用三维直方图估计每个样本所在格的样本数。
+
+    这是渲染辅助量，不是新的 GDR：它只回答「这个点附近有多挤」，不改变
+    X/Y/Z 三个数据轴的含义。返回与样本同序的频数数组，供三维散点按密度着色。
+    """
+    arr = np.asarray(samples, dtype=float)
+    if arr.ndim != 2 or arr.shape[1] != 3:
+        raise ValueError(f'estimate_joint_density expects N×3 samples, got {arr.shape!r}')
+    n = arr.shape[0]
+    if n == 0:
+        return np.zeros(0, dtype=float)
+    if n < 8:
+        return np.ones(n, dtype=float)
+
+    # 立方根规律：n=1000 约 20 格/轴；限制在 [4, 30] 避免过稀或过密。
+    bins = int(round(n ** (1.0 / 3.0) * 2.0))
+    bins = max(4, min(30, bins))
+    counts, edges = np.histogramdd(arr, bins=bins)
+    idx = []
+    for axis in range(3):
+        axis_edges = edges[axis]
+        axis_idx = np.searchsorted(axis_edges[1:-1], arr[:, axis], side='right')
+        idx.append(np.clip(axis_idx, 0, len(axis_edges) - 2))
+    return counts[idx[0], idx[1], idx[2]].astype(float)

@@ -19,9 +19,12 @@ import numpy as np
 from gacha_simulator.core.gdr import (
     make_gdr_calculator, resolve_gdr_definition, is_resource_gdr, parse_gdr_key,
     compute_gdr_result_from_cumulative, GDRContext, GDRUndefinedError,
+    ReachabilityIndex,
 )
 from gacha_simulator.core.gdr_binning import compute_bins
-from gacha_simulator.core.joint_gdr import JointGDRSpec, compute_joint_gdr_batch
+from gacha_simulator.core.joint_gdr import (
+    JointGDRSpec, compute_joint_gdr_batch, estimate_joint_density,
+)
 from gacha_simulator.core.distribution import EmpiricalDistribution, JointSamples
 from gacha_simulator.core.per_pool_analysis import (
     PoolSnapshot, per_pool_summary_stats,
@@ -458,14 +461,22 @@ class AnalysisService:
                 )
                 sections.append(_sec_chart(f'{label} 边际分布', hist))
         else:
+            density = estimate_joint_density(arr)
             spec3 = ChartSpec(
                 chart_type='scatter3d',
-                data=Scatter3DData(x=arr[:, 0], y=arr[:, 1], z=arr[:, 2]),
+                data=Scatter3DData(
+                    x=arr[:, 0], y=arr[:, 1], z=arr[:, 2],
+                    color_values=density, colorbar_title='样本密度',
+                ),
                 title=f'{labels[0]} vs {labels[1]} vs {labels[2]}',
                 xlabel=labels[0], ylabel=labels[1],
                 layout_hints={'zlabel': labels[2]},
             )
             sections.append(_sec_chart('联合分布', spec3))
+            sections.append(_sec_summary('三维渲染说明', {
+                '当前前端': '不支持 scatter3d',
+                '建议': '请使用 GUI 查看三维联合分布；WebUI 前端接线前此图可能为空。',
+            }))
         return sections
 
     def _correlation(self, p):
@@ -1095,6 +1106,7 @@ class AnalysisService:
             getattr(self.gdr_context, 'weapon_character_map', None)
             if self.gdr_context else None
         )
+        _reachability_index = ReachabilityIndex.from_store(self.store)
         for pid in pool_ids:
             raw = []
             reasons = []
@@ -1107,6 +1119,7 @@ class AnalysisService:
                         miss_cost_weights=self.store.miss_cost_weights if self.store else None,
                         card_value_weights=self.store.card_value_weights if self.store else None,
                         store=self.store,
+                        reachability_index=_reachability_index,
                     )
                     if not result.defined:
                         reasons.append(result.reason)

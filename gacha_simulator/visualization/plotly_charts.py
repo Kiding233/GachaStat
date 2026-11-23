@@ -359,14 +359,26 @@ class PlotlyRenderer:
         d: Scatter3DData = s.data
         zlabel = s.layout_hints.get("zlabel", "Z")
         fig = go.Figure()
+        marker = dict(size=d.marker_size, opacity=d.opacity)
+        hover = (
+            f"{s.xlabel or 'x'}: %{{x:.4f}}<br>"
+            f"{s.ylabel or 'y'}: %{{y:.4f}}<br>"
+            f"{zlabel}: %{{z:.4f}}"
+        )
+        if d.color_values is not None:
+            marker.update(
+                color=d.color_values,
+                colorscale=d.colorscale,
+                showscale=True,
+            )
+            if d.colorbar_title:
+                marker['colorbar'] = dict(title=d.colorbar_title)
+                hover += f"<br>{d.colorbar_title}: %{{marker.color:.0f}}"
+        hover += "<extra></extra>"
         fig.add_trace(go.Scatter3d(
             x=d.x, y=d.y, z=d.z, mode=d.mode,
-            marker=dict(size=d.marker_size, opacity=d.opacity),
-            hovertemplate=(
-                f"{s.xlabel or 'x'}: %{{x:.4f}}<br>"
-                f"{s.ylabel or 'y'}: %{{y:.4f}}<br>"
-                f"{zlabel}: %{{z:.4f}}<extra></extra>"
-            ),
+            marker=marker,
+            hovertemplate=hover,
         ))
         fig.update_layout(
             scene=dict(

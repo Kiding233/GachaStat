@@ -41,6 +41,49 @@ def _make_vuln_result(pool_ids):
     )
 
 
+class _FakeGdrCombo:
+    def __init__(self, keys):
+        self._keys = list(keys)
+        self._index = 0
+
+    def count(self):
+        return len(self._keys)
+
+    def itemData(self, i):
+        return self._keys[i]
+
+    def findData(self, key):
+        try:
+            return self._keys.index(key)
+        except ValueError:
+            return -1
+
+    def currentData(self):
+        return self._keys[self._index]
+
+
+class TestJointGdrComboKeyResolution:
+    """资源类 GDR 展开后，联合 GDR 的裸键仍应解析到 draw_resource 项。"""
+
+    def test_bare_resource_key_resolves_to_draw_resource(self):
+        combo = _FakeGdrCombo([
+            'target_achievement',
+            'resource_consumed:draw_resource',
+            'resource_consumed:exchange_currency',
+        ])
+        idx = AnalysisPanel._resolve_joint_combo_index(combo, 'resource_consumed')
+        assert idx == 1
+
+    def test_alternative_skips_forbidden_base(self):
+        combo = _FakeGdrCombo([
+            'target_achievement',
+            'resource_consumed:draw_resource',
+            'target_card_draws',
+        ])
+        idx = AnalysisPanel._pick_alternative_joint_index(combo, 'target_achievement')
+        assert idx == 1
+
+
 class TestFindVulnerabilityPoolRouteA:
     """路线 A（D2 已裁决）：起始池下拉统一 banner 键，直接匹配 + falsy 守卫。
 

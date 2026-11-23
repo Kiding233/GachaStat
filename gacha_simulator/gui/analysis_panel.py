@@ -148,7 +148,7 @@ class AnalysisWorker(QThread):
     progress = pyqtSignal(str, int)
     error = pyqtSignal(str)
 
-    def __init__(self, results, ctx, pool_end_times, selected, alpha, output_dir, store=None, success_criteria='all_targets', cond_gdr='抽出全部目标卡', target_gdr='资源剩余', cond_threshold=0.5, primary_gdr='简单目标达成率', best_primary_gdr='简单目标达成率', gdr_dist_selections=None, joint_gdr_keys=None, cumulative_by_pool_selections=None, worst_case_cond_selections=None, best_case_cond_selections=None, draw_sequences=None, heatmap_data=None, cumulative_snapshots=None, transition_flags=None, use_draw_units=False, cost_per_draw=160, no_draw_resource=None, no_draw_resources=None, no_draw_pool_resources=None, pool_names=None, success_rate_gdr=None, success_rate_scope='overall', success_rate_threshold=1.0, success_rate_conf=0.95, success_rate_pool_idx=0):
+    def __init__(self, results, ctx, pool_end_times, selected, alpha, output_dir, store=None, success_criteria='all_targets', cond_gdr='抽出全部目标卡', target_gdr='资源剩余', cond_threshold=0.5, primary_gdr='简单目标达成率', best_primary_gdr='简单目标达成率', gdr_dist_selections=None, joint_gdr_keys=None, joint_gdr_density=True, joint_gdr_marginals=False, cumulative_by_pool_selections=None, worst_case_cond_selections=None, best_case_cond_selections=None, draw_sequences=None, heatmap_data=None, cumulative_snapshots=None, transition_flags=None, use_draw_units=False, cost_per_draw=160, no_draw_resource=None, no_draw_resources=None, no_draw_pool_resources=None, pool_names=None, success_rate_gdr=None, success_rate_scope='overall', success_rate_threshold=1.0, success_rate_conf=0.95, success_rate_pool_idx=0):
         super().__init__()
         self._store = store
         self.results = results
@@ -165,6 +165,8 @@ class AnalysisWorker(QThread):
         self.best_primary_gdr = best_primary_gdr
         self.gdr_dist_selections = gdr_dist_selections or {}
         self.joint_gdr_keys = tuple(joint_gdr_keys or ())
+        self.joint_gdr_density = bool(joint_gdr_density)
+        self.joint_gdr_marginals = bool(joint_gdr_marginals)
         self.cumulative_by_pool_selections = cumulative_by_pool_selections or set()
         self.worst_case_cond_selections = worst_case_cond_selections or set()
         self.best_case_cond_selections = best_case_cond_selections or set()
@@ -217,7 +219,7 @@ class AnalysisWorker(QThread):
         aggregate_data = self.results
         alpha = self.alpha
 
-        from gacha_simulator.core.gdr import make_gdr_calculator, compute_gdr_result_from_cumulative, get_expanded_gdr_entries, resolve_gdr_definition, is_resource_gdr, parse_gdr_key
+        from gacha_simulator.core.gdr import make_gdr_calculator, compute_gdr_result_from_cumulative, get_expanded_gdr_entries, resolve_gdr_definition, is_resource_gdr, parse_gdr_key, ReachabilityIndex
         from gacha_simulator.core.gdr_binning import compute_bins
         from gacha_simulator.core.distribution import EmpiricalDistribution, JointSamples
         from gacha_simulator.core.per_pool_analysis import (
@@ -405,7 +407,9 @@ class AnalysisWorker(QThread):
             if len(_joint_keys) not in (2, 3) or len(set(_joint_keys)) != len(_joint_keys):
                 _joint_error = '需要选择 2 个或 3 个互不相同的 GDR'
             else:
-                from gacha_simulator.core.joint_gdr import JointGDRSpec, compute_joint_gdr_batch
+                from gacha_simulator.core.joint_gdr import (
+                    JointGDRSpec, compute_joint_gdr_batch, estimate_joint_density,
+                )
                 _spec = JointGDRSpec(_joint_keys)
                 try:
                     _calcs = [
@@ -434,10 +438,16 @@ class AnalysisWorker(QThread):
                         xlabel=_labels[0], ylabel=_labels[1],
                     )
                 else:
+                    _density = (
+                        estimate_joint_density(_arr, bins=20)
+                        if self.joint_gdr_density else None
+                    )
                     charts['joint_gdr'] = ChartSpec(
                         chart_type="scatter3d",
                         data=Scatter3DData(
                             x=_arr[:, 0], y=_arr[:, 1], z=_arr[:, 2], mode="markers",
+                            color_values=_density,
+                            colorbar_title=("样本密度" if _density is not None else ""),
                         ),
                         title=(
                             f'GDR联合分布：{_labels[0]} vs {_labels[1]} vs {_labels[2]}'
@@ -445,6 +455,18 @@ class AnalysisWorker(QThread):
                         xlabel=_labels[0], ylabel=_labels[1],
                         layout_hints={"zlabel": _labels[2]},
                     )
+                if self.joint_gdr_marginals:
+                    for _axis, _label, _col in zip(
+                        ('x', 'y', 'z')[:len(_joint_keys)], _labels, range(len(_joint_keys)),
+                    ):
+                        charts[f'joint_gdr_{_axis}_hist'] = ChartSpec(
+                            chart_type="histogram",
+                            data=HistogramData(
+                                samples=_arr[:, _col], mean_line=True,
+                            ),
+                            title=f'{_label} 边际分布',
+                            xlabel=_label, ylabel='频数',
+                        )
             else:
                 _rows = [
                     ["状态", "联合 GDR 不可用"],
@@ -1294,6 +1316,7 @@ class AnalysisWorker(QThread):
                 pool_ids = sorted(self.cumulative_snapshots.keys())
                 short_ids = [_strip_pid(pid) for pid in pool_ids]
                 _gdr_key_by_name = _display_to_key
+                _reachability_index = ReachabilityIndex.from_store(self._store)
                 for metric_name in self.cumulative_by_pool_selections:
                     metric_key = _gdr_key_by_name.get(metric_name)
                     if metric_key is None:
@@ -1313,6 +1336,7 @@ class AnalysisWorker(QThread):
                                     miss_cost_weights=self._store.miss_cost_weights if self._store else None,
                                     card_value_weights=self._store.card_value_weights if self._store else None,
                                     store=self._store,
+                                    reachability_index=_reachability_index,
                                 )
                                 if not result.defined:
                                     snap_reasons.append(result.reason)
@@ -1812,6 +1836,49 @@ class AnalysisPanel(QWidget):
                     if w.widget():
                         w.widget().deleteLater()
 
+    @staticmethod
+    def _resolve_joint_combo_index(combo, key):
+        """按完整键或 base key 查找下拉项；资源类优先 draw_resource。"""
+        if key is None:
+            return -1
+        idx = combo.findData(key)
+        if idx >= 0:
+            return idx
+        base = key.split(':', 1)[0] if ':' in key else key
+        fallback = -1
+        for i in range(combo.count()):
+            data = combo.itemData(i)
+            if not data:
+                continue
+            data_base = data.split(':', 1)[0] if ':' in data else data
+            if data_base != base:
+                continue
+            if data.endswith(':draw_resource'):
+                return i
+            if fallback < 0:
+                fallback = i
+        return fallback
+
+    @staticmethod
+    def _pick_alternative_joint_index(combo, forbidden_data):
+        """选一个与已选键不同的项；资源类优先 draw_resource。"""
+        forbidden_base = (
+            forbidden_data.split(':', 1)[0] if ':' in forbidden_data else forbidden_data
+        )
+        fallback = -1
+        for i in range(combo.count()):
+            data = combo.itemData(i)
+            if not data:
+                continue
+            data_base = data.split(':', 1)[0] if ':' in data else data
+            if data_base == forbidden_base:
+                continue
+            if data.endswith(':draw_resource'):
+                return i
+            if fallback < 0:
+                fallback = i
+        return fallback
+
     def _repopulate_gdr_combos(self):
         """重填所有 GDR 相关下拉框（primary/best/cond/target），保留用户之前的选择。"""
         combos = [
@@ -1873,10 +1940,28 @@ class AnalysisPanel(QWidget):
                 if allow_empty:
                     combo.addItem("（不选，二维）", "")
                 target_key = old_key if old_key is not None else default_key
-                idx = combo.findData(target_key)
-                if idx >= 0:
-                    combo.setCurrentIndex(idx)
+                idx = self._resolve_joint_combo_index(combo, target_key)
+                if idx < 0 and allow_empty:
+                    idx = combo.findData("")
+                if idx < 0:
+                    idx = 0
+                combo.setCurrentIndex(idx)
                 combo.blockSignals(False)
+
+            # 资源类 key 展开后，旧裸键可能解析到别的项；确保 X/Y 不重复。
+            _x_data = self.joint_gdr_x_combo.currentData()
+            _y_data = self.joint_gdr_y_combo.currentData()
+            if _y_data == _x_data:
+                _y_idx = self._pick_alternative_joint_index(self.joint_gdr_y_combo, _x_data)
+                if _y_idx >= 0:
+                    self.joint_gdr_y_combo.blockSignals(True)
+                    self.joint_gdr_y_combo.setCurrentIndex(_y_idx)
+                    self.joint_gdr_y_combo.blockSignals(False)
+            _z_data = self.joint_gdr_z_combo.currentData()
+            if _z_data and _z_data in (_x_data, self.joint_gdr_y_combo.currentData()):
+                self.joint_gdr_z_combo.blockSignals(True)
+                self.joint_gdr_z_combo.setCurrentIndex(self.joint_gdr_z_combo.findData(""))
+                self.joint_gdr_z_combo.blockSignals(False)
 
     def _rebuild_checkbox_group(self, container_widget, checks_dict, checkbox_label):
         """清空容器并重建 GDR 复选框组。
@@ -2137,6 +2222,14 @@ class AnalysisPanel(QWidget):
                         self.joint_gdr_status_label.setWordWrap(True)
                         self.joint_gdr_status_label.setVisible(False)
                         item_w.add_config_widget(self.joint_gdr_status_label)
+                        self.joint_gdr_density_cb = QCheckBox("按样本密度着色")
+                        self.joint_gdr_density_cb.setChecked(True)
+                        self.joint_gdr_density_cb.setStyleSheet("font-size: 11px;")
+                        item_w.add_config_widget(self.joint_gdr_density_cb)
+                        self.joint_gdr_marginal_cb = QCheckBox("同时显示边际分布")
+                        self.joint_gdr_marginal_cb.setChecked(False)
+                        self.joint_gdr_marginal_cb.setStyleSheet("font-size: 11px;")
+                        item_w.add_config_widget(self.joint_gdr_marginal_cb)
 
                     if key == 'risk_worst_case':
                         self.primary_gdr_combo = QComboBox()
@@ -2536,6 +2629,8 @@ class AnalysisPanel(QWidget):
             cond['gdr_dist_selections'] = frozenset((k, frozenset(v)) for k, v in sel.items())
         if key == 'joint_gdr':
             cond['joint_gdr_keys'] = self._get_joint_gdr_keys()
+            cond['joint_gdr_density'] = self.joint_gdr_density_cb.isChecked()
+            cond['joint_gdr_marginals'] = self.joint_gdr_marginal_cb.isChecked()
         if key.startswith('cumulative_by_banner_') or key == 'cumulative_by_banner':
             cond['cumulative_by_pool_selections'] = frozenset(self._get_cumulative_by_pool_selections())
         cond['use_draw_units'] = self.draw_unit_cb.isChecked()
@@ -2608,6 +2703,14 @@ class AnalysisPanel(QWidget):
                 best_primary_gdr=self.best_primary_gdr_combo.currentText(),
                 gdr_dist_selections=self._get_gdr_dist_selections(),
                 joint_gdr_keys=self._get_joint_gdr_keys(),
+                joint_gdr_density=(
+                    self.joint_gdr_density_cb.isChecked()
+                    if hasattr(self, 'joint_gdr_density_cb') else True
+                ),
+                joint_gdr_marginals=(
+                    self.joint_gdr_marginal_cb.isChecked()
+                    if hasattr(self, 'joint_gdr_marginal_cb') else False
+                ),
                 cumulative_by_pool_selections=self._get_cumulative_by_pool_selections(),
                 worst_case_cond_selections=self._get_worst_case_cond_selections(),
                 best_case_cond_selections=self._get_best_case_cond_selections(),

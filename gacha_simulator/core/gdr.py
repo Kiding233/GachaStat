@@ -979,7 +979,10 @@ def compute_gdr_result_from_compact(
     )
     result_fn = getattr(defn, 'compute_result_from_compact', None)
     if result_fn is not None:
-        return result_fn(compact, **kwargs)
+        try:
+            return result_fn(compact, **kwargs)
+        except ValueError as exc:
+            return GDRResult.undefined(f'non-finite GDR result: {exc}')
     try:
         return GDRResult.ok(defn.compute_from_compact(compact, **kwargs))
     except ValueError as exc:
@@ -1140,25 +1143,30 @@ class GDRCalculator:
                 undefined += 1
                 reasons.append('missing sample (None)')
                 continue
-            verdict = self.is_success(r)
-            if verdict is None:
+            result = self.compute_gdr_result(r)
+            if not result.defined:
                 undefined += 1
-                gdr_result = self.compute_gdr_result(r)
-                reasons.append(gdr_result.reason)
+                reasons.append(result.reason)
                 continue
+            verdict = (
+                result.value <= self.gdr_threshold
+                if self.lower_is_better
+                else result.value >= self.gdr_threshold
+            )
             defined += 1
             if verdict:
                 success += 1
+        reasons = tuple(dict.fromkeys(reasons))
         if undefined > 0:
             return GDRSuccessResult.undefined(
                 n_total=total,
                 n_defined=defined,
                 n_undefined=undefined,
-                reasons=tuple(reasons),
+                reasons=reasons,
                 reason=f'{undefined}/{total} samples undefined',
                 n_success=success,
             )
-        return GDRSuccessResult.ok(total, success, reasons=tuple(reasons))
+        return GDRSuccessResult.ok(total, success, reasons=reasons)
 
     def check_batch(self, results) -> GDRSuccessResult:
         """返回批次成功率结果；未定义样本存在时 success_rate 为 None。"""
@@ -1237,7 +1245,7 @@ def _build_cumulative_pseudo_compact(cum_snapshot, resource_id, initial_resource
     # 键为 banner_id——per-pool 累计 GDR 与 P62 可达过滤伪最终资源读真实数据
     #（旧 pool_end_* 读点 .get 静默拿空、回退 initial_resources/derive 推算分支）。
     banner_end_resources = cum_snapshot.get('banner_end_resources')
-    if banner_end_resources is not None:
+    if banner_end_resources:
         pseudo_final_resources = dict(banner_end_resources)
     else:
         banner_end_resource = cum_snapshot.get('banner_end_resource')

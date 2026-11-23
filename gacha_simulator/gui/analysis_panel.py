@@ -356,7 +356,7 @@ class AnalysisWorker(QThread):
                         metric_key, samples_arr,
                         target_specs=target_specs,
                         cost_per_draw=self.cost_per_draw if is_resource_gdr(metric_key) else None,
-                        use_draw_units=self.use_draw_units and is_resource_gdr(metric_key),
+                        use_draw_units=False,
                     )
                     _title = f'{metric_name}{_unit_suffix} 分布'
                     if bin_result.inf_label:
@@ -597,7 +597,7 @@ class AnalysisWorker(QThread):
                     )
 
                 # 主概览图: 直方图 + 尾部叠加
-                _wc_use_du = self.use_draw_units and is_resource_gdr(primary_key)
+                _wc_use_du = False  # 样本已在 gdr_dists 阶段换算为抽数
                 _wc_bins = compute_bins(primary_key, np.array(primary_dist.samples),
                                         target_specs=target_specs,
                                         cost_per_draw=self.cost_per_draw if is_resource_gdr(primary_key) else None,
@@ -645,7 +645,7 @@ class AnalysisWorker(QThread):
                     cond = joint.conditional_second(lambda f: f >= var_val) if primary_lib else joint.conditional_second(lambda f: f <= var_val)
                     if cond.n < 2:
                         continue
-                    _wc2_use_du = self.use_draw_units and is_resource_gdr(name)
+                    _wc2_use_du = False  # 样本已换算
                     _wc_bins2 = compute_bins(name, np.array(dist.samples),
                                              target_specs=target_specs,
                                              cost_per_draw=self.cost_per_draw if is_resource_gdr(name) else None,
@@ -760,7 +760,7 @@ class AnalysisWorker(QThread):
                     )
 
                 # 主概览图: 直方图 + 顶部叠加
-                _bc_use_du = self.use_draw_units and is_resource_gdr(primary_key)
+                _bc_use_du = False  # 样本已在 gdr_dists 阶段换算为抽数
                 _bc_bins = compute_bins(primary_key, np.array(primary_dist.samples),
                                         target_specs=target_specs,
                                         cost_per_draw=self.cost_per_draw if is_resource_gdr(primary_key) else None,
@@ -809,7 +809,7 @@ class AnalysisWorker(QThread):
                     cond = joint.conditional_second(bc_cond_filter2)
                     if cond.n < 2:
                         continue
-                    _bc2_use_du = self.use_draw_units and is_resource_gdr(name)
+                    _bc2_use_du = False  # 样本已换算
                     _bc_bins2 = compute_bins(name, np.array(dist.samples),
                                              target_specs=target_specs,
                                              cost_per_draw=self.cost_per_draw if is_resource_gdr(name) else None,
@@ -915,7 +915,7 @@ class AnalysisWorker(QThread):
                             title=f'{cond_gdr_name} 条件下 {target_gdr_name} 的分布统计量',
                         )
 
-                    _cond_use_du = self.use_draw_units and is_resource_gdr(target_key)
+                    _cond_use_du = False  # target_values 已换算
                     _cond_bins = compute_bins(target_key, np.array(all_target.samples),
                                               target_specs=target_specs,
                                               cost_per_draw=self.cost_per_draw if is_resource_gdr(target_key) else None,
@@ -938,10 +938,11 @@ class AnalysisWorker(QThread):
                         _ref = self.no_draw_resources.get(_rid, self.no_draw_resource)
                         if _ref is not None and self.use_draw_units and self.cost_per_draw > 0:
                             _ref = _ref / self.cost_per_draw
-                        cond_anns.append(ChartAnnotation(
-                            type="vline", value=_ref, color="green", dash="dash",
-                            text=f'不抽卡基线: {_ref:.1f}',
-                        ))
+                        if _ref is not None:
+                            cond_anns.append(ChartAnnotation(
+                                type="vline", value=_ref, color="green", dash="dash",
+                                text=f'不抽卡基线: {_ref:.1f}',
+                            ))
                     charts['conditional_dist_chart'] = ChartSpec(
                         chart_type="histogram",
                         data=HistogramData(
@@ -1371,7 +1372,7 @@ class AnalysisWorker(QThread):
 
                     # 合并全部池子样本后统一判定分箱——山脊线图各组共享 bin_edges
                     _all_ridge_vals = np.concatenate(list(ridge_series.values()))
-                    _use_du = self.use_draw_units and is_resource_gdr(metric_key)
+                    _use_du = False  # pool_dists 已换算
                     _ridge_bins = compute_bins(
                         metric_key, _all_ridge_vals,
                         target_specs=target_specs,
@@ -1549,7 +1550,8 @@ class AnalysisWorker(QThread):
                             cumulative_snapshots, pool_ids_ordered,
                             target_specs, gdr_key=gdr_key, threshold=threshold,
                             scope=scope, aggregates=self.results,
-                            ssr_ids=ssr_ids,
+                            ssr_ids=ssr_ids, store=self._store,
+                            weapon_character_map=weapon_character_map,
                             desire_weights=self._store.desire_weights if self._store else None,
                             miss_cost_weights=self._store.miss_cost_weights if self._store else None,
                             card_value_weights=self._store.card_value_weights if self._store else None,
@@ -1649,7 +1651,8 @@ class AnalysisWorker(QThread):
                             self.cumulative_snapshots, pool_ids_ordered,
                             target_specs, gdr_key=gdr_key, threshold=threshold,
                             scope=scope, aggregates=self.results,
-                            ssr_ids=ssr_ids,
+                            ssr_ids=ssr_ids, store=self._store,
+                            weapon_character_map=weapon_character_map,
                             desire_weights=self._store.desire_weights if self._store else None,
                             miss_cost_weights=self._store.miss_cost_weights if self._store else None,
                             card_value_weights=self._store.card_value_weights if self._store else None,

@@ -317,6 +317,9 @@ def compute_bins(
         )
 
     vals = np.asarray(samples, dtype=np.float64)
+    if vals.size == 0:
+        # 空样本由批次门拦截；这里返回空分箱，避免 np.min 崩溃。
+        return BinningResult(bin_edges=None, density=True)
 
     # 0.5 resource_per_card 的 inf 处理
     from .gdr import parse_gdr_key

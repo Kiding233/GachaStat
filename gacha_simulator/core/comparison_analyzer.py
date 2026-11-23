@@ -128,6 +128,7 @@ def compute_gdr_values_for_datasets(
         undefined = []
         for compact in ds.aggregate_data:
             if compact is None:
+                undefined.append('missing sample (None)')
                 continue
             result = compute_gdr_result_from_compact(
                 compact, target_specs=specs, gdr_key=gdr_key,
@@ -618,6 +619,7 @@ def _compute_dominance_matrix_v1(
     order: int = 1,
     n_bootstrap: int = 2000,
     rng_seed: int = 42,
+    lower_is_better: bool = False,
 ) -> Dict[str, Any]:
     """v1 路径——等式中心化 Bootstrap (DD 2000) 原始实现。
 
@@ -627,13 +629,17 @@ def _compute_dominance_matrix_v1(
     n = len(names)
     matrix = [[None] * n for _ in range(n)]
     dominates = [[False] * n for _ in range(n)]
+    series = [
+        -np.asarray(v, dtype=float) if lower_is_better else np.asarray(v, dtype=float)
+        for v in values_list
+    ]
 
     for i in range(n):
         for j in range(n):
             if i == j:
                 continue
             result = dd_bootstrap_test(
-                values_list[i], values_list[j],
+                series[i], series[j],
                 order=order, n_bootstrap=n_bootstrap, rng_seed=rng_seed,
             )
             matrix[i][j] = result['p_value']
@@ -687,11 +693,10 @@ def compute_dominance_matrix(
             rng_seed=rng_seed, lower_is_better=lower_is_better, **kwargs,
         )
     else:
-        # v1 回退——仅传入其签名中的五个参数（AUDIT-BREAK-1：
-        # lower_is_better 和 **kwargs 不可透传至 v1，避免 TypeError）
         return _compute_dominance_matrix_v1(
             values_list, names, order=order,
             n_bootstrap=n_bootstrap, rng_seed=rng_seed,
+            lower_is_better=lower_is_better,
         )
 
 

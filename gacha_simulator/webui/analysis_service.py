@@ -634,6 +634,11 @@ class AnalysisService:
                 self.cumulative_snapshots, pool_ids_ordered,
                 self.target_specs, gdr_key=gdr_key, threshold=threshold,
                 scope='cumulative', aggregates=self.aggregate_data, ssr_ids=self.ssr_ids,
+                store=self.store,
+                weapon_character_map=(
+                    getattr(self.gdr_context, 'weapon_character_map', None)
+                    if self.gdr_context else None
+                ),
                 desire_weights=self.store.desire_weights if self.store else None,
                 miss_cost_weights=self.store.miss_cost_weights if self.store else None,
                 card_value_weights=self.store.card_value_weights if self.store else None,
@@ -1182,6 +1187,11 @@ class AnalysisService:
                     self.cumulative_snapshots, pool_ids_ordered, self.target_specs,
                     gdr_key=gdr_key, threshold=threshold, scope=scope,
                     aggregates=self.aggregate_data, ssr_ids=self.ssr_ids,
+                    store=self.store,
+                    weapon_character_map=(
+                        getattr(self.gdr_context, 'weapon_character_map', None)
+                        if self.gdr_context else None
+                    ),
                     desire_weights=self.store.desire_weights if self.store else None,
                     miss_cost_weights=self.store.miss_cost_weights if self.store else None,
                     card_value_weights=self.store.card_value_weights if self.store else None,

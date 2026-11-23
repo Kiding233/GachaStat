@@ -376,11 +376,14 @@ class WorstImpactAnalyzer:
                     break
             success_counts[consecutive] += 1
 
-        n = num_simulations if num_simulations > 0 else (len(filtered) or 1)
         if condition == 'all':
+            n = num_simulations if num_simulations > 0 else (len(filtered) or 1)
             n_failed = n - len(filtered)
             if n_failed > 0:
                 success_counts[0] += n_failed
+        else:
+            # 条件分布只在过滤后的子集内归一，不能拿全量分母。
+            n = len(filtered) or 1
 
         distribution = {k: count / n for k, count in sorted(success_counts.items())}
         expected = sum(k * prob for k, prob in distribution.items())

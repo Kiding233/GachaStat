@@ -165,16 +165,16 @@ def run_comparison(datasets: list, store, params: dict) -> dict:
         y_key = params.get('y_gdr', 'resource_remaining')
         if len(values_list) >= 2:
             try:
-                xv, _, _ = compute_gdr_values_for_datasets(ds_objs, x_key, target_specs_list, threshold,
+                xv, _, x_lib = compute_gdr_values_for_datasets(ds_objs, x_key, target_specs_list, threshold,
                                                            desire_weights=desire, miss_cost_weights=miss,
                                                            card_value_weights=cv, ssr_ids=ssr_ids,
                                                            store=store)
-                yv, _, _ = compute_gdr_values_for_datasets(ds_objs, y_key, target_specs_list, threshold,
+                yv, _, y_lib = compute_gdr_values_for_datasets(ds_objs, y_key, target_specs_list, threshold,
                                                            desire_weights=desire, miss_cost_weights=miss,
                                                            card_value_weights=cv, ssr_ids=ssr_ids,
                                                            store=store)
                 pf = ParetoFrontier.compute(xv, yv, names, x_key, y_key,
-                                            x_lower_is_better=False, y_lower_is_better=False)
+                                            x_lower_is_better=x_lib, y_lower_is_better=y_lib)
                 pts = pf.points
                 if pts:
                     rows = [[p['name'], _f(p['x'], 4), _f(p['y'], 4)] for p in pts]

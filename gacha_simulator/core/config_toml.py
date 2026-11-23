@@ -2345,7 +2345,13 @@ def _build_targets(data: dict, store: ConfigStore) -> None:
     """[[targets]] → store.target_cards"""
     from .config_store import ConfigError
     for t in data.get('targets', []):
-        quantity = int(t.get('quantity', 1))
+        raw_quantity = t.get('quantity', 1)
+        if isinstance(raw_quantity, bool) or not isinstance(raw_quantity, int):
+            raise ConfigError(
+                f'target {t.get("card_id")!r} quantity must be an integer, '
+                f'got {raw_quantity!r}'
+            )
+        quantity = raw_quantity
         if quantity <= 0:
             raise ConfigError(
                 f'target {t.get("card_id")!r} quantity must be positive, got {quantity}'

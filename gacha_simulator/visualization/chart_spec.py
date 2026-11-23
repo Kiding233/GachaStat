@@ -90,6 +90,17 @@ class ScatterData:
 
 
 @dataclass
+class Scatter3DData:
+    """三维散点图数据。x/y/z 是三个真实数据轴，颜色不是第三个轴。"""
+    x: np.ndarray
+    y: np.ndarray
+    z: np.ndarray
+    mode: str = "markers"
+    marker_size: int = 4
+    opacity: float = 0.75
+
+
+@dataclass
 class BarData:
     """条形图数据。"""
     labels: list[str]
@@ -163,6 +174,7 @@ ChartData = Union[
     RidgeData,
     BoxplotData,
     ScatterData,
+    Scatter3DData,
     BarData,
     HeatmapData,
     Waterfall3DData,
@@ -173,7 +185,7 @@ ChartData = Union[
 
 ChartType = Literal[
     "histogram", "cdf", "ridge", "boxplot",
-    "scatter", "bar", "heatmap", "waterfall_3d",
+    "scatter", "scatter3d", "bar", "heatmap", "waterfall_3d",
     "subplot_grid", "table", "composite",
 ]
 
@@ -305,6 +317,31 @@ def scatter(
         annotations=annotations or [],
         shaded_regions=shaded_regions or [],
         layout_hints=layout_hints,
+    )
+
+
+def scatter3d(
+    x: np.ndarray,
+    y: np.ndarray,
+    z: np.ndarray,
+    title: str = "",
+    xlabel: str = "",
+    ylabel: str = "",
+    zlabel: str = "",
+    mode: str = "markers",
+    annotations: list[ChartAnnotation] | None = None,
+    **layout_hints,
+) -> ChartSpec:
+    """真三维散点图。x/y/z 是三个数据轴，不使用颜色编码第三维。"""
+    hints = dict(layout_hints)
+    if zlabel:
+        hints["zlabel"] = zlabel
+    return ChartSpec(
+        chart_type="scatter3d",
+        data=Scatter3DData(x=x, y=y, z=z, mode=mode),
+        title=title, xlabel=xlabel, ylabel=ylabel,
+        annotations=annotations or [],
+        layout_hints=hints,
     )
 
 

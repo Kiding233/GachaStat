@@ -112,12 +112,14 @@ def compute_gdr_values_for_datasets(
     返回: (values_list, names_list, lower_is_better)
     """
     from gacha_simulator.core.gdr import (
-        GDRUndefinedError, compute_gdr_result_from_compact, resolve_gdr_definition,
+        GDRUndefinedError, ReachabilityIndex, compute_gdr_result_from_compact,
+        resolve_gdr_definition,
     )
 
     defn = resolve_gdr_definition(gdr_key)
     if defn is None:
         return [], [], False
+    reachability_index = ReachabilityIndex.from_store(store)
 
     lower_is_better = defn.lower_is_better
     names = []
@@ -138,6 +140,7 @@ def compute_gdr_values_for_datasets(
                 ssr_ids=ssr_ids,
                 weapon_character_map=weapon_character_map,
                 store=store,
+                reachability_index=reachability_index,
             )
             if not result.defined:
                 undefined.append(result.reason)

@@ -11,6 +11,7 @@ from gacha_simulator.visualization.chart_spec import (
     RidgeData,
     BoxplotData,
     ScatterData,
+    Scatter3DData,
     BarData,
     HeatmapData,
 )
@@ -147,6 +148,26 @@ class TestScatter:
         spec = ChartSpec("scatter", ScatterData(np.array([1, 2]), np.array([3, 4]), "lines"), "S")
         fig = renderer.to_figure(spec)
         assert fig.data[0].mode == "lines"
+
+
+class TestScatter3D:
+
+    def test_true_three_axes(self, renderer):
+        spec = ChartSpec(
+            "scatter3d",
+            Scatter3DData(
+                np.array([1.0, 2.0]), np.array([3.0, 4.0]), np.array([5.0, 6.0]),
+            ),
+            "3D", "X", "Y",
+            layout_hints={"zlabel": "Z"},
+        )
+        fig = renderer.to_figure(spec)
+        trace = fig.data[0]
+        assert isinstance(trace, go.Scatter3d)
+        assert list(trace.x) == [1.0, 2.0]
+        assert list(trace.y) == [3.0, 4.0]
+        assert list(trace.z) == [5.0, 6.0]
+        assert fig.layout.scene.zaxis.title.text == "Z"
 
 
 class TestBar:

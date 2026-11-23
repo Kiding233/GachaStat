@@ -674,6 +674,7 @@ class DrawSequenceExtractor(StreamingAnalyzer):
                 'cumulative_gained': cumulative_gained,
                 'banner_end_resource': pool_end_res.get('draw_resource', 0.0),
                 'banner_end_resources': dict(pool_end_res),
+                'pool_end_time': end_time,
             })
 
     def _update_transition(self, compact):

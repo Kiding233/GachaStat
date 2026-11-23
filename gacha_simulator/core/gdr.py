@@ -395,65 +395,90 @@ def _gdr_draw_conversion_efficiency(compact, target_specs,
 # P62 可达目标卡筛选
 # ═══════════════════════════════════════════════════════════════
 
+class ReachabilityIndex:
+    """静态卡池开放时间索引。
+
+    一次构建，按 ``final_time`` 过滤目标集。对「到结束时是否曾经开放」的语义，
+    只需每个卡最早的可开放时刻；关闭时刻不参与。
+    """
+
+    __slots__ = ('_card_min_open',)
+
+    def __init__(self, card_min_open: Dict[str, float]):
+        self._card_min_open = dict(card_min_open)
+
+    @classmethod
+    def from_store(cls, store) -> Optional['ReachabilityIndex']:
+        if store is None:
+            return None
+        card_pools: Dict[str, set] = {}
+        for cd in getattr(store, 'card_defs', []) or []:
+            cid = str(getattr(cd, 'card_id', ''))
+            card_pools[cid] = set(getattr(cd, 'pools', []) or [])
+
+        pool_start: Dict[str, float] = {}
+        banner_cfg = getattr(store, 'banner', None)
+        for b in getattr(banner_cfg, 'banners', []) or []:
+            if not getattr(b, 'enabled', True):
+                continue
+            from_sec = getattr(b, 'available_from', None)
+            if from_sec is None:
+                from_sec = 0.0
+            for p in getattr(b, 'pools', []) or []:
+                pool_start[f"{getattr(b, 'id', '')}.{getattr(p, 'id', '')}"] = float(from_sec)
+
+        card_min_open: Dict[str, float] = {}
+        for cid, pools in card_pools.items():
+            starts = [pool_start[p] for p in pools if p in pool_start]
+            if starts:
+                card_min_open[cid] = min(starts)
+        return cls(card_min_open)
+
+    def is_reachable(self, card_id: str, final_time: float) -> bool:
+        start = self._card_min_open.get(str(card_id))
+        return start is not None and start <= final_time
+
+    def filter_target_specs(
+        self, target_specs: Dict[str, int], final_time: float,
+    ) -> Dict[str, int]:
+        return {
+            cid: qty for cid, qty in target_specs.items()
+            if self.is_reachable(cid, final_time)
+        }
+
+
 def filter_target_specs_by_obtainable(
     target_specs: Dict[str, int],
     store: 'ConfigStore',
     final_time: float,
+    index: Optional['ReachabilityIndex'] = None,
 ) -> Dict[str, int]:
     """返回仅包含「可达」目标卡的 target_specs 子集。
 
-    可达定义：目标卡所属的至少一个启用池子的 start_day ≤ final_time。
+    可达定义：目标卡所属的至少一个启用池子的 available_from ≤ final_time。
     判定依据是池子时间窗口，而非策略是否实际抽取（pool_draw_counts > 0）。
 
     Args:
         target_specs: {card_id: quantity} 全量目标卡
         store: ConfigStore 实例（需含 card_defs.pools + pools 元数据）
         final_time: 模拟实际结束时间（CompactResult.final_time）
+        index: 预构建的 ReachabilityIndex；为 None 时现场构建
 
     Returns:
         仅含可达目标卡的 Dict。若 store 为 None，返回原始 target_specs（保守回退）。
         若无一可达，返回空 dict。
     """
-    if store is None:
+    if index is None:
+        index = ReachabilityIndex.from_store(store)
+    if index is None:
         return dict(target_specs)
-
-    # 构建 card_id → set(pool_ids) 索引
-    card_pools: Dict[str, set] = {}
-    for cd in store.card_defs:
-        card_pools[cd.card_id] = set(cd.pools)
-
-    # P61（ISSUE-307/309）：pool_start 数据源改 store.banner.banners——
-    # 开放时间取 Banner 级 available_from（秒），与 final_time（秒）同单位比较。
-    # 旧实现遍历 store.pools 展平视图取 start_day（天）与秒比较，晚开池在早停/
-    # 截断时间线恒判可达（147 ≤ 4320000）；修正后晚开池在 final_time 早于其开放
-    # 时刻时判不可达（_obtainable GDR 分母收严，属有意修正）。
-    # 键为全限定 {banner_id}.{pool_id}（与 card_defs[].pools 同键空间，ISSUE-310）。
-    pool_start: Dict[str, float] = {}
-    for b in store.banner.banners:
-        if not getattr(b, 'enabled', True):
-            continue
-        # 永久 Banner（available_from=None）归一 0.0（恒可达）——否则 start is None
-        # 恒 False、该 Banner 目标卡全部判不可达、_obtainable GDR 分母退化
-        from_sec = b.available_from if b.available_from is not None else 0.0
-        for p in b.pools:
-            pool_start[f"{b.id}.{p.id}"] = from_sec
-
-    # 筛选：至少一个所属池子的开放时间(秒) ≤ final_time
-    obtainable: Dict[str, int] = {}
-    for cid, qty in target_specs.items():
-        for pid in card_pools.get(cid, set()):
-            start = pool_start.get(pid)
-            if start is not None and start <= final_time:
-                obtainable[cid] = qty
-                break
-
-    return obtainable
+    return index.filter_target_specs(target_specs, final_time)
 
 
 def _gdr_target_achievement_obtainable(compact, target_specs, store=None, **kwargs):
     """简单目标达成率（可达）——分母仅含模拟期间池子已开放的目标卡。"""
     final_time = compact.get('final_time', 0) if isinstance(compact, dict) else getattr(compact, 'final_time', 0)
-    obtainable = filter_target_specs_by_obtainable(target_specs, store, final_time)
+    obtainable = filter_target_specs_by_obtainable(target_specs, store, final_time, index=kwargs.get('reachability_index'))
     if not obtainable:
         # 旧 float 入口：零可达是未定义，不是 0。
         return float('nan')
@@ -463,7 +488,7 @@ def _gdr_target_achievement_obtainable(compact, target_specs, store=None, **kwar
 def _gdr_target_collection_obtainable(compact, target_specs, store=None, **kwargs):
     """目标卡收集率（可达）——分母仅含可达目标卡种类数。"""
     final_time = compact.get('final_time', 0) if isinstance(compact, dict) else getattr(compact, 'final_time', 0)
-    obtainable = filter_target_specs_by_obtainable(target_specs, store, final_time)
+    obtainable = filter_target_specs_by_obtainable(target_specs, store, final_time, index=kwargs.get('reachability_index'))
     if not obtainable:
         return float('nan')
     return _gdr_target_collection(compact, obtainable, **kwargs)
@@ -472,7 +497,7 @@ def _gdr_target_collection_obtainable(compact, target_specs, store=None, **kwarg
 def _gdr_all_targets_obtainable(compact, target_specs, store=None, **kwargs):
     """抽出全部目标卡（可达）——判定域仅含可达目标卡。"""
     final_time = compact.get('final_time', 0) if isinstance(compact, dict) else getattr(compact, 'final_time', 0)
-    obtainable = filter_target_specs_by_obtainable(target_specs, store, final_time)
+    obtainable = filter_target_specs_by_obtainable(target_specs, store, final_time, index=kwargs.get('reachability_index'))
     if not obtainable:
         return float('nan')
     return _gdr_all_targets(compact, obtainable, **kwargs)
@@ -482,7 +507,7 @@ def _gdr_weighted_satisfaction_obtainable(compact, target_specs, store=None,
                                            desire_weights=None, miss_cost_weights=None, **kwargs):
     """加权满意度（可达）——仅含可达目标卡，排除不可达卡的 miss_cost 永久惩罚。"""
     final_time = compact.get('final_time', 0) if isinstance(compact, dict) else getattr(compact, 'final_time', 0)
-    obtainable = filter_target_specs_by_obtainable(target_specs, store, final_time)
+    obtainable = filter_target_specs_by_obtainable(target_specs, store, final_time, index=kwargs.get('reachability_index'))
     return _gdr_weighted_satisfaction(compact, obtainable,
                                        desire_weights=desire_weights,
                                        miss_cost_weights=miss_cost_weights,
@@ -523,7 +548,7 @@ def _gdr_target_achievement_obtainable_result(compact, target_specs, store=None,
                   if isinstance(compact, dict)
                   else getattr(compact, 'final_time', 0))
     obtainable = _positive_targets(
-        filter_target_specs_by_obtainable(target_specs, store, final_time)
+        filter_target_specs_by_obtainable(target_specs, store, final_time, index=kwargs.get('reachability_index'))
     )
     if not obtainable:
         return GDRResult.undefined('zero obtainable targets')
@@ -537,7 +562,7 @@ def _gdr_target_collection_obtainable_result(compact, target_specs, store=None, 
                   if isinstance(compact, dict)
                   else getattr(compact, 'final_time', 0))
     obtainable = _positive_targets(
-        filter_target_specs_by_obtainable(target_specs, store, final_time)
+        filter_target_specs_by_obtainable(target_specs, store, final_time, index=kwargs.get('reachability_index'))
     )
     if not obtainable:
         return GDRResult.undefined('zero obtainable targets')
@@ -551,7 +576,7 @@ def _gdr_all_targets_obtainable_result(compact, target_specs, store=None, **kwar
                   if isinstance(compact, dict)
                   else getattr(compact, 'final_time', 0))
     obtainable = _positive_targets(
-        filter_target_specs_by_obtainable(target_specs, store, final_time)
+        filter_target_specs_by_obtainable(target_specs, store, final_time, index=kwargs.get('reachability_index'))
     )
     if not obtainable:
         return GDRResult.undefined('zero obtainable targets')
@@ -563,7 +588,7 @@ def _gdr_weighted_satisfaction_obtainable_result(compact, target_specs, store=No
     final_time = (compact.get('final_time', 0)
                   if isinstance(compact, dict)
                   else getattr(compact, 'final_time', 0))
-    obtainable = filter_target_specs_by_obtainable(target_specs, store, final_time)
+    obtainable = filter_target_specs_by_obtainable(target_specs, store, final_time, index=kwargs.get('reachability_index'))
     if not obtainable:
         return GDRResult.ok(0.0, reason='empty target set')
     return GDRResult.ok(_gdr_weighted_satisfaction(compact, obtainable, **kwargs))
@@ -952,6 +977,7 @@ def compute_gdr_result_from_compact(
     ssr_ids: Set[str] = None,
     weapon_character_map: Dict[str, str] = None,
     store: 'ConfigStore' = None,
+    reachability_index: Optional['ReachabilityIndex'] = None,
     **gdr_kwargs,
 ) -> GDRResult:
     """带定义域的 GDR 求值入口。旧 float 入口是它的 ``as_float()``。"""
@@ -960,6 +986,7 @@ def compute_gdr_result_from_compact(
     if defn is None:
         return GDRResult.undefined(f'unknown gdr key: {gdr_key}')
     gdr_kwargs.pop('resource_id', None)  # 防冲突：解析值优先
+    gdr_kwargs.pop('reachability_index', None)
 
     # P62: needs_store 校验缺失时的可观测性提示
     if getattr(defn, 'needs_store', False) and store is None:
@@ -975,6 +1002,7 @@ def compute_gdr_result_from_compact(
         weapon_character_map=weapon_character_map,
         resource_id=resource_id,
         store=store,
+        reachability_index=reachability_index,
         **gdr_kwargs,
     )
     result_fn = getattr(defn, 'compute_result_from_compact', None)
@@ -1000,6 +1028,7 @@ def compute_gdr_from_compact(
     ssr_ids: Set[str] = None,
     weapon_character_map: Dict[str, str] = None,
     store: 'ConfigStore' = None,
+    reachability_index: Optional['ReachabilityIndex'] = None,
     **gdr_kwargs,
 ) -> float:
     """旧 float 入口：未定义返回 NaN；需要区分定义域时改用 result 入口。"""
@@ -1013,6 +1042,7 @@ def compute_gdr_from_compact(
         ssr_ids,
         weapon_character_map,
         store=store,
+        reachability_index=reachability_index,
         **gdr_kwargs,
     ).as_float()
 
@@ -1027,12 +1057,15 @@ def compute_gdr_batch(
     ssr_ids: Set[str] = None,
     weapon_character_map: Dict[str, str] = None,
     store: 'ConfigStore' = None,
+    reachability_index: Optional['ReachabilityIndex'] = None,
     **gdr_kwargs,
 ) -> GDRBatchResult:
     """批次门：任一样本未定义，整批标量 GDR 就未定义。"""
     items = list(compacts)
     if not items:
         return GDRBatchResult.undefined(0, 0, 0, reason='empty batch')
+    if reachability_index is None:
+        reachability_index = ReachabilityIndex.from_store(store)
 
     results = []
     missing = 0
@@ -1046,6 +1079,7 @@ def compute_gdr_batch(
             desire_weights, miss_cost_weights, card_value_weights,
             ssr_ids, weapon_character_map,
             store=store,
+            reachability_index=reachability_index,
             **gdr_kwargs,
         ))
     undefined = [r for r in results if r is not None and not r.defined]
@@ -1075,7 +1109,8 @@ class GDRCalculator:
                  desire_weights=None, miss_cost_weights=None,
                  card_value_weights=None, ssr_ids=None,
                  weapon_character_map=None,
-                 store=None):
+                 store=None,
+                 reachability_index=None):
         self.target_specs = target_specs
         self.gdr_key = gdr_key
         self.desire_weights = desire_weights
@@ -1084,6 +1119,10 @@ class GDRCalculator:
         self.ssr_ids = ssr_ids
         self.weapon_character_map = weapon_character_map
         self.store = store
+        self._reachability_index = (
+            reachability_index if reachability_index is not None
+            else ReachabilityIndex.from_store(store)
+        )
 
         defn = resolve_gdr_definition(gdr_key)
         if gdr_threshold is None:
@@ -1103,6 +1142,7 @@ class GDRCalculator:
             ssr_ids=self.ssr_ids,
             weapon_character_map=self.weapon_character_map,
             store=self.store,
+            reachability_index=self._reachability_index,
         )
 
     def compute_gdr(self, compact_or_aggregate):
@@ -1119,6 +1159,7 @@ class GDRCalculator:
             ssr_ids=self.ssr_ids,
             weapon_character_map=self.weapon_character_map,
             store=self.store,
+            reachability_index=self._reachability_index,
         )
 
     def is_success(self, compact_or_aggregate) -> Optional[bool]:
@@ -1175,7 +1216,8 @@ class GDRCalculator:
 
 def make_gdr_calculator(store, target_specs, gdr_key, *,
                          gdr_threshold=None, ssr_ids=None,
-                         weapon_character_map=None) -> GDRCalculator:
+                         weapon_character_map=None,
+                         reachability_index=None) -> GDRCalculator:
     """从 ConfigStore 提取权重，构造 GDRCalculator。
 
     调用方只需传 store + target_specs + gdr_key。
@@ -1191,6 +1233,7 @@ def make_gdr_calculator(store, target_specs, gdr_key, *,
         ssr_ids=ssr_ids,
         weapon_character_map=weapon_character_map,
         store=store,
+        reachability_index=reachability_index,
     )
 
 
@@ -1285,6 +1328,7 @@ def compute_gdr_result_from_cumulative(cum_snapshot, target_specs, gdr_key,
                                        weapon_character_map=None,
                                        initial_resources=None,
                                        store=None,
+                                       reachability_index=None,
                                        **gdr_kwargs) -> GDRResult:
     """累计快照的 result 入口：未定义不会被压成 NaN。"""
     if not cum_snapshot:
@@ -1298,6 +1342,7 @@ def compute_gdr_result_from_cumulative(cum_snapshot, target_specs, gdr_key,
         desire_weights, miss_cost_weights, card_value_weights,
         ssr_ids, weapon_character_map,
         store=store,
+        reachability_index=reachability_index,
         **gdr_kwargs,
     )
 
@@ -1308,6 +1353,7 @@ def compute_gdr_from_cumulative(cum_snapshot, target_specs, gdr_key,
                                  weapon_character_map=None,
                                  initial_resources=None,
                                  store=None,
+                                 reachability_index=None,
                                  **gdr_kwargs):
     """旧 float 入口：未定义返回 NaN。"""
     return compute_gdr_result_from_cumulative(
@@ -1316,5 +1362,6 @@ def compute_gdr_from_cumulative(cum_snapshot, target_specs, gdr_key,
         ssr_ids, weapon_character_map,
         initial_resources=initial_resources,
         store=store,
+        reachability_index=reachability_index,
         **gdr_kwargs,
     ).as_float()

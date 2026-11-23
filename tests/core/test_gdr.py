@@ -722,6 +722,21 @@ class TestFilterTargetSpecsByObtainable:
         result = filter_target_specs_by_obtainable({'card_a': 1}, store, final_time=0.0)
         assert result == {'card_a': 1}
 
+    def test_reachability_index_filters_without_store_rebuild(self):
+        """ReachabilityIndex 一次构建后可按不同 final_time 反复查询。"""
+        from gacha_simulator.core.gdr import ReachabilityIndex
+        store = _make_store_for_p62()
+        index = ReachabilityIndex.from_store(store)
+        assert index is not None
+        early = index.filter_target_specs({'card_a': 1, 'card_b': 1}, final_time=5.0)
+        late = index.filter_target_specs({'card_a': 1, 'card_b': 1}, final_time=120 * DAY)
+        assert early == {'card_a': 1}
+        assert late == {'card_a': 1, 'card_b': 1}
+
+    def test_reachability_index_none_store(self):
+        from gacha_simulator.core.gdr import ReachabilityIndex
+        assert ReachabilityIndex.from_store(None) is None
+
 
 class TestObtainableGdrComputation:
     """通过 compute_gdr_from_compact 端到端验证 4 个可达 GDR"""

@@ -17,6 +17,7 @@ from ..paths import get_user_data_dir
 ANALYSIS_CATEGORIES = {
     '总体广义出率分析': [
         ('gdr_dist', 'GDR分布'),
+        ('joint_gdr', 'GDR联合分布'),
         ('gdr_statistics', 'GDR指标统计'),
         ('correlation', 'GDR指标相关性'),
     ],
@@ -46,7 +47,7 @@ ANALYSIS_CATEGORIES = {
 }
 
 
-_EXPANDABLE_KEYS = {'gdr_dist', 'risk_worst_case', 'risk_best_case', 'conditional_dist', 'transition_analysis', 'cumulative_by_banner', 'success_rate'}
+_EXPANDABLE_KEYS = {'gdr_dist', 'joint_gdr', 'risk_worst_case', 'risk_best_case', 'conditional_dist', 'transition_analysis', 'cumulative_by_banner', 'success_rate'}
 
 # 渲染顺序：按 ANALYSIS_CATEGORIES 中定义的出现顺序排列图表
 _CHART_DISPLAY_ORDER: dict[str, int] = {}
@@ -147,7 +148,7 @@ class AnalysisWorker(QThread):
     progress = pyqtSignal(str, int)
     error = pyqtSignal(str)
 
-    def __init__(self, results, ctx, pool_end_times, selected, alpha, output_dir, store=None, success_criteria='all_targets', cond_gdr='抽出全部目标卡', target_gdr='资源剩余', cond_threshold=0.5, primary_gdr='简单目标达成率', best_primary_gdr='简单目标达成率', gdr_dist_selections=None, cumulative_by_pool_selections=None, worst_case_cond_selections=None, best_case_cond_selections=None, draw_sequences=None, heatmap_data=None, cumulative_snapshots=None, transition_flags=None, use_draw_units=False, cost_per_draw=160, no_draw_resource=None, no_draw_resources=None, no_draw_pool_resources=None, pool_names=None, success_rate_gdr=None, success_rate_scope='overall', success_rate_threshold=1.0, success_rate_conf=0.95, success_rate_pool_idx=0):
+    def __init__(self, results, ctx, pool_end_times, selected, alpha, output_dir, store=None, success_criteria='all_targets', cond_gdr='抽出全部目标卡', target_gdr='资源剩余', cond_threshold=0.5, primary_gdr='简单目标达成率', best_primary_gdr='简单目标达成率', gdr_dist_selections=None, joint_gdr_keys=None, cumulative_by_pool_selections=None, worst_case_cond_selections=None, best_case_cond_selections=None, draw_sequences=None, heatmap_data=None, cumulative_snapshots=None, transition_flags=None, use_draw_units=False, cost_per_draw=160, no_draw_resource=None, no_draw_resources=None, no_draw_pool_resources=None, pool_names=None, success_rate_gdr=None, success_rate_scope='overall', success_rate_threshold=1.0, success_rate_conf=0.95, success_rate_pool_idx=0):
         super().__init__()
         self._store = store
         self.results = results
@@ -163,6 +164,7 @@ class AnalysisWorker(QThread):
         self.primary_gdr = primary_gdr
         self.best_primary_gdr = best_primary_gdr
         self.gdr_dist_selections = gdr_dist_selections or {}
+        self.joint_gdr_keys = tuple(joint_gdr_keys or ())
         self.cumulative_by_pool_selections = cumulative_by_pool_selections or set()
         self.worst_case_cond_selections = worst_case_cond_selections or set()
         self.best_case_cond_selections = best_case_cond_selections or set()
@@ -203,10 +205,9 @@ class AnalysisWorker(QThread):
         from gacha_simulator.visualization.chart_spec import (
             ChartSpec, ChartAnnotation,
             HistogramData, HistogramOverlay, CDFData, RidgeData,
-            ScatterData, ScatterTrace, BarData, HeatmapData, Waterfall3DData,
+            ScatterData, Scatter3DData, ScatterTrace, BarData, HeatmapData, Waterfall3DData,
             TableData,
         )
-
         def _strip_pid(pid: str) -> str:
             """返回池子显示名：优先配置中文名，fallback 为原始 ID。"""
             return self.pool_names.get(pid, pid)
@@ -226,6 +227,7 @@ class AnalysisWorker(QThread):
         ANALYSIS_STEPS = [
             ('_prepare_gdr_dists', '计算GDR分布'),
             ('gdr_dist', 'GDR分布'),
+            ('joint_gdr', 'GDR联合分布'),
             ('risk_var_cvar', 'VaR/CVaR分析'),
             ('risk_worst_case', '最差情形分析'),
             ('risk_best_case', '最好情形分析'),
@@ -395,68 +397,73 @@ class AnalysisWorker(QThread):
                     charts[f'gdr_dist_{metric_name}_cdf'] = spec
             step_done('GDR分布')
 
-        # 联合 GDR：用户在 GDR 分布里恰好选 2 或 3 个指标时，额外给联合视图。
-        _joint_keys = [
-            _display_to_key.get(_name, _name)
-            for _name in self.gdr_dist_selections
-        ]
-        if len(_joint_keys) in (2, 3) and len(set(_joint_keys)) == len(_joint_keys):
-            from gacha_simulator.core.joint_gdr import JointGDRSpec, compute_joint_gdr_batch
-            _spec = JointGDRSpec(tuple(_joint_keys))
-            try:
-                _calcs = [
-                    make_gdr_calculator(
-                        self._store, target_specs, _k, ssr_ids=ssr_ids,
-                        weapon_character_map=weapon_character_map,
-                    )
-                    for _k in _joint_keys
-                ]
-            except Exception:
-                _calcs = []
-            _joint_batch = (
-                compute_joint_gdr_batch(aggregate_data, _spec, _calcs)
-                if _calcs else None
-            )
+        if 'joint_gdr' in self.selected:
+            self._emit('生成GDR联合分布...', int(completed / total_steps * 100))
+            _joint_keys = tuple(self.joint_gdr_keys or ())
+            _joint_batch = None
+            _joint_error = ''
+            if len(_joint_keys) not in (2, 3) or len(set(_joint_keys)) != len(_joint_keys):
+                _joint_error = '需要选择 2 个或 3 个互不相同的 GDR'
+            else:
+                from gacha_simulator.core.joint_gdr import JointGDRSpec, compute_joint_gdr_batch
+                _spec = JointGDRSpec(_joint_keys)
+                try:
+                    _calcs = [
+                        make_gdr_calculator(
+                            self._store, target_specs, _k, ssr_ids=ssr_ids,
+                            weapon_character_map=weapon_character_map,
+                        )
+                        for _k in _joint_keys
+                    ]
+                    _joint_batch = compute_joint_gdr_batch(aggregate_data, _spec, _calcs)
+                except Exception as exc:
+                    _joint_error = f'GDR 计算器构造失败：{exc}'
+
             if _joint_batch is not None and _joint_batch.defined:
                 _arr = np.asarray(_joint_batch.samples, dtype=float)
                 _labels = [_key_to_display.get(_k, _k) for _k in _joint_keys]
+                for _idx, _k in enumerate(_joint_keys):
+                    if self.use_draw_units and self.cost_per_draw > 0 and is_resource_gdr(_k):
+                        _arr[:, _idx] = _arr[:, _idx] / self.cost_per_draw
+                        _labels[_idx] = f'{_labels[_idx]} (抽)'
                 if len(_joint_keys) == 2:
                     charts['joint_gdr'] = ChartSpec(
                         chart_type="scatter",
                         data=ScatterData(x=_arr[:, 0], y=_arr[:, 1], mode="markers"),
-                        title=f'联合 GDR：{_labels[0]} vs {_labels[1]}',
+                        title=f'GDR联合分布：{_labels[0]} vs {_labels[1]}',
                         xlabel=_labels[0], ylabel=_labels[1],
                     )
                 else:
                     charts['joint_gdr'] = ChartSpec(
-                        chart_type="scatter",
-                        data=ScatterData(
-                            x=_arr[:, 0], y=_arr[:, 1], mode="markers",
-                            color_values=_arr[:, 2], colorbar_title=_labels[2],
+                        chart_type="scatter3d",
+                        data=Scatter3DData(
+                            x=_arr[:, 0], y=_arr[:, 1], z=_arr[:, 2], mode="markers",
                         ),
-                        title=f'联合 GDR：{_labels[0]} vs {_labels[1]}（颜色={_labels[2]}）',
+                        title=(
+                            f'GDR联合分布：{_labels[0]} vs {_labels[1]} vs {_labels[2]}'
+                        ),
                         xlabel=_labels[0], ylabel=_labels[1],
+                        layout_hints={"zlabel": _labels[2]},
                     )
             else:
+                _rows = [
+                    ["状态", "联合 GDR 不可用"],
+                    ["未定义样本", (
+                        f"{_joint_batch.n_undefined} / {_joint_batch.n_total}"
+                        if _joint_batch is not None else '未知'
+                    )],
+                    ["原因", (
+                        "；".join(dict.fromkeys(_joint_batch.reasons)) or _joint_batch.reason
+                        if _joint_batch is not None else _joint_error
+                    )],
+                    ["建议", "改选两个或三个始终有定义的 GDR"],
+                ]
                 charts['joint_gdr'] = ChartSpec(
                     chart_type="table",
-                    data=TableData(
-                        headers=["项目", "值"],
-                        rows=[
-                            ["状态", "联合 GDR 不可用"],
-                            ["未定义样本", (
-                                f"{_joint_batch.n_undefined} / {_joint_batch.n_total}"
-                                if _joint_batch is not None else '未知'
-                            )],
-                            ["原因", (
-                                "；".join(dict.fromkeys(_joint_batch.reasons)) or _joint_batch.reason
-                                if _joint_batch is not None else 'GDR 计算器构造失败'
-                            )],
-                            ["建议", "改选两个或三个始终有定义的 GDR"],
-                        ],
-                    ),
-                    title='联合 GDR',
+                    data=TableData(headers=["项目", "值"], rows=_rows),
+                    title='GDR联合分布',
                 )
+            step_done('GDR联合分布')
 
         if 'risk_var_cvar' in self.selected:
             self._emit('生成VaR/CVaR分析...', int(completed / total_steps * 100))
@@ -1850,6 +1857,27 @@ class AnalysisPanel(QWidget):
                     combo.setCurrentIndex(idx)
             combo.blockSignals(False)
 
+        # 联合 GDR 的三个下拉：X/Y 必填，Z 可空
+        if hasattr(self, 'joint_gdr_x_combo'):
+            for combo, default_key, allow_empty in (
+                (self.joint_gdr_x_combo, 'target_achievement', False),
+                (self.joint_gdr_y_combo, 'resource_consumed', False),
+                (self.joint_gdr_z_combo, '', True),
+            ):
+                old_key = combo.currentData()
+                combo.blockSignals(True)
+                combo.clear()
+                for key, display, lower_is_better, thr in self._gdr_entries:
+                    display_text = ('(-)' + display) if lower_is_better else display
+                    combo.addItem(display_text, key)
+                if allow_empty:
+                    combo.addItem("（不选，二维）", "")
+                target_key = old_key if old_key is not None else default_key
+                idx = combo.findData(target_key)
+                if idx >= 0:
+                    combo.setCurrentIndex(idx)
+                combo.blockSignals(False)
+
     def _rebuild_checkbox_group(self, container_widget, checks_dict, checkbox_label):
         """清空容器并重建 GDR 复选框组。
 
@@ -2066,6 +2094,49 @@ class AnalysisPanel(QWidget):
                             self._gdr_dist_checks[gdr_name] = {'hist': hist_cb, 'cdf': cdf_cb}
                         item_w.add_config_widget(gdr_config_widget)
                         self._gdr_dist_widget = gdr_config_widget
+                        _joint_link_hint = QLabel(
+                            "联合分布请在下方「GDR联合分布」中单独选择。")
+                        _joint_link_hint.setStyleSheet("color: #888; font-size: 10px;")
+                        _joint_link_hint.setWordWrap(True)
+                        item_w.add_config_widget(_joint_link_hint)
+
+                    if key == 'joint_gdr':
+                        self.joint_gdr_x_combo = QComboBox()
+                        self.joint_gdr_y_combo = QComboBox()
+                        self.joint_gdr_z_combo = QComboBox()
+                        for _combo in (
+                            self.joint_gdr_x_combo, self.joint_gdr_y_combo, self.joint_gdr_z_combo,
+                        ):
+                            _combo.setMaxVisibleItems(30)
+                            for _gdr_name in _gdr_names:
+                                _combo.addItem(
+                                    _gdr_name,
+                                    self._gdr_key_by_name.get(_gdr_name, _gdr_name),
+                                )
+                        self.joint_gdr_z_combo.addItem("（不选，二维）", "")
+                        _defaults = (
+                            (self.joint_gdr_x_combo, 'target_achievement'),
+                            (self.joint_gdr_y_combo, 'resource_consumed'),
+                            (self.joint_gdr_z_combo, ''),
+                        )
+                        for _combo, _key in _defaults:
+                            _idx = _combo.findData(_key)
+                            if _idx >= 0:
+                                _combo.setCurrentIndex(_idx)
+                        item_w.add_config_row("X 轴:", self.joint_gdr_x_combo)
+                        item_w.add_config_row("Y 轴:", self.joint_gdr_y_combo)
+                        item_w.add_config_row("Z 轴:", self.joint_gdr_z_combo)
+                        _joint_hint = QLabel(
+                            "二维选 X/Y；三维再选 Z。三个指标必须互不相同。")
+                        _joint_hint.setStyleSheet("color: #888; font-size: 10px;")
+                        _joint_hint.setWordWrap(True)
+                        item_w.add_config_widget(_joint_hint)
+                        self.joint_gdr_status_label = QLabel("")
+                        self.joint_gdr_status_label.setStyleSheet(
+                            "color: #c0392b; font-size: 10px;")
+                        self.joint_gdr_status_label.setWordWrap(True)
+                        self.joint_gdr_status_label.setVisible(False)
+                        item_w.add_config_widget(self.joint_gdr_status_label)
 
                     if key == 'risk_worst_case':
                         self.primary_gdr_combo = QComboBox()
@@ -2417,6 +2488,18 @@ class AnalysisPanel(QWidget):
                 selections[name] = selected
         return selections
 
+    def _get_joint_gdr_keys(self):
+        if not hasattr(self, 'joint_gdr_x_combo'):
+            return ()
+        return tuple(
+            key for key in (
+                self.joint_gdr_x_combo.currentData(),
+                self.joint_gdr_y_combo.currentData(),
+                self.joint_gdr_z_combo.currentData(),
+            )
+            if key
+        )
+
     def _get_cumulative_by_pool_selections(self):
         return {name for name, cb in self._cumulative_by_pool_checks.items() if cb.isChecked()}
 
@@ -2451,6 +2534,8 @@ class AnalysisPanel(QWidget):
         if key.startswith('gdr_dist_') or key == 'gdr_dist':
             sel = self._get_gdr_dist_selections()
             cond['gdr_dist_selections'] = frozenset((k, frozenset(v)) for k, v in sel.items())
+        if key == 'joint_gdr':
+            cond['joint_gdr_keys'] = self._get_joint_gdr_keys()
         if key.startswith('cumulative_by_banner_') or key == 'cumulative_by_banner':
             cond['cumulative_by_pool_selections'] = frozenset(self._get_cumulative_by_pool_selections())
         cond['use_draw_units'] = self.draw_unit_cb.isChecked()
@@ -2475,6 +2560,20 @@ class AnalysisPanel(QWidget):
         if not to_compute:
             self.status_label.setText("所有选中项已有结果且条件未变")
             return
+
+        if 'joint_gdr' in to_compute:
+            _joint_keys = self._get_joint_gdr_keys()
+            _joint_err = ''
+            if len(_joint_keys) not in (2, 3):
+                _joint_err = '联合 GDR 需要选择 2 个或 3 个指标（X、Y 必填，Z 可选）。'
+            elif len(set(_joint_keys)) != len(_joint_keys):
+                _joint_err = '联合 GDR 的三个指标不能重复。'
+            if hasattr(self, 'joint_gdr_status_label'):
+                self.joint_gdr_status_label.setText(_joint_err)
+                self.joint_gdr_status_label.setVisible(bool(_joint_err))
+            if _joint_err:
+                self.status_label.setText(_joint_err)
+                return
 
         chart_keys = [k for k in to_compute if k != 'gdr_statistics']
         need_statistics = 'gdr_statistics' in to_compute
@@ -2508,6 +2607,7 @@ class AnalysisPanel(QWidget):
                 primary_gdr=self.primary_gdr_combo.currentText(),
                 best_primary_gdr=self.best_primary_gdr_combo.currentText(),
                 gdr_dist_selections=self._get_gdr_dist_selections(),
+                joint_gdr_keys=self._get_joint_gdr_keys(),
                 cumulative_by_pool_selections=self._get_cumulative_by_pool_selections(),
                 worst_case_cond_selections=self._get_worst_case_cond_selections(),
                 best_case_cond_selections=self._get_best_case_cond_selections(),

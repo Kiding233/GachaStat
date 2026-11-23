@@ -30,7 +30,7 @@ from gacha_simulator.core.per_pool_analysis import (
 from gacha_simulator.core.process_analysis import wilson_ci
 from gacha_simulator.visualization.chart_spec import (
     ChartSpec, ChartAnnotation, HistogramData, HistogramOverlay, CDFData,
-    RidgeData, ScatterData, ScatterTrace, BarData, HeatmapData,
+    RidgeData, ScatterData, Scatter3DData, ScatterTrace, BarData, HeatmapData,
     Waterfall3DData, SubplotGridData,
 )
 
@@ -459,11 +459,11 @@ class AnalysisService:
                 sections.append(_sec_chart(f'{label} 边际分布', hist))
         else:
             spec3 = ChartSpec(
-                chart_type='scatter',
-                data=ScatterData(x=arr[:, 0], y=arr[:, 1], mode='markers',
-                                 color_values=arr[:, 2], colorbar_title=labels[2]),
-                title=f'{labels[0]} vs {labels[1]}（颜色={labels[2]}）',
+                chart_type='scatter3d',
+                data=Scatter3DData(x=arr[:, 0], y=arr[:, 1], z=arr[:, 2]),
+                title=f'{labels[0]} vs {labels[1]} vs {labels[2]}',
                 xlabel=labels[0], ylabel=labels[1],
+                layout_hints={'zlabel': labels[2]},
             )
             sections.append(_sec_chart('联合分布', spec3))
         return sections

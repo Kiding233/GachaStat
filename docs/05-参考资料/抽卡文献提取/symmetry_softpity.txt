@@ -1,0 +1,1442 @@
+Academic Editor: Zhengqiu Zhang
+Received: 22 May 2026
+Revised: 15 June 2026
+Accepted: 17 June 2026
+Published: 18 June 2026
+Copyright: © 2026 by the authors.
+Licensee MDPI, Basel, Switzerland.
+This article is an open access article
+distributed under the terms and
+conditions of the Creative Commons
+Attribution (CC BY) license.
+Article
+State-Dependent Asymmetry in Soft-Pity Gacha Waiting-Time
+Models: Exact Recurrences, Tail Risk, and
+Featured-Target Extensions
+Saisai Hou, Yunzhi Zhu and Sen Zhang *
+Department of Public Basic Courses, Nanjing University of Industry Technology, Nanjing 210023, China;
+2021101297@niit.edu.cn (S.H.); 2021101265@niit.edu.cn (Y.Z.)
+* Correspondence: szhang@niit.edu.cn
+Abstract
+Randomized reward mechanisms are often described as repeated trials with a fixed success
+probability. This constant-hazard reference case is symmetric in the limited finite-state
+sense that, conditional on non-absorption, the next-draw success probability is invariant
+with respect to the current draw count. Pity and guarantee rules break this draw-count
+homogeneity by making the hazard depend on the current state. This paper studies that
+state-dependent asymmetry for a finite soft-pity waiting-time model. The waiting time
+for one rare item is represented as an absorption time of a Markov chain whose transient
+state is the pity counter. We write the corresponding absorbing transition matrix explicitly
+and then derive the equivalent first-step recurrences for the expectation, variance, and full
+probability mass function. A simple stochastic-ordering proposition shows how increasing
+the statewise success probabilities decreases the waiting-time distribution in the usual
+tail order. Repeated convolution then yields the distribution for multiple independent
+stages. The numerical section reports quantiles, tail probabilities, VaR/CVaR-type sum-
+maries, expected excess values, sensitivity analyses, normal-approximation diagnostics,
+and distributional asymmetry indicators. A featured-target variant with a binary guarantee
+state is also included. Throughout, the reported quantities are consequences of the stated
+transition rule; Monte Carlo simulation is used only as a numerical check.
+Keywords: state-dependent asymmetry; soft pity; gacha; pity timer; absorbing Markov
+chain; hitting time; waiting-time distribution; dynamic programming; tail risk; exact
+recurrence
+MSC: 60J10; 60G40; 60E05; 60J22; 91A60
+1. Introduction
+Randomized reward mechanisms have become a prominent feature of contemporary
+digital games. In an idealized constant-rate model, attempts are exchangeable in the
+following limited sense: conditional on no earlier rare item, the next draw has the same
+success probability as any previous draw. Equivalently, the pre-absorption transition rule is
+invariant under a shift of the draw counter. This draw-count homogeneity is the symmetry
+concept used in the present paper. Pity mechanisms remove that homogeneity. A hard pity
+rule truncates the tail by forcing success at a fixed counter value, whereas a soft-pity rule
+raises the success probability before the hard guarantee. Featured-target rules introduce a
+Symmetry 2026, 18, 1051
+https://doi.org/10.3390/sym18061051
+Symmetry 2026, 18, 1051
+2 of 22
+second state variable, since the probability of receiving the desired target may depend on
+whether a guarantee is active.
+This paper uses symmetry and asymmetry in this probabilistic finite-state sense.
+The point is not to develop a group-theoretic or physical theory of symmetry breaking,
+but to use the constant-hazard model as a reference transition kernel and to quantify how
+state dependence breaks draw-count homogeneity. The resulting asymmetry is visible in
+the hazard function, the probability mass function, stochastic tail order, and upper-tail risk
+measures. This viewpoint is useful because the mean waiting time alone conceals much of
+the risk structure: two mechanisms with similar expectations may have different quantiles,
+expected excess values, and completion probabilities.
+The broader psychological and consumer-protection literature provides the motivation
+for studying randomized reward mechanisms. Loot boxes and related random-item pur-
+chases have attracted attention because they share structural features with gambling-like
+reinforcement schedules, and because spending on such mechanisms has been associated
+with problem-gambling indicators in some samples [1–4]. The empirical evidence is not
+identical across contexts. For instance, Xiao, Fraser, and Newall report weak links between
+gambling and loot-box expenditure in a preregistered Chinese sample, while also discussing
+probability disclosures and pity timers [5]. More recent work has examined compliance
+with probability-disclosure rules in South Korea [6]. Outside video games, blind-box con-
+sumption has also been studied through curiosity, impulse buying, and price-consciousness
+mechanisms [7].
+The present paper addresses a narrower mathematical question. Given a pity schedule,
+how can one compute the mean, variance, distribution, quantiles, tail probabilities, and dis-
+tributional asymmetry of the waiting time for rare outcomes? The analysis is, therefore,
+model-based. Its numerical values come from the stated transition rule rather than from
+observed draw histories, and simulation is used only to check the implementation of the
+exact recurrences.
+Such a format is standard in applied probability. Finite Markov chains, absorption
+times, transition-matrix formulas, and first-step recurrences are routinely used to turn
+a specified stochastic mechanism into computable expectations and distributions [8–11].
+Related work on hitting-time distributions for finite or skip-free Markov chains likewise
+emphasizes explicit recurrences, transforms, and numerical algorithms [12,13].
+The model considered here has one primary state variable: the pity counter, i.e., the
+number of consecutive failures since the last rare item. A success resets this counter; a
+failure increases it by one; and a hard pity limit bounds the waiting time. A soft-pity region
+is represented by increasing the success probability before the hard guarantee. First-step
+analysis gives backward recurrences for the expected absorption time. The law of total
+variance gives a companion recurrence for the variance. A probability-mass recursion then
+yields the exact waiting-time distribution and, by convolution, exact distributions for sums
+of independent stages.
+The contribution is computational and interpretive rather than a new general theory
+of Markov chains. The paper specializes standard absorbing-chain and first-step tools
+to a soft-pity waiting-time model, interprets pity and guarantee rules as state-dependent
+departures from a constant-rate symmetric baseline, implements exact distributional com-
+putation, and reports risk summaries that are not visible from the mean alone. Commercial
+gacha systems may include additional mechanisms such as featured-item probability-up,
+50/50 guarantees, duplicate outcomes, weapon-banner epitomized-path rules, cross-banner
+carry-over, and player stopping rules. Related economic work has considered gacha-like
+monetization through prospect theory and optimal pricing [14]. Those broader questions
+https://doi.org/10.3390/sym18061051
+Symmetry 2026, 18, 1051
+3 of 22
+require additional state variables and behavioral assumptions; here, they appear only as
+extensions or illustrative numerical variants.
+The paper is organized as follows. Section 2 defines the pity-counter model and
+the representative transition schedule, including its symmetry/asymmetry interpretation.
+Section 3 gives the absorbing-chain matrix formulation, derives exact recurrences for
+expectation, variance, and the probability mass function, and records a stochastic-ordering
+property under statewise probability changes. Section 4 reports the core numerical results.
+Section 5 adds scaling experiments, upper-tail risk metrics, distributional asymmetry
+diagnostics, approximation checks, and a featured-target numerical extension. Section 6
+records further modeling extensions. Section 7 discusses limitations and reproducibility.
+2. Model
+2.1. Pity-Counter State
+Let the pity counter be
+t ∈{0, 1, . . . , 89},
+where t is the number of consecutive failures since the most recent rare item. A draw
+from state t succeeds with probability pt. On success, the current stage ends and the pity
+counter will reset to zero for the next stage. On failure, the counter increases from t to t + 1.
+At t = 89, the next draw is a hard guarantee and, therefore, succeeds with probability one.
+The representative schedule studied in this paper is
+pt =
+
+
+
+
+
+
+
+0.006,
+0 ≤t < 73,
+0.006 + (t −72) × 0.0585,
+73 ≤t < 89,
+1,
+t = 89.
+(1)
+The base rate 0.006 is consistent with official disclosures for five-star drops in a well-known
+gacha title [15]. The soft-pity threshold and linear slope in (1), however, should not be
+interpreted as official parameters. They are used as a representative working schedule; if a
+different schedule is supplied, the same recurrences apply without structural change.
+Figure 1 shows this representative success-probability schedule over the full pity-
+counter range.
+0
+20
+40
+60
+80
+Pity counter t
+0.0
+0.2
+0.4
+0.6
+0.8
+1.0
+Success probability pt
+Representative soft-pity success probability
+Figure 1. Representative soft-pity success probability pt as a function of the pity counter. The proba-
+bility is flat before the soft-pity region, rises sharply inside the ramp, and reaches the hard guarantee
+at t = 89.
+https://doi.org/10.3390/sym18061051
+Symmetry 2026, 18, 1051
+4 of 22
+2.2. Symmetry and Asymmetry of the Transition Rule
+The constant-rate no-pity model has a homogeneous transition structure: before
+absorption, the success probability is invariant with respect to the number of previous
+failures. In this limited but useful sense, every non-absorbed draw is probabilistically
+symmetric with every other non-absorbed draw because the hazard does not depend on the
+pity counter. This is the only notion of symmetry used in the present paper. It is a symmetry
+of the transition rule with respect to draw-count position, not a claim about geometric or
+physical symmetry. Hard pity and soft pity break this draw-count homogeneity. Hard
+pity preserves a constant hazard until the terminal counter and then imposes a boundary
+asymmetry at the guarantee. Soft pity breaks the symmetry earlier by assigning different
+transition probabilities to different pity-counter states.
+Figure 2 compares the hard-pity-only hazard with the representative soft-pity hazard.
+The mathematical consequence of this state dependence is not merely a smaller expected
+value: it changes the shape, stochastic tail order, skewness, entropy, and upper-tail behavior
+of the absorption-time distribution. These effects are quantified later in Proposition 4 and
+in the numerical sections.
+0
+20
+40
+60
+80
+Pity counter t
+0.0
+0.2
+0.4
+0.6
+0.8
+1.0
+Success probability pt
+hard-pity only
+soft-pity schedule
+Figure 2. Draw-count symmetry breaking in the transition rule. A hard-pity-only schedule remains
+nearly state-homogeneous until the terminal guarantee, whereas the soft-pity schedule introduces
+state-dependent transition probabilities before the hard boundary.
+2.3. Single-Stage and Multi-Stage Quantities
+A stage begins at t = 0 and ends at the first success. Let τ denote the number of
+draws in one stage. Because success resets the pity counter, repeated attempts to obtain
+independent rare items can be modeled as independent copies of τ, provided that no
+additional mechanism changes the stage distribution. For m independent rare items, define
+Tm = τ1 + τ2 + · · · + τm,
+(2)
+where τ1, . . . , τm are i.i.d. copies of τ. The numerical section focuses on m = 10 to illustrate
+distributional convolution, but the formulas hold for arbitrary fixed m.
+Remark 1 (Scope of independence). The independence in (2) is not a claim about all commercial
+gacha systems. It is valid only for the simplified model in which each rare-item acquisition resets the
+counter and the next stage has the same transition schedule. If featured-item guarantees or duplicate
+collection is added, the stage distribution changes with the collection state, and the enlarged process
+is still Markovian but no longer a sum of identical independent stages.
+https://doi.org/10.3390/sym18061051
+Symmetry 2026, 18, 1051
+5 of 22
+3. Exact Recurrences
+3.1. Absorbing Markov-Chain Formulation
+The pity-counter process can be written as a finite absorbing Markov chain. Order
+the transient states as 0, 1, . . . , 89, and let a denote the absorbing success state. With this
+ordering, the transition matrix has the canonical form
+P =
+ 
+Q
+r
+0⊤
+1
+!
+,
+(3)
+where Q is the 90 × 90 transient-to-transient matrix and r is the transient-to-absorbing
+column vector. In the present skip-free model,
+Qt,t+1 = 1 −pt
+(0 ≤t ≤88),
+Qij = 0
+otherwise,
+rt = pt
+(0 ≤t ≤89).
+(4)
+In particular, the last transient row of Q is zero because p89 = 1. The matrix Q is strictly
+upper triangular and, hence, nilpotent. Therefore, the absorption-time formulas are finite
+rather than asymptotic.
+Let et be the unit row vector corresponding to counter state t, and let 1 be the column
+vector of ones. Standard absorbing-chain theory gives
+P(τ = j | t) = etQj−1r,
+Et = et(I −Q)−11 = et
+ 
+89
+∑
+k=0
+Qk
+!
+1.
+(5)
+The first-step recurrences below are the coordinate form of these matrix identities. We use
+the recurrences in computation because the skip-free structure of Q makes them transparent
+and numerically trivial.
+3.2. Expectation
+Let Et be the expected number of additional draws required to obtain a success when
+the current pity counter is t.
+Proposition 1 (Expectation recurrence). The expected hitting times satisfy
+E89 = 1
+(6)
+and, for t = 0, 1, . . . , 88,
+Et = 1 + (1 −pt)Et+1.
+(7)
+Proof. From state t, one draw is made. With probability pt, the draw succeeds and no
+further draws are needed. With probability 1 −pt, the draw fails and the process continues
+from state t + 1. Therefore,
+Et = 1 + pt · 0 + (1 −pt)Et+1 = 1 + (1 −pt)Et+1.
+At t = 89, the next draw succeeds with probability one, so E89 = 1.
+The recurrence can also be written explicitly as a finite survival sum. If Sj = P(τ > j),
+then
+E0 =
+89
+∑
+j=0
+P(τ > j) =
+89
+∑
+j=0
+j−1
+∏
+r=0
+(1 −pr),
+(8)
+with the empty product interpreted as one. The backward recurrence is usually more
+convenient computationally, but (8) highlights that the hitting time has bounded support.
+https://doi.org/10.3390/sym18061051
+Symmetry 2026, 18, 1051
+6 of 22
+3.3. Variance
+Let Vt be the variance of the number of additional draws needed from state t.
+Proposition 2 (Variance recurrence). The variances satisfy
+V89 = 0
+(9)
+and, for t = 0, 1, . . . , 88,
+Vt = (1 −pt)Vt+1 + pt(1 −pt)E2
+t+1.
+(10)
+Proof. Let Xt be the additional number of draws to success from state t. Write
+Xt = 1 + Zt,
+where Zt = 0 if the first draw from state t succeeds, and Zt = Xt+1 if the first draw fails.
+Conditioning on the first draw outcome and using the law of total variance gives
+Var(Xt) = Var(Zt)
+= E{Var(Zt | first outcome)} + Var{E(Zt | first outcome)}.
+The first term equals (1 −pt)Vt+1, since the successful branch has zero conditional variance
+and the failed branch has variance Vt+1. The conditional expectation of Zt equals 0 on the
+successful branch and Et+1 on the failed branch. Hence, its variance is
+pt(1 −pt)E2
+t+1.
+Adding the two terms proves (10). The boundary condition follows because the hitting
+time from t = 89 is deterministically equal to one.
+For m independent stages,
+E[Tm] = mE0,
+Var(Tm) = mV0.
+(11)
+3.4. Probability Mass Function
+Expectation and variance summarize only part of the risk profile. Quantiles and tail
+probabilities require the full distribution. Let
+ft(j) = P(τ = j | current pity counter t).
+Proposition 3 (PMF recursion). The probability mass function satisfies
+f89(1) = 1,
+(12)
+ft(1) = pt,
+0 ≤t < 89,
+(13)
+ft(j) = (1 −pt) ft+1(j −1),
+j ≥2,
+0 ≤t < 89.
+(14)
+Proof. If t = 89, the hitting time is exactly one draw. If t < 89, a hitting time equal to one
+occurs exactly when the first draw succeeds. For j ≥2, the first draw must fail and the
+remaining hitting time from state t + 1 must be j −1. This gives (14).
+Once f0 is obtained, the distribution of Tm is the m-fold discrete convolution
+P(Tm = n) = ( f ∗m
+0 )(n).
+(15)
+https://doi.org/10.3390/sym18061051
+Symmetry 2026, 18, 1051
+7 of 22
+Because τ ≤90, the support of Tm is contained in {m, m + 1, . . . , 90m}. Direct convolution
+is, therefore, exact and computationally trivial for the values of m considered here.
+3.5. Stochastic Ordering Under Schedule Changes
+The preceding formulas also give a qualitative comparison that does not depend on
+the particular numerical schedule in (1).
+Proposition 4 (Statewise hazard increase and tail ordering). Consider two pity schedules
+p = (p0, . . . , p89) and ˜p = ( ˜p0, . . . , ˜p89), both with p89 = ˜p89 = 1. Let τp and τ˜p be the
+corresponding one-stage absorption times from t = 0. If
+pt ≥˜pt
+for all t = 0, . . . , 89,
+then
+P(τp > j) ≤P(τ˜p > j)
+for every j ≥0.
+Consequently, τp is smaller than τ˜p in the usual stochastic order. In particular, E[τp] ≤E[τ˜p],
+and the same ordering is inherited by sums of independent stages constructed from the two schedules.
+Proof. For 0 ≤j ≤89,
+P(τp > j) =
+j−1
+∏
+r=0
+(1 −pr),
+P(τ˜p > j) =
+j−1
+∏
+r=0
+(1 −˜pr),
+with the empty product interpreted as one. Since pr ≥˜pr, each factor satisfies 1 −pr ≤
+1 −˜pr, proving the survival-function inequality. For j ≥90, both survival probabilities are
+zero because p89 = ˜p89 = 1. The expectation comparison follows by summing survival
+probabilities. The ordering for independent sums follows, for example, by the standard
+quantile coupling of stochastically ordered variables stage by stage.
+This proposition formalizes one aspect of the symmetry-breaking interpretation. Mov-
+ing from a constant-hazard schedule to a state-dependent soft-pity schedule changes the
+transition rule in a way that can be compared through tail probabilities, not only through
+the mean.
+3.6. Reproducibility Algorithm
+The following pseudocode is sufficient to reproduce the numerical results in the paper.
+Step 1.
+Define pt by (1) for t = 0, . . . , 89.
+Step 2.
+Initialize E89 = 1 and compute E88, E87, . . . , E0 by (7).
+Step 3.
+Initialize V89 = 0 and compute V88, V87, . . . , V0 by (10), using the already com-
+puted values of Et.
+Step 4.
+Initialize f89(1) = 1, then compute ft(j) for decreasing t using (13) and (14).
+Step 5.
+Repeatedly convolve f0 with itself to obtain the PMF of Tm.
+Step 6.
+Compute tail probabilities and quantiles directly from the cumulative distribu-
+tion function.
+These steps are deterministic once the transition schedule has been specified.
+4. Numerical Results
+This section evaluates the recurrences in Section 3 under Equation (1). The values are
+distributional consequences of that schedule.
+https://doi.org/10.3390/sym18061051
+Symmetry 2026, 18, 1051
+8 of 22
+4.1. Single-Stage Moments
+Solving (7) and (10) under (1) gives
+E0 ≈62.34,
+V0 ≈592.43,
+p
+V0 ≈24.34.
+(16)
+Thus, one rare item requires about 62.34 draws on average under the representative soft-
+pity schedule.
+It is useful to compare this value with two simple baselines. If there were no pity
+mechanism at all and every draw had success probability 0.006, then the waiting time
+would be geometric with mean
+1
+0.006 ≈166.67.
+(17)
+If there were a hard guarantee at 90 draws but no soft-pity ramp, then pt = 0.006 for
+t = 0, . . . , 88 and p89 = 1, which gives an expected waiting time of approximately 69.70
+draws. The representative soft-pity ramp, therefore, reduces the mean by about 62.6%
+relative to the uncapped geometric baseline and by about 10.6% relative to the hard-pity-
+only baseline.
+Table 1 summarizes these three benchmark cases.
+Table 1. Single-stage benchmark comparison under base rate 0.006.
+Model
+Expected Draws
+Comment
+Uncapped no-pity geometric model
+166.67
+No guarantee
+Hard pity only at 90 draws
+69.70
+No soft-pity ramp
+Representative soft-pity model (1)
+62.34
+Linear ramp before hard pity
+Figure 3 visualizes the same benchmark comparison.
+No pity
+Hard pity
+Soft pity
+0
+20
+40
+60
+80
+100
+120
+140
+160
+Expected draws
+Expected waiting time under three baselines
+Figure 3. Expected waiting time under three baselines: uncapped geometric draws, hard pity without
+a soft-pity ramp, and the representative soft-pity schedule.
+4.2. Expected Remaining Draws Inside the Soft-Pity Region
+Table 2 reports selected values of Et. The reduction column compares Et with E0.
+The table shows why the phrase “close to pity” has a precise mathematical meaning in
+this model. By counter value 72, the expected remaining waiting time has fallen below six
+draws; by counter value 80, it is below two draws. These values are not simulations; they
+are direct outputs of the exact backward recurrence. Figures 4 and 5 visualize the same
+recurrence outputs over the full counter range.
+https://doi.org/10.3390/sym18061051
+Symmetry 2026, 18, 1051
+9 of 22
+Table 2. Expected additional draws to success at selected pity counters under schedule (1).
+Entry Pity t
+Et
+Reduction Relative to t = 0
+0
+62.34
+–
+70
+7.68
+87.7%
+72
+5.76
+90.8%
+73
+4.78
+92.3%
+80
+1.92
+96.9%
+89
+1.00
+98.4%
+0
+20
+40
+60
+80
+Pity counter t
+0
+10
+20
+30
+40
+50
+60
+Expected remaining draws Et
+Backward recurrence for expected remaining draws
+Figure 4. Exact expected remaining draws Et obtained from the backward recurrence. The curve
+shows the rapid decrease in expected waiting time once the counter enters the soft-pity region.
+0
+20
+40
+60
+80
+Pity counter t
+0
+5
+10
+15
+20
+25
+Standard deviation of remaining draws
+Uncertainty decreases inside the soft-pity region
+Figure 5. Standard deviation of the remaining waiting time as a function of the pity counter. Both
+expectation and uncertainty decrease near the hard guarantee.
+4.3. Single-Stage Distributional Shape
+The exact PMF recursion gives more information than the first two moments. Figure 6
+shows the single-stage distribution of τ, while Figure 7 gives the corresponding cumulative
+and survival functions. These plots make clear that the model has two distinct features: an
+initially long low-probability region and a sharp accumulation of mass around the soft-pity
+and hard-pity regions.
+https://doi.org/10.3390/sym18061051
+Symmetry 2026, 18, 1051
+10 of 22
+0
+20
+40
+60
+80
+Draws required for one rare item
+0.00
+0.02
+0.04
+0.06
+0.08
+0.10
+Probability
+Exact single-stage waiting-time PMF
+Figure 6. Exact probability mass function of the single-stage waiting time τ. The mass shifts toward
+the soft-pity region but is truncated by the hard guarantee at 90 draws.
+0
+20
+40
+60
+80
+Draw threshold
+0.0
+0.2
+0.4
+0.6
+0.8
+1.0
+Probability
+Single-stage CDF and survival function
+CDF
+Survival P(tau >= b)
+Figure 7. Single-stage cumulative distribution and survival function. These curves provide a direct
+view of the probability of still not having obtained the rare item after a given number of draws.
+4.4. Ten-Item Distribution
+For m = 10, (11) gives
+E[T10] ≈623.38,
+Var(T10) ≈5924.34,
+sd(T10) ≈76.97.
+(18)
+The exact convolution distribution gives the quantiles in Table 3. Figures 8–10 show the
+corresponding PMF, quantile curve, and right-tail function, and Table 4 reports selected
+right-tail probabilities.
+Table 3. Selected exact quantiles for T10, computed by repeated convolution of the single-stage PMF.
+Quantile Level
+Draw Threshold
+50%
+629
+75%
+679
+90%
+719
+95%
+741
+99%
+775
+https://doi.org/10.3390/sym18061051
+Symmetry 2026, 18, 1051
+11 of 22
+400
+500
+600
+700
+800
+900
+Total draws T10
+0.000
+0.001
+0.002
+0.003
+0.004
+0.005
+Probability
+Exact distribution for ten independent rare items
+Figure 8. Exact distribution of T10, obtained by tenfold convolution of the single-stage PMF. The dis-
+tribution is bounded between 10 and 900 draws.
+0.5
+0.6
+0.7
+0.8
+0.9
+1.0
+Quantile level
+640
+660
+680
+700
+720
+740
+760
+780
+Draw threshold
+Exact quantile curve for T10
+Figure 9. Exact quantile curve of T10. The upper tail illustrates why quantiles provide information
+that is not visible from the mean alone.
+500
+550
+600
+650
+700
+750
+800
+850
+Budget / threshold b in draws
+0.0
+0.2
+0.4
+0.6
+0.8
+1.0
+P(T10 >= b)
+Exact right-tail probability for ten rare items
+Figure 10. Exact right-tail function P(T10 ≥b) for ten independent rare items. This figure converts a
+draw budget b into a non-completion probability under the simplified model.
+https://doi.org/10.3390/sym18061051
+Symmetry 2026, 18, 1051
+12 of 22
+Table 4. Exact right-tail probabilities for T10, reported as percentages.
+Threshold b
+P (T10 ≥b)
+650
+39.27%
+700
+16.79%
+724
+8.76%
+750
+3.69%
+778
+0.73%
+800
+<0.01%
+For example, the exact right-tail probability at 724 draws is
+P(T10 ≥724) ≈0.0876.
+(19)
+Since 724 −623.38 ≈100.62, this event is approximately 1.31 standard deviations above the
+mean, not a two-standard-deviation event. A one-sided two-standard-deviation threshold
+is approximately
+623.38 + 2(76.97) ≈777.32,
+and the exact tail probability at 778 draws is approximately
+P(T10 ≥778) ≈0.0073.
+(20)
+These values are obtained by dynamic-programming convolution. A Monte Carlo run with
+106 replications differs by less than 0.001 for (19), as shown in Figure 11.
+102
+103
+104
+105
+Number of replications
+0.070
+0.075
+0.080
+0.085
+0.090
+Estimated P(T10 >= 724)
+Monte Carlo convergence against exact convolution
+Monte Carlo estimate
+Exact value
+Figure 11.
+Monte Carlo convergence for P(T10 ≥724) compared with the value obtained
+by convolution.
+4.5. Auxiliary Sensitivity Analysis
+The representative schedule in Equation (1) is the main object of this paper. To illus-
+trate how the same code can compare alternative designs, we also compute an auxiliary
+sensitivity experiment in which the start of a linear ramp is varied while the hard guarantee
+remains fixed at 90 draws. In this auxiliary experiment, the ramp is re-scaled so that it
+reaches probability one at the hard guarantee. The resulting values should not be inter-
+preted as estimates of any particular commercial system; they only demonstrate how the
+recurrence framework can be used to compare schedules.
+Table 5 and Figure 12 summarize this auxiliary sensitivity experiment.
+https://doi.org/10.3390/sym18061051
+Symmetry 2026, 18, 1051
+13 of 22
+Table 5. Sensitivity of the single-stage expected waiting time to the beginning of a linear ramp
+reaching hard pity at draw 90. This table uses an auxiliary ramp definition and is not the main
+schedule in Equation (1).
+Ramp Start Counter
+E0
+sd(τ)
+60
+54.98
+19.95
+65
+57.91
+21.64
+70
+60.71
+23.33
+73
+62.34
+24.34
+76
+63.91
+25.34
+80
+65.92
+26.64
+55
+60
+65
+70
+75
+80
+Ramp start counter in auxiliary sensitivity schedule
+20
+30
+40
+50
+60
+Draws
+Sensitivity to the beginning of the soft-pity ramp
+Mean
+Standard deviation
+Figure 12. Auxiliary sensitivity analysis in which the start of a linear ramp is varied while the hard
+guarantee remains at 90 draws. This figure is not a calibration claim; it only illustrates how the
+recurrences can compare alternative schedules.
+5. Extended Numerical Experiments
+The preceding section reports the core quantities for the simplified rare-item model.
+This section expands the numerical analysis in four directions: scaling with the number of
+desired rare items, upper-tail risk metrics, approximation diagnostics, and an illustrative
+featured-target extension. All computations use the PMFs generated by the recurrences
+above or by explicitly stated auxiliary state spaces.
+5.1. Scaling with the Number of Rare Items
+For general m, the exact PMF of Tm is obtained by repeated convolution. Table 6
+and Figure 13 show how the mean and upper quantiles grow as m increases from 1 to 20.
+The mean grows linearly by construction, while upper quantiles include an additional
+dispersion term. A budget based only on mE0 generally gives a completion probability
+well below high-confidence levels such as 90% or 95%.
+Table 6. Exact distributional summaries as the number of independent rare items varies.
+m
+Mean
+SD
+90% Quantile
+95% Quantile
+99% Quantile
+1
+62.34
+24.34
+80
+81
+83
+2
+124.68
+34.42
+158
+160
+163
+5
+311.69
+54.43
+384
+390
+396
+10
+623.38
+76.97
+719
+741
+775
+15
+935.06
+94.27
+1053
+1081
+1127
+20
+1246.75
+108.85
+1384
+1417
+1474
+https://doi.org/10.3390/sym18061051
+Symmetry 2026, 18, 1051
+14 of 22
+2.5
+5.0
+7.5
+10.0
+12.5
+15.0
+17.5
+20.0
+Number of independent rare items m
+0
+200
+400
+600
+800
+1000
+1200
+1400
+Draws
+Scaling of mean and upper quantiles
+Mean
+90% quantile
+95% quantile
+99% quantile
+Figure 13. Exact scaling of the mean and selected upper quantiles as the number of independent rare
+items varies.
+Figure 14 plots P(Tm ≤b) over both the desired number of rare items and the available
+draw budget. This directly answers how likely a given budget is to finish a target count.
+200
+400
+600
+800
+1000
+1200
+1400
+Budget in draws
+2.5
+5.0
+7.5
+10.0
+12.5
+15.0
+17.5
+20.0
+Number of rare items m
+Completion probability P(Tm
+b)
+0.0
+0.2
+0.4
+0.6
+0.8
+1.0
+Completion probability
+Figure 14. Completion probability P(Tm ≤b) as a function of target count m and draw budget b.
+5.2. VaR, CVaR, and Expected Excess
+Quantiles do not describe how large the draw count can be after the quantile is
+exceeded. Table 7 reports Value-at-Risk and a discrete upper-tail conditional mean for
+T10. Here, CVaRα is used descriptively as E[T10 | T10 ≥VaRα]. Table 8 reports completion
+probability and expected positive excess E[(T10 −b)+]. Figure 15 visualizes the VaR and
+CVaR curves.
+https://doi.org/10.3390/sym18061051
+Symmetry 2026, 18, 1051
+15 of 22
+Table 7. Upper-tail risk metrics for T10. VaR is the exact quantile; CVaR is reported as E[T10 | T10 ≥
+VaRα]. Tail probabilities are reported as percentages.
+Level α
+VaRα
+CVaRα
+Tail Probability at VaR
+75%
+679
+716.44
+25.26%
+90%
+719
+744.66
+10.16%
+95%
+741
+760.77
+5.08%
+97.5%
+759
+772.22
+2.60%
+99%
+775
+781.32
+1.01%
+Table 8. Budget interpretation for T10 under exact convolution. Completion probability is P(T10 ≤b)
+and expected excess is E[(T10 −b)+]. Probabilities are reported as percentages.
+Budget b
+Completion
+Non-Completion
+Expected Excess
+600
+36.40%
+63.60%
+44.54
+650
+61.25%
+38.75%
+18.69
+700
+83.59%
+16.41%
+5.11
+719
+90.14%
+9.86%
+2.61
+741
+95.09%
+4.91%
+1.00
+775
+99.09%
+0.91%
+0.06
+800
+>99.99%
+<0.01%
+0.00
+0.70
+0.75
+0.80
+0.85
+0.90
+0.95
+1.00
+Risk level 
+680
+700
+720
+740
+760
+780
+Draws
+Upper-tail risk metrics for T10
+VaR
+CVaR / tail conditional mean
+Figure 15. Upper-tail risk metrics for T10. The CVaR curve lies above the VaR curve because it
+averages over the tail beyond the quantile.
+5.3. Normal Approximation Diagnostics
+Because Tm is a sum of bounded independent variables, a normal approximation
+becomes plausible as m grows. However, exact convolution allows this approximation
+to be checked rather than assumed. For T10, the maximum absolute CDF error of the
+continuity-corrected normal approximation is approximately 0.03. Table 9 compares exact
+and normal-approximate tail probabilities, and Figure 16 shows the signed CDF error for
+several values of m.
+https://doi.org/10.3390/sym18061051
+Symmetry 2026, 18, 1051
+16 of 22
+Table 9. Exact tail probabilities for T10 compared with a continuity-corrected normal approximation.
+Probabilities are reported as percentages.
+Threshold b
+Exact P(T10 ≥b)
+Normal Approximation
+Absolute Error
+650
+39.27%
+36.72%
+2.55%
+700
+16.79%
+16.13%
+0.66%
+724
+8.76%
+9.67%
+0.91%
+750
+3.69%
+5.07%
+1.37%
+778
+0.73%
+2.26%
+1.53%
+800
+<0.01%
+1.11%
+1.10%
+0
+250
+500
+750
+1000
+1250
+1500
+1750
+Draw threshold
+0.04
+0.02
+0.00
+0.02
+0.04
+Exact CDF minus normal approximation
+Continuity-corrected normal approximation error
+m=5
+m=10
+m=20
+Figure 16. Signed error of the continuity-corrected normal approximation. Exact convolution is used
+as the reference.
+5.4. Parameter Sensitivity
+The representative schedule in Equation (1) is a modeling input. Figure 17 varies both
+the beginning of the soft-pity ramp and its slope. Figure 18 varies the base probability
+while holding the same general ramp form. They show how the distribution changes across
+alternative schedules.
+66
+68
+70
+72
+74
+76
+78
+80
+Soft-pity ramp start counter
+0.035
+0.040
+0.045
+0.050
+0.055
+0.060
+0.065
+0.070
+0.075
+0.080
+Ramp slope
+Sensitivity of single-stage mean E0
+58
+60
+62
+64
+66
+Expected draws
+Figure 17. Sensitivity heatmap for the single-stage mean E0 under alternative ramp starts and slopes.
+https://doi.org/10.3390/sym18061051
+Symmetry 2026, 18, 1051
+17 of 22
+0.0025
+0.0050
+0.0075
+0.0100
+0.0125
+0.0150
+0.0175
+0.0200
+Base rate
+40
+45
+50
+55
+60
+65
+70
+Single-stage expected draws
+Sensitivity to the base probability
+500
+550
+600
+650
+700
+750
+T10 90% quantile
+Figure 18. Sensitivity to the base probability. The solid curve shows the single-stage mean, while the
+dashed curve shows the 90% quantile for T10.
+5.5. Illustrative Featured-Target Extension
+Finally, we include an illustrative extension that adds one commonly discussed target-
+item feature. Suppose that a rare item is the desired featured target with probability q = 0.5
+when the guarantee state is off. If the rare item is not featured, the pity counter resets and
+the next rare item is guaranteed to be featured. The Markov state is then (t, g), where g = 0
+denotes no guarantee and g = 1 denotes a featured guarantee. The target-acquisition state
+is absorbing for a single featured item. For 0 ≤t < 89, the transition probabilities from the
+non-guaranteed state are
+(t, 0) →(t + 1, 0)
+with probability 1 −pt,
+(t, 0) →target absorption
+with probability ptq,
+(t, 0) →(0, 1)
+with probability pt(1 −q).
+(21)
+The first transition is an ordinary non-rare draw, the second is a rare draw that is
+featured, and the third is a rare draw that is not featured; in the third case, the pity counter
+resets and the guarantee state is switched on. At t = 89, the same formulas apply with
+p89 = 1. From the guaranteed state,
+(t, 1) →(t + 1, 1)
+with probability 1 −pt,
+(t, 1) →target absorption
+with probability pt.
+(22)
+After a featured target has been obtained, the repeated-target calculations below assume
+that the next target begins again from (0, 0), i.e., with pity reset and no active featured
+guarantee. This reset convention is part of the auxiliary model and is stated explicitly
+because other conventions would lead to different multi-target distributions.
+Under this illustrative 50/50 extension, starting without a guarantee gives an ex-
+pected target-acquisition time of approximately 93.51 draws, with standard deviation of
+approximately 43.13, a 90% quantile of 156, and a 95% quantile of 158. Table 10 reports
+the one-target summaries, and Table 11 gives repeated featured-target summaries un-
+der the convention that each featured success resets the guarantee state to no guarantee.
+Figures 19–21 display the corresponding PMF, CDF, and scaling behavior.
+https://doi.org/10.3390/sym18061051
+Symmetry 2026, 18, 1051
+18 of 22
+Table 10. Illustrative featured-target extension with a 50/50 guarantee.
+Initial State
+Mean
+SD
+90% Quantile
+95% Quantile
+99% Quantile
+Guaranteed
+62.34
+24.34
+80
+81
+83
+No guarantee
+93.51
+43.13
+156
+158
+161
+Table 11. Exact summaries for repeated featured-target acquisition, assuming each featured success
+resets the guarantee state to no guarantee.
+Number of Featured Targets
+Mean
+SD
+90% Quantile
+95% Quantile
+1
+93.51
+43.13
+156
+158
+2
+187.01
+60.99
+265
+300
+3
+280.52
+74.70
+383
+398
+5
+467.53
+96.44
+593
+626
+10
+935.06
+136.39
+1111
+1160
+0
+25
+50
+75
+100
+125
+150
+175
+Draws
+0.00
+0.02
+0.04
+0.06
+0.08
+0.10
+Probability
+Distributional effect of a 50/50 guarantee
+Any rare item
+Featured target, no guarantee
+Figure 19. PMF comparison between obtaining any rare item and obtaining a featured target from
+the no-guarantee state under the illustrative 50/50 extension.
+0
+25
+50
+75
+100
+125
+150
+175
+Draws
+0.0
+0.2
+0.4
+0.6
+0.8
+1.0
+CDF
+CDF comparison for rare item and featured target
+Any rare item
+Featured target, no guarantee
+Figure 20.
+CDF comparison between any-rare acquisition and featured-target acquisition.
+The featured-target distribution has support up to 180 draws because one may first lose the 50/50
+and then require a guaranteed rare item.
+https://doi.org/10.3390/sym18061051
+Symmetry 2026, 18, 1051
+19 of 22
+2
+4
+6
+8
+10
+Number of featured targets
+200
+400
+600
+800
+1000
+1200
+Draws
+Scaling for repeated featured-target acquisition
+Mean
+90% quantile
+95% quantile
+Figure 21. Mean and upper quantiles for repeated featured-target acquisition under the illustra-
+tive extension.
+5.6. Distributional Asymmetry Diagnostics
+The symmetry-breaking interpretation can also be inspected directly at the level of
+the waiting-time distribution. Table 12 reports compact distributional summaries for three
+model variants. The hard-pity-only and soft-pity distributions are both bounded, but the
+soft-pity ramp shifts probability mass toward the ramp region and changes the entropy and
+skewness of the PMF. The featured-target extension introduces an additional binary state
+asymmetry: starting from the no-guarantee state, the target-acquisition time is a mixture of
+one rare-item cycle and two rare-item cycles. This mixture explains why its skewness differs
+sharply from the one-stage rare-item waiting-time distributions. The negative skewness of
+the hard-pity-only distribution is also not an error: with bounded support and probability
+mass accumulating near the hard upper limit, the longer left-side spread relative to the
+terminal mass produces a left-skewed PMF.
+Figure 22 visualizes these distributional differences.
+Table 12. Distributional asymmetry summaries. Skewness measures right-tail asymmetry of the
+waiting-time distribution; entropy is the Shannon entropy of the discrete PMF in nats.
+Model
+Mean
+SD
+CV
+Skewness
+Entropy
+Hard-pity-only rare item
+69.70
+29.18
+0.42
+−1.08
+2.54
+Soft-pity rare item
+62.34
+24.34
+0.39
+−1.24
+3.61
+Featured target, no guarantee
+93.51
+43.13
+0.46
+0.01
+4.54
+20
+40
+60
+80
+100
+120
+140
+160
+180
+Draws
+0.0
+0.1
+0.2
+0.3
+0.4
+0.5
+0.6
+Probability mass
+hard-pity only
+soft-pity
+featured target
+Figure 22. Distributional asymmetry induced by hard pity, soft pity, and the featured-target guarantee
+extension. The plotted PMFs show how changing the transition symmetry changes the shape of the
+waiting-time distribution, not only its mean.
+https://doi.org/10.3390/sym18061051
+Symmetry 2026, 18, 1051
+20 of 22
+6. Possible Extensions
+The simplified model is useful because it isolates a single mathematical mechanism.
+Nevertheless, many realistic systems require larger state descriptions. This section records
+how the present framework can be extended without pretending that those extensions have
+already been analyzed in the numerical results.
+6.1. Featured-Item Guarantees
+A common featured-item mechanism can be represented by adding a binary guarantee
+state g ∈{0, 1}. Here, g = 0 means that the next rare item has only a stated featured-
+item probability, while g = 1 means that the next rare item is guaranteed to be featured.
+The Markov state then becomes (t, g). A non-rare draw changes (t, g) to (t + 1, g). A rare
+draw resets the pity counter to zero and changes the guarantee state according to whether
+the featured item was obtained.
+This enlarged chain is still finite and can be handled by the same first-step method.
+However, the single-stage distribution is no longer identical to the one studied above
+unless the initial guarantee state is fixed and the target is defined carefully. Therefore, the
+numerical values in Section 4 should not be interpreted as featured-item acquisition times.
+6.2. Duplicate Collection
+Suppose a player seeks to collect all n distinct rare items and already owns k of them.
+If each rare item is equally likely conditional on a rare draw, the state must include both
+k and t. The transition structure is not obtained by simply replacing pt with pt(n −k)/n,
+because a duplicate rare item resets the pity counter even though the collection count does
+not increase. A correct schematic transition is
+(k, t) →(k + 1, 0)
+with probability pt
+n −k
+n
+,
+(k, t) →(k, 0)
+with probability pt
+k
+n,
+(k, t) →(k, t + 1)
+with probability 1 −pt.
+This observation is important because treating duplicate rare items as ordinary failures
+would systematically distort the expected collection time.
+6.3. Budget and Risk Metrics
+Once the exact distribution of Tm is known, one can compute budget-risk quantities
+without additional modeling assumptions. For a budget of b draws, the non-completion
+probability is simply
+P(Tm > b).
+Similarly, Value-at-Risk can be read from the quantile table, and Conditional Value-at-Risk
+can be computed from the exact tail distribution. These quantities may be more informative
+than the mean alone because the player’s experience is governed by a realized tail event
+rather than by the expectation.
+7. Discussion and Limitations
+The analysis has three main implications for state-dependent asymmetry in random-
+ized reward models. First, replacing a constant hazard by a counter-dependent hazard
+breaks draw-count homogeneity and changes the full waiting-time distribution, not merely
+its expectation. The stochastic-ordering result in Proposition 4 gives a simple qualitative
+form of this comparison, while exact convolution gives quantiles, upper-tail probabilities,
+and expected excess values without simulation error. Second, a hard guarantee bounds
+https://doi.org/10.3390/sym18061051
+Symmetry 2026, 18, 1051
+21 of 22
+the support but does not remove practical tail risk when several stages are accumulated.
+Third, modest changes in the soft-pity threshold or ramp slope can move upper quantiles,
+so numerical conclusions should be tied to the stated schedule.
+The word asymmetry is used here in the finite-state probabilistic sense: the transition
+law depends on the draw count and, in the featured-target extension, on a binary guarantee
+state. This interpretation is intentionally narrower than group-theoretic or physical symme-
+try breaking. Its role is to organize the comparison between a homogeneous repeated-trial
+baseline and state-dependent reward rules, to make clear which transition-rule symmetry is
+being broken, and to motivate distributional summaries that are useful for risk assessment.
+The transition schedule in Equation (1) is a representative mathematical input. Official
+disclosures can support a base probability such as 0.006 for certain five-star drops [15],
+but the soft-pity ramp used here is illustrative. The main model excludes behavioral re-
+sponses, heterogeneous players, promotional timing, currency conversion, banner-specific
+rules, and budget-dependent stopping. The featured-target calculation in Section 5 is
+an auxiliary state-space extension rather than a complete model of all probability-up or
+weapon-banner systems. Empirical questions about spending, harm, or regulatory effec-
+tiveness would require independently documented data and a separate statistical design.
+8. Conclusions
+This paper applied standard absorbing-chain and first-step methods to a simplified
+soft-pity gacha waiting-time model and computed the corresponding waiting-time distri-
+butions. Under the representative schedule in Equation (1), the expected waiting time for
+one rare item is approximately 62.34 draws, compared with approximately 166.67 draws
+in an uncapped geometric model and 69.70 draws in a hard-pity-only model. For ten
+independent rare items, the expected total is approximately 623.38 draws, the standard
+deviation is approximately 76.97 draws, and the 90% quantile is 719 draws.
+The main practical point is that state-dependent reward rules are best summarized dis-
+tributionally. Once the transition probabilities are specified, finite recursion and convolution
+give quantiles, right-tail probabilities, expected excess, target-count scaling, and asymmetry
+indicators directly. Future mathematical work can extend the state space to incorporate
+featured-item guarantees, duplicate collection, carry-over across banners, and budget-
+dependent stopping rules. Empirical calibration would require independently documented
+draw histories and is outside the scope of the present model calculation.
+Author Contributions: Conceptualization, S.H.; methodology, S.H. and Y.Z.; software, S.H.; valida-
+tion, S.H. and S.Z.; formal analysis, S.Z.; investigation, Y.Z. and S.H.; data curation, S.H.; writing—
+original draft preparation, Y.Z.; writing—review and editing, S.H. and S.Z.; visualization, S.H.;
+supervision, S.Z.; funding acquisition, S.Z. All authors have read and agreed to the published version
+of the manuscript.
+Funding: This research was funded by the Jiangsu Higher Education Institutions Basic Science
+(Natural Science) Research General Program, grant number 25KJD110002 (principal investigator: Sen
+Zhang).
+Data Availability Statement: The original contributions presented in this study are included in the
+article. Further inquiries can be directed to the corresponding author.
+Acknowledgments: The authors thank colleagues for helpful discussions on stochastic modeling and
+numerical reproducibility.
+Conflicts of Interest: The authors declare no conflicts of interest.
+https://doi.org/10.3390/sym18061051
+Symmetry 2026, 18, 1051
+22 of 22
+Abbreviations
+The following abbreviations are used in this manuscript:
+CDF
+Cumulative distribution function
+CVaR
+Conditional Value-at-Risk
+DP
+Dynamic programming
+PMF
+Probability mass function
+VaR
+Value-at-Risk
+References
+1.
+Drummond, A.; Sauer, J.D. Video game loot boxes are psychologically akin to gambling. Nat. Hum. Behav. 2018, 2, 530–532.
+https://doi.org/10.1038/s41562-018-0360-1.
+2.
+Zendle, D.; Cairns, P. Loot boxes are again linked to problem gambling: Results of a replication study. PLoS ONE 2019, 14, e0213194.
+https://doi.org/10.1371/journal.pone.0213194.
+3.
+King, D.L.; Delfabbro, P.H. Video game monetization (e.g., “loot boxes”): A blueprint for practical social responsibility measures.
+Int. J. Ment. Health Addict. 2019, 17, 166–179. https://doi.org/10.1007/s11469-018-0009-3.
+4.
+González-Cabrera, J.; Caba-Machado, V.; Díaz-López, A.; Jiménez-Murcia, S.; Mestre-Bach, G.; Machimbarrena, J.M. The mediating
+role of problematic use of loot boxes between internet gaming disorder and online gambling disorder: Cross-sectional analytical
+study. JMIR Serious Games 2024, 12, e57304. https://doi.org/10.2196/57304.
+5.
+Xiao, L.Y.; Fraser, T.C.; Newall, P.W.S. Opening Pandora’s loot box: Weak links between gambling and loot box expenditure in
+China, and player opinions on probability disclosures and pity-timers. J. Gambl. Stud. 2023, 39, 645–668. https://doi.org/10.1007/
+s10899-022-10148-0.
+6.
+Xiao, L.Y.; Park, S. Better than industry self-regulation: Compliance of mobile games with newly adopted and actively enforced
+loot box probability disclosure law in South Korea. Acta Psychol. 2025, 260, 105490. https://doi.org/10.1016/j.actpsy.2025.105490.
+7.
+Gong, X.; Yee, C.L.; Yang, J.; Zhang, X.; Li, Y.; Ahmad, M. Unveiling the enigma of blind box impulse buying curiosity: The
+moderating role of price consciousness. Heliyon 2024, 10, e40564. https://doi.org/10.1016/j.heliyon.2024.e40564.
+8.
+Feller, W. An Introduction to Probability Theory and Its Applications, 3rd ed.; Wiley: New York, NY, USA, 1968; Volume 1.
+9.
+Norris, J.R. Markov Chains; Cambridge University Press: Cambridge, UK, 1997. https://doi.org/10.1017/CBO9780511810633.
+10. Asmussen, S. Applied Probability and Queues, 2nd ed.; Springer: New York, NY, USA, 2003. https://doi.org/10.1007/b97236.
+11. Grimmett, G.; Stirzaker, D. Probability and Random Processes, 4th ed.; Oxford University Press: Oxford, UK, 2020.
+12. Hong, W.; Zhou, K. Hitting time distribution for skip-free Markov chains: A simple proof. Stat. Probab. Lett. 2013, 83, 1782–1786.
+https://doi.org/10.1016/j.spl.2013.04.008.
+13. Elliott, R.J.; van der Hoek, J.; Sworder, D. Markov chain hitting times. Stoch. Anal. Appl. 2012, 30, 827–830. https://doi.org/10.108
+0/07362994.2012.704848.
+14. Gan, T. Gacha game: When prospect theory meets optimal pricing. arXiv, 2022, arXiv:2208.03602. https://doi.org/10.48550/arXiv.
+2208.03602.
+15. HoYoverse. Genshin Impact: Wish Drop Rate Notice. Available online: https://genshin.hoyoverse.com/en/news/public
+(accessed on 15 June 2026).
+Disclaimer/Publisher’s Note: The statements, opinions and data contained in all publications are solely those of the individual
+author(s) and contributor(s) and not of MDPI and/or the editor(s). MDPI and/or the editor(s) disclaim responsibility for any injury to
+people or property resulting from any ideas, methods, instructions or products referred to in the content.
+https://doi.org/10.3390/sym18061051

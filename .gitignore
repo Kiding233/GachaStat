@@ -68,3 +68,10 @@ tools/poc_webview/charts.json
 # 9cae590）中被误入库。.gitignore 对已跟踪文件无效，故本次同时取消跟踪（文件保留在
 # 磁盘上，非删除；可 git revert 恢复跟踪）。
 .superpowers/
+
+# 抽卡文献 PDF 工作副本（原文已入库 docs/05-参考资料/抽卡文献原文/）
+output/*.pdf
+
+# CodeGraph 试点（2026-11-25，试点结束再决定是否入库）
+.codegraph/
+codegraph.json

@@ -1,0 +1,1185 @@
+US 20220032185A1 
+IN 
+( 19 ) United States 
+( 12 ) Patent Application Publication ( 10 ) Pub . No .: US 2022/0032185 A1 
+Sato et al . 
+( 43 ) Pub 
+. Date : 
+Feb. 3 , 2022 
+( 54 ) INFORMATION PROCESSING PROGRAM , 
+TERMINAL DEVICE 
+, AND INFORMATION 
+PROCESSING METHOD 
+( 52 ) U.S. CI . 
+CPC 
+A63F 13/52 ( 2014.09 ) ; A63F 13/45 
+( 2014.09 ) 
+( 71 ) Applicant 
+: CYGAMES 
+, INC . , Tokyo ( JP ) 
+( 57 ) 
+ABSTRACT 
+( 72 ) Inventors : Michihiro Sato , Tokyo ( JP ) ; Takamichi 
+Yashiki , Tokyo ( JP ) ; Soichiro Tamura , 
+Tokyo ( JP ) 
+( 73 ) Assignee : CYGAMES 
+, INC . , Tokyo ( JP ) 
+( 21 ) Appl . No .: 
+17 / 280,565 
+( 22 ) PCT Filed : 
+Sep. 25 , 2019 
+PCT 
+/ JP2019 / 037431 
+( 86 ) PCT No .: 
+$ 371 ( c ) ( 1 ) , 
+( 2 ) Date : 
+Provided is an information processing program that is 
+executed at a terminal device that executes effect rendering 
+for outputting video and audio , the information processing 
+program causing the execution of : a second obtaining unit 
+( 74 ) that obtains skip point information indicating skip 
+points for the effect rendering and skip arrival point infor 
+mation indicating a skip arrival point for the effect render 
+ing ; and an effect - rendering control unit ( 77 ) that controls 
+the effect rendering by skipping the video data to a prede 
+termined point on the basis of an accepted skip operation to 
+resume the output of the video from that point , and in the 
+case where the timing of accepting the skip operation does 
+not coincide with the skip point , by waiting until the skip 
+point after that timing and then skipping to a specific skip 
+arrival point associated with that skip point 
+, on the basis of 
+the skip operation , to resume the output of the audio from 
+that specific skip arrival point . This makes it possible to 
+seamlessly resume effect rendering for outputting video and 
+audio after the effect rendering is skipped at an arbitrary 
+timing . 
+Mar. 26 , 2021 
+( 30 ) 
+Foreign Application Priority Data 
+Sep. 26 , 2018 
+( JP ) 
+2018-179896 
+Publication Classification 
+( 51 ) Int . Ci . 
+A63F 13/52 
+( 2006.01 ) 
+A63F 13/45 
+( 2006.01 ) 
+TIME AXIS 
+HIGH POINT 
+750rns 
+AUDIO 
+SKIP TO HIGH POINT 
+TT 
+SKIP 
+POINTS SP 
+SP1 
+SKIP ARRIVAL 
+POINT AP 
+PLAY 
+MOTION 
+DELAY 
+WAIT FROM TAP TIMING TO SKIP POINT SP1 AND SKIP TO 
+SKIP ARRIVAL POINT AP1 CORRESPONDING TO HIGH POINT 36,37 
+3 
+36,37 
+C 
+? ? 
+hin 
+O 
+Patent Application Publication 
+Feb. 3 , 2022 Sheet 1 of 7 
+US 2022/0032185 A1 
+Fig . 1 
+INFORMATION 
+PROCESSING 
+SERVER 
+3a 
+3n 
+? 
+? 
+? 
+PLAYER TERMINAL 
+PLAYER TERMINAL 
+100 
+w 
+Patent Application Publication 
+Feb. 3 , 2022 Sheet 2 of 7 
+US 2022/0032185 A1 
+Fig . 2 
+TIME AXIS 
+HIGH POINT 
+750ms 
+AUDIO 
+SKIP TO HIGH POINT 
+SKIP 
+POINTS SP 
+? 
+SKIP ARRIVAL 
+! 
+AP1 
+DELAY 
+PLAY 
+MOTION 
+yoooo 
+movi 
+WAT FROM TAP TIMING TO SKIP POINT SP1 AND SKIP TO 
+SKIP ARRIVAL POINT API CORRESPONDING TO HIGH POINT 
+Patent Application Publication 
+Feb. 3 , 2022 Sheet 3 of 7 
+US 2022/0032185 A1 
+Fig . 3 
+1 : INFORMATION PROCESSING SERVER 
+( 3 : PLAYER TERMINAL ) 
+11 ( 31 ) 
+13 ( 33 ) 
+CPU 
+MEMORY 
+W 
+14 ( 34 ) 
+? 
+I 
+15 ( 35 ) 
+INPUT / OUTPUT INTERFACE 
+RECORDING 
+COMMUNICATION 
+UNIT 
+16 ( 36 ) 
+17 ( 37 ) 
+18 ( 38 ) 
+19 ( 39 ) 
+Patent Application Publication 
+Feb. 3 , 2022 Sheet 4 of 7 
+US 2022/0032185 A1 
+Fig . 4 
+1 INFORMATION PROCESSING SERVER 
+????? 
+51 
+INFORMATION PROCESSING UNIT 
+RECORDING UNIT 
+GAME 
+MANAGEMENT UNIT 
+53 
+SPI 
+SKP POINT 
+INFORMATION 
+LOTTERY 
+PROCESSING UNIT 
+API 
+SKIP ARRIVAL POINT 
+INFORMATION 
+*** 
+Xowood 
+3 : PLAYER TERMINAL 
+-71 
+38 
+RECORDING UNIT 
+INFORMATION 
+PROCESSING UNIT 
+GAME OPERATION UNIT 
+-72 
+GAME OPERATION 
+INFORMATION 
+FIRST OBTAINING UNIT 
+73 
+SECOND OBTAINING UNIT 
+-74 
+SKIP - OPERATION 
+ACCEPTING UNIT 
+DETERMINING UNIT 
+EFFECT - RENDERING 
+CONTROL UNIT 
+Patent Application Publication 
+Feb. 3. 2022 Sheet 5 of 7 
+US 2022/0032185 A1 
+Fig . 5 
+TIME POINT 
+INFORMATION ( ms ) 
+SKIP POINTS 
+SKIP ARRIVAL 
+POINT 
+562 
+*** 
+1312 
+2062 
+www 
+2814 
+3562 
+4312 
+WY 
+Olo 
+5062 
+1 
+XD 
+14766 
+i1010 
+** 
+15516 
+KART 
+16266 
+OO 
+17016 
+M 
+26XXX 
+oor 
+KX 
+Patent Application Publication 
+Feb. 3 , 2022 Sheet 6 of 7 
+US 2022/0032185 A1 
+Fig . 6 
+START 
+OBTAIN VIDEO DATA 
+AND AUDIO DATA 
+S1 
+S3 
+OBTAIN SKIP POINT 
+INFORMATION AND SKIP 
+ARRIVAL POINT INFORMATION 
+EXECUTE GACHA 
+EFFECT RENDERING 
+95 
+S7 
+SKIP 
+OPERATION 
+ACCEPTED 
+? 
+Yes 
+S9 
+No 
+CURRENT 
+TIME REACHED SKIP 
+POINT ? 
+Yes 
+SKIP EFFECT RENDERING FOR 
+OUTPUTTING VIDEO AND AUDIO 
+S11 
+END 
+Patent Application Publication 
+Feb. 3 , 2022 Sheet 7 of 7 
+US 2022/0032185 A1 
+Fig . 7 
+TIME AXIS 
+HIGH POINT 
+750ms 
+AUDIO 
+SKIP TO HIGH POINT 
+SKP 
+POINTS SP 
+SP1 
+SKIP ARRIVAL 
+POINT AP 
+DELAY 
+MOTION 
+WAIT FROM TAP TIMING TO SKIP POINT SP1 AND SKIP TO 
+SKIP ARRIVAL POINT AP1 CORRESPONDING TO HIGH POINT 36,37 
+3 
+3 
+36,37 
+C 
+TB 
+C 
+O 
+US 2022/0032185 Al 
+Feb. 3. 2022 
+1 
+INFORMATION PROCESSING PROGRAM , 
+TERMINAL DEVICE , AND INFORMATION 
+PROCESSING METHOD 
+TECHNICAL FIELD 
+[ 0001 ] The present invention relates to information pro 
+cessing programs 
+, terminal devices , and information pro 
+cessing methods . 
+BACKGROUND ART 
+[ 0002 ] 
+Recently , game - information providing systems 
+featuring amusement involving an element of lottery , called 
+" gacha ” , in which a randomly selected item or the like in a 
+game is provided on the basis of an acquisition request from 
+a game user , have appeared . 
+[ 0003 ] 
+Patent Literature 1 discloses a game - information 
+providing system that displays predetermined effects on the 
+screen of a terminal device while gacha is being executed . 
+CITATION LIST 
+Patent Literature 
+{ PTL 1 } 
+[ 0004 ] 
+Japanese Unexamined Patent Application , Publica 
+tion No. 2014-200264 
+SUMMARY OF INVENTION 
+Technical Problem 
+[ 0005 ] 
+With a terminal device included in an existing 
+game - information providing system such as the one dis 
+closed in Patent Literature 1 , it is generally the case that 
+video is played while performing rendering . Thus , in the 
+case where effects relating to gacha are skipped at an 
+arbitrary timing due to a factor such as a video rendering 
+delay , there is difficulty in seamlessly resuming effect ren 
+dering at a skip destination . 
+[ 0006 ] Accordingly , some aspects of the present invention 
+have been made in view of the situation described above , 
+and it is an object thereof to provide an information pro 
+cessing program , a terminal device , and an information 
+processing method that make it possible to seamlessly 
+resume effect rendering for outputting video and audio after 
+the effect rendering is skipped at an arbitrary timing . 
+of accepting the skip operation does not coincide with the 
+skip point , by waiting until the skip point after that timing 
+and then skipping to a specific skip arrival point associated 
+with that skip point , on the basis of the skip operation , to 
+resume the output of the audio from that specific skip arrival 
+point 
+. 
+[ 0008 ] A terminal device according to an aspect of the 
+present invention is a terminal device that executes effect 
+rendering for outputting video and audio , the terminal 
+device including : a first obtaining unit that obtains video 
+data and audio data ; a second obtaining unit that obtains skip 
+point information indicating skip points for the effect ren 
+dering and skip arrival point information indicating a skip 
+arrival point for the effect rendering ; a skip - operation 
+accepting unit that accepts an operation for skipping the 
+effect rendering ; and an effect - rendering control unit that 
+controls the effect rendering by skipping the video data to a 
+predetermined point on the basis of the accepted skip 
+operation to resume the output of the video from that point , 
+and in the case where the timing of accepting the skip 
+operation does not coincide with the skip point , by waiting 
+until the skip point after that timing and then skipping to a 
+specific skip arrival point associated with that skip point , on 
+the basis of the skip operation , to resume the output of the 
+audio from that specific skip arrival point . 
+[ 0009 ] An information processing method according to an 
+aspect of the present invention is an information processing 
+method that is executed at a terminal device that executes 
+effect rendering for outputting video and audio , the infor 
+mation processing method including : a step of obtaining 
+video data and audio data ; a step of obtaining skip point 
+information indicating skip points for the effect rendering 
+and skip arrival point information indicating a skip arrival 
+point for the effect rendering ; a step of accepting an opera 
+tion for skipping the effect rendering ; and a step of control 
+ling the effect rendering by skipping the video data to a 
+predetermined point on the basis of the accepted skip 
+operation to resume the output of the video from that point , 
+and in the case where the timing of accepting the skip 
+operation does not coincide with the skip point 
+, by waiting 
+until the skip point after that timing and then skipping to a 
+specific skip arrival point associated with that skip point , on 
+the basis of the skip operation , to resume the output of the 
+audio from that specific skip arrival point . 
+[ 0010 ] 
+A “ player ” refers to a user who operates a terminal 
+device , and is also a concept corresponding to a client in 
+what is called a client - server system . Furthermore , gener 
+ally , a “ player ” may participate in a game via what is called 
+a player character that is engaged in activities , take actions , 
+and so forth in a virtual game space instead of the player 
+himself or herself . 
+[ 0011 ] 
+Examples of a “ game 
+” include a game in which a 
+player character or an item is raised , a game in which a 
+player organizes a party by using an owned character and 
+plays battles against enemy characters , and a rhythm game 
+in which a player organizes a party by using an owned 
+character to play the game 
+. Furthermore , examples of a 
+“ game ” may include various kinds of games , such as action 
+games , quiz games , pinball games , and card games . 
+[ 0012 ] A “ game medium ” refers to information that is 
+managed in association with a player in a game , and 
+examples thereof include information relating to a game 
+, 
+including a character or an item . A “ game medium ” in this 
+Solution to Problem 
+[ 0007 ] An information processing program according to 
+an aspect of the present invention is an information process 
+ing program that is executed at a terminal device that 
+executes effect rendering for outputting video and audio , the 
+information processing program causing the execution of : a 
+first obtaining unit that obtains video data and audio data ; a 
+second obtaining unit that obtains skip point information 
+indicating skip points for the effect rendering and skip 
+arrival point information indicating a skip arrival point for 
+the effect rendering ; a skip - operation accepting unit that 
+accepts an operation for skipping the effect rendering , and an 
+effect - rendering control unit that controls the effect render 
+ing by skipping the video data to a predetermined point on 
+the basis of the accepted skip operation to resume the output 
+of the video from that point , and in the case where the timing 
+US 2022/0032185 A1 
+Feb. 3. 2022 
+2 
+[ 0022 ] FIG 
+. 5 shows an example of time point informa 
+tion , skip point information , and skip arrival point informa 
+tion according to the embodiment of the present invention . 
+[ 0023 ] FIG 
+. 6 is a flowchart showing an example of the 
+effect - rendering execution processing according to the 
+embodiment of the present invention . 
+[ 0024 ] FIG 
+. 7 shows the schematic chart shown in FIG 
+. 2 , 
+showing an example of the effect - rendering execution pro 
+cessing , and an example screen of an output unit of the 
+player terminal according to the embodiment of the present 
+invention . 
+DESCRIPTION OF EMBODIMENTS 
+embodiment does not include what is called a medium ( a 
+CD - ROM or the like ) or a game machine ( a platform ) . 
+[ 0013 ] An “ item ” refers to information that is different 
+from a “ parameter ” , which will be described later . For 
+example , an “ item ” refers to something generating an effect 
+that brings about an advantage in proceeding with a game in 
+which a player participates , relative to other players or 
+enemy characters in the game 
+, or something that enhances a 
+value or a sense of value when it is acquired or owned 
+, and 
+the kinds thereof are not particularly limited . Examples of an 
+" item ” include various kinds of items for increasing the 
+offensive power , the defensive power , etc. of the player . 
+However , without limitation to those items , examples of an 
+" item ” may include various kinds of items for increasing 
+damage to other players or enemy characters in the game 
+, 
+various kinds of items for recovering the stamina of the 
+player , etc. 
+[ 0014 ] 
+“ Game - medium lottery processing ” refers to pre 
+determined processing by which a game medium can be 
+obtained . For example , " game - medium lottery processing " 
+may include “ gacha ” , which is a mechanism for obtaining a 
+predetermined item by consuming an in - game currency , 
+in - game points , or the like that can be obtained by using real 
+money , including cash and electronic money , a credit card , 
+a prepaid card , or the like , or by consuming a parameter , 
+which will be described later . 
+[ 0015 ] 
+Although an in - game currency and in - game points 
+can be obtained by using real money , a credit card , a prepaid 
+card , or the like , as described above , an in - game currency 
+and in - game points may be obtained in other ways , such as 
+success in an event and an improvement in the level of a 
+player . 
+[ 0016 ] 
+It is to be noted that , in the present invention , a 
+“ unit ” does not simply refer to a physical means but also 
+includes the case where the functionality of the “ unit " is 
+realized by software . Furthermore , the functionality of one 
+“ unit ” or device may be realized by two or more physical 
+means or devices , and the functionality of two or more 
+“ units ” or devices may be realized by a single physical 
+means or device . 
+[ 0025 ] An embodiment of the present invention will be 
+described below with reference to the accompanying draw 
+ings . The following embodiment is an example for explain 
+ing the present invention , and it is not intended to limit the 
+present invention only to this embodiment . Furthermore , the 
+present invention can be modified in various forms not 
+departing from the gist thereof 
+. Furthermore , the same 
+reference signs are attached to the same components 
+throughout the drawings wherever possible , and repeated 
+descriptions will be omitted . 
+[ 0026 ] FIG 
+. 1 is a block diagram showing the overall 
+configuration of an information processing system 100 
+according to this embodiment . As shown in FIG 
+. 1 , as an 
+example , the information processing system 100 is config 
+ured to include an information processing server 1 , n ( n is an 
+arbitrary integer greater than or equal to 1 ) player terminals 
+3 ( terminal devices ) , and a network N. 
+[ 0027 ] The information processing system 100 is what is 
+called a client - server system . The information processing 
+system 100 is realized by mutually carrying out communi 
+cation between the n player terminals 3 acting as clients and 
+the information processing server 1 via the network N. 
+[ 0028 ] The information processing server 1 is realized , for 
+example , by a server device . Furthermore , the player termi 
+nals 3 are realized , for example , by smartphones , game 
+machines , or personal computers . Furthermore , the network 
+N is realized , for example , by a network such as the Internet 
+or a mobile phone network , a LAN ( Local Area Network ) , 
+or a network formed by combining these types of networks . 
+In the drawings , a player terminal 3a and a player terminal 
+3n are shown as the n player terminals 3. In the following 
+description , however 
+, these n player terminals 3 will be 
+simply referred to as the “ player terminals 3 ” , with the 
+reference signs partially omitted , in the case where no 
+distinction is made thereamong . 
+[ 0029 ] Now , an overview of the information processing 
+system 100 according to this embodiment 
+, which manages 
+effect rendering for outputting video and audio , will be 
+described . FIG 
+. 2 is a schematic chart showing an example 
+of effect - rendering execution processing according to the 
+embodiment of the present invention . In the information 
+processing system 100 , while game - medium lottery process 
+ing , e.g. , gacha , is being executed , predetermined effects are 
+displayed on a display screen of the player terminal 3 shown 
+in FIG 
+. 1. There is a demand for seamlessly resuming effect 
+rendering for outputting video and audio after the effect 
+rendering is skipped at an arbitrary timing in the case where 
+an operation for skipping effect rendering ( skipping opera 
+tion ) , such as tapping the display screen of the player 
+terminal 3 , is input by a player at an arbitrary timing . 
+Advantageous Effects of Invention 
+[ 0017 ] The present invention makes it possible to seam 
+lessly resume effect rendering for outputting video and audio 
+after the effect rendering is skipped at an arbitrary timing . 
+BRIEF DESCRIPTION OF DRAWINGS 
+9 
+a 
+[ 0018 ] 
+FIG . 1 is a schematic configuration diagram ( sys 
+tem configuration diagram ) of an information processing 
+system according to an embodiment of the present inven 
+tion . 
+[ 0019 ] FIG 
+. 2 is a schematic chart showing an example of 
+effect - rendering execution processing according to the 
+embodiment of the present invention . 
+[ 0020 ] FIG 
+. 3 is a schematic configuration diagram ( block 
+diagram ) of an information processing server and a player 
+terminal according to the embodiment of the present inven 
+tion . 
+[ 0021 ] FIG 
+. 4 is a schematic configuration diagram ( block 
+diagram ) showing an example of the functional configura 
+tions of the information processing server and the player 
+terminal according to the embodiment of the present inven 
+tion . 
+a 
+US 2022/0032185 A1 
+Feb. 3. 2022 
+3 
+[ 0030 ] Thus , the player terminal 3 obtains video data and 
+audio data for configuring effects , recorded in the informa 
+tion processing server 1. The player terminal 3 obtains skip 
+point information indicating effect - rendering skip points SP 
+and skip arrival point information indicating an effect 
+rendering skip arrival point AP 
+, recorded in advance in the 
+information processing server 1. Then , the player terminal 3 
+accepts a skip operation on the basis of a player input 
+. The 
+player terminal 3 controls effect rendering by skipping the 
+video data to a predetermined point on the basis of the 
+accepted skip operation to resume the output of the video 
+from that point , and in the case where the timing ( TT ) of 
+accepting the skip operation does not coincide with a skip 
+point , by waiting until a skip point SP1 after that timing ( TT ) 
+and then skipping to a specific skip arrival point AP1 
+associated with that skip point SP1 , on the basis of the skip 
+operation , to resume the output of the audio from the specific 
+skip arrival point AP1 . Note that , in this example , specific 
+musical elements in the audio , such as beats or beat signals , 
+and the skip points as well as the skip arrival point are not 
+associated with each other , specific musical elements in the 
+audio and the skip points as well as the skip arrival point are 
+set independently of each other , and effect - rendering pro 
+cessing is executed . 
+[ 0031 ] As described above , according to this embodiment , 
+even in the case where effect rendering relating to gacha is 
+skipped at an arbitrary timing , it is possible to seamlessly 
+resume the effect rendering from a predetermined skip 
+arrival point . 
+[ 0032 ] 
+That is , in this embodiment 
+, while responding to a 
+skip operation that is performed by the player at an arbitrary 
+timing , the consistency of the tempo , i.e. , the rate of the 
+pulse , is maintained . Furthermore , in order to maintain the 
+consistency of the rate of the pulse , effect - rendering skip 
+start points and skip end points are associated with audio 
+data as metadata , while maintaining the pulse . Although the 
+duration of one beat is 750 ms in the example in FIG 
+. 2 , 
+without limitation to this duration , other durations may be 
+adopted . Furthermore , the duration of one beat need not 
+always be constant , and it is possible to deal with effect 
+rendering with which the pulse is changed in the middle . 
+That is , it is possible to deal with audio data in which the 
+pulse changes by setting skip points in accordance with the 
+change in the pulse . Skip point data may be generated by 
+another device , not included in the information processing 
+system 100 , may be generated automatically in the infor 
+mation processing system 100 , or may be manually input by 
+a game developer or the like . The following describes the 
+specific configuration of the information processing system 
+100. Note that , as described above , in the example in FIG 
+. 
+2 , specific musical elements in the audio , such as beats or 
+beat signals , and the skip points as well as the skip arrival 
+point are not associated with each other ; specific musical 
+elements in the audio and the skip points as well as the skip 
+arrival point are set independently of each other , and effect 
+rendering processing is executed . However , without limita 
+tion to the example , in the effect - rendering execution pro 
+cessing according to this embodiment 
+, an arrangement in 
+which specific musical elements in the audio and the skip 
+points as well as the skip arrival point are associated with 
+each other in advance may be adopted . 
+[ 0033 ] FIG 
+. 3 is a block diagram showing the hardware 
+configuration of the information processing server 1 and the 
+hardware configuration of the player terminal 3 according to 
+the embodiment of the present invention . In the figure , 
+reference signs corresponding to the hardware of the infor 
+mation processing server 1 are shown without adding paren 
+theses , and reference signs corresponding to the hardware of 
+the player terminal 3 are shown with added parentheses . 
+[ 0034 ] As an example , the information processing server 
+1 includes a CPU ( Central Processing Unit ) 11 , a memory 13 
+constituted of a ROM ( Read Only Memory ) 12 , a RAM 
+( Random Access Memory ) , etc. , a bus 14 , an input / output 
+interface 15 , an input unit 16 , an output unit 17 , a storage 
+unit 18 , and a communication unit 19 . 
+[ 0035 ] The CPU 11 executes various kinds of processing 
+according to programs recorded in the memory 13 or pro 
+grams loaded from the storage unit 18 into the memory 13 . 
+[ 0036 ] The memory 13 stores , as appropriate , data , etc. 
+needed for the execution of various kinds of processing by 
+the CPU 11. The CPU 11 and the memory 13 are connected 
+to each other via the bus 14. The input / output interface 15 is 
+also connected to the bus 14. The input unit 16 , the output 
+unit 17 , the storage unit 18 , and the communication unit 19 
+are connected to the input / output interface 15 . 
+[ 0037 ] 
+The input unit 16 is formed of various kinds of 
+buttons , a touchscreen , a microphone , or the like , and 
+accepts input of various kinds of information in accordance 
+with instruction operations performed by the administrator 
+of the information processing server 1 or the like . Alterna 
+tively , the input unit 16 may be realized by an input device , 
+such as a keyboard or a mouse , that is independent of a main 
+unit accommodating the other units of the information 
+processing server 1 . 
+[ 0038 ] The output unit 17 is formed of a display , a speaker , 
+etc. , and outputs image data and music data . The image data 
+and music data output from the output unit 17 are output 
+from the display , the speaker , etc. in forms recognizable by 
+a player , as an image and music . 
+[ 0039 ] The storage unit 18 is formed of a semiconductor 
+memory , such as a DRAM ( Dynamic Random Access 
+Memory ) , and stores various kinds of data . 
+[ 0040 ] The communication unit 19 realizes communica 
+tion that is carried out with other devices . For example , the 
+communication unit 19 carries out communication mutually 
+with the player terminals 3 via the network N. 
+[ 0041 ] 
+Furthermore , although not shown , a drive is pro 
+vided , as needed and as appropriate , in the information 
+processing server 1. For example , a removable medium 
+formed of a magnetic disk , an optical disk , a magneto 
+optical disk , a semiconductor memory , or the like is loaded , 
+as appropriate , in the drive . The removable medium stores a 
+program for executing a game and various kinds of data , 
+such as image data . The program and the various kinds of 
+data , such as image data , read by the drive from the 
+removable medium , are installed in the storage unit 18 , as 
+needed 
+. 
+[ 0042 ] Next , the hardware configuration of the player 
+terminal 3 will be described . As shown in FIG 
+. 3 , as an 
+example , the player terminal 3 includes a CPU 31 , a memory 
+33 , a bus 34 , an input / output interface 35 , an input unit 36 , 
+an output unit 37 , a storage unit 38 , and a communication 
+unit 39. These units individually have functions equivalent 
+to those of the units having the same names and different 
+reference signs in the information processing server 1 
+described above . Thus , repeated descriptions will be omit 
+ted . 
+a 
+a 
+2 
+US 2022/0032185 A1 
+Feb. 3. 2022 
+4 
+[ 0043 ] FIG 
+. 4 is a block diagram showing an example of 
+the functional configuration of the information processing 
+server 1 and the functional configuration of the player 
+terminal 3 according to the embodiment of the present 
+invention . As an example , the information processing server 
+1 is configured to include an information processing unit 51 
+that manages a game that is executed by the player terminal 
+3 and a recording unit 18 that has recorded therein infor 
+mation needed for the management of the game . 
+[ 0044 ] The information processing unit 51 is functionally 
+configured to include a game management unit 53 and a 
+lottery processing unit 55. The information processing unit 
+51 can be realized , for example , by the CPU 11 executing a 
+program stored in the memory 13 or the recording unit 18 
+shown in FIG 
+. 3 . 
+( 0045 ] The game management unit 53 is a means for 
+managing the proceeding , etc. of a game , and manages 
+information needed for the management of a game that is run 
+by a game operation unit 72 of the player terminal 3 , e.g. , 
+skip point information SPI and skip arrival point information 
+API 
+, which will be described later . When a game is played 
+at the player terminal 3 , the game management unit 53 
+provides the player terminal 3 with information needed for 
+the proceeding , etc. of the game 
+, obtains information 
+updated on the basis of the progress of the game executed at 
+the player terminal 3 from the player terminal 3 at an 
+arbitrary timing , and manages the updated information . 
+[ 0046 ] The lottery processing unit 55 executes lottery 
+processing , for example , for the player to acquire a game 
+medium by consuming an in - game currency that can be 
+obtained by using real money , including cash and electronic 
+money , a credit card , a prepaid card , or the like . Various 
+forms of game - medium lottery processing may be adopted . 
+[ 0047 ] The recording unit 18 has recorded therein skip 
+point ( skip start point ) information SPI and skip arrival point 
+( skip end point ) information API . For example , an example 
+definition of SI indicating skip points and skip arrival points 
+will be described below . For example , in the case where it 
+is possible to define a plurality of skip arrival points , SI is 
+defined as in equation 1 . 
+SI = { < s1 , d1 > , < s2 , d2 > , 
+, Ssn , dn > } 
+( Eq 
+. 1 ) 
+Here , sl signifies time point information indicating the first 
+skip point , and dl signifies time point information indicating 
+a skip arrival point corresponding to the first skip point . In 
+this example , n skip points are defined . 
+[ 0048 ] 
+Alternatively , in the case where there is only one 
+skip arrival point , SI is defined as in equation 2 . 
+SI = { s1,52 , . 
+„ sn } , DEST = 22345 
+( Eq 
+. 1 ) 
+[ 0049 ] 
+Here , sl signifies time point information indicating 
+the first skip point , and DEST signifies time point informa 
+tion indicating a skip arrival point corresponding to each of 
+all the skip points . 
+[ 0050 ] FIG 
+. 5 shows an example of skip point information 
+and skip arrival point information according to the embodi 
+ment of the present invention . FIG 
+. 5 shows an example of 
+the case where there is only one skip arrival point . As shown 
+in FIG . 5 , the recording unit 18 has recorded therein indi 
+vidual time point information ( 562 ms , 1312 ms , ... ) for the 
+skip points and the skip arrival point . Although only one skip 
+end point is set in the example in FIG 
+. 5 , a plurality of skip 
+end points may be set , and skip end points may be set 
+individually for a plurality of arbitrary skip points . It suffices 
+for a skip end point to be associated with a skip start point 
+in advance , and , for example , a skip end point may be set in 
+the form of a specific timing ( YYY ms ) or in the form of a 
+predetermined data file name 
+. 
+[ 0051 ] The time point information may be relative times 
+corresponding to the individual skip points and the skip 
+arrival point , or may be tags , file offsets , or the like indi 
+cating positions in the audio file . The recording unit 18 has 
+further recorded therein video data and audio data needed 
+for the execution of a game . 
+[ 0052 ] 
+Referring back to FIG 
+. 4 , as an example , the player 
+terminal 3 that executes a game is configured to include an 
+information processing unit 71 that manages the operation of 
+the game and executes effect rendering relating to gacha and 
+a recording unit 38 that has recorded therein information 
+needed for the operation of the game . The information 
+processing unit 71 is configured to functionally include a 
+game operation unit 72 , a first obtaining unit 73 , a second 
+obtaining unit 74 , a skip - operation accepting unit 75 , a 
+determining unit 76 , and an effect - rendering control unit 77 . 
+These units of the information processing unit 71 can be 
+realized , for example , by the CPU 31 executing a program 
+stored in the memory 33 or the recording unit 38 shown in 
+FIG 
+. 3 . 
+[ 0053 ] The game operation unit 72 executes processing for 
+running a game . The game operation unit 72 runs the game 
+on the basis of game software included in game operation 
+information OI stored in the recording unit 38 and the 
+content of a player operation input from the input unit 36 
+shown in FIG 
+. 3 . 
+[ 0054 ] As the game is run , the game operation unit 72 
+executes control processing for generating game images 
+from image data included in the game operation information 
+OI and outputting the generated images from the output unit 
+37. Similarly , as the game is run , the game operation unit 72 
+executes control processing for generating game music and 
+audio from music data and audio data included in the game 
+operation information OI and outputting the generated music 
+and audio from the output unit 37 . 
+[ 0055 ] As described above , various kinds of information 
+in the game that is run by the game operation unit 72 , e.g. , 
+skip point information and skip arrival point information , as 
+well as various kinds of data in the video data and the audio 
+data , are managed at the information processing server 1 . 
+Thus , in the case where processing involving a change in 
+these various kinds of information ( e.g. , processing involv 
+ing a change in content 
+, such as an item , a character , a quest , 
+or a parameter ) occurs in the game , the game operation unit 
+72 carries out communication with the information process 
+ing server 1 to update the parameters , etc. managed by the 
+information processing server 1. Then , the game operation 
+unit 72 receives the updated parameters , etc. from the 
+information processing server 1 , and continues to run the 
+game on the basis of the updated parameters , etc. 
+[ 0056 ] The functions of the first obtaining unit 73 , the 
+second obtaining unit 74 , the skip - operation accepting unit 
+75 , the determining unit 76 , and the effect - rendering control 
+unit 77 will be described together with a description of a 
+flow of effect - rendering execution processing . 
+[ 0057 ] 
+< Effect - Rendering Execution Processing > 
+[ 0058 ] An example of processing for executing effect 
+rendering for outputting video and audio , i.e. , effect render 
+ing processing , will be described with reference to FIG 
+. 6 . 
+US 2022/0032185 A1 
+Feb. 3. 2022 
+5 
+FIG . 6 is a flowchart showing an example of effect - rendering 
+execution processing according to the embodiment of the 
+present invention . 
+[ 0059 ] 
+( Step S1 ) 
+[ 0060 ] 
+First , when a player operates his or her player 
+terminal 3 , shown in FIG 
+. 1 , to activate a game application , 
+the first obtaining unit 73 of the player terminal 3 , shown in 
+FIG 
+. 4 , obtains the video data and the audio data for 
+configuring effects relating to gacha , recorded at the infor 
+mation processing server 1 , via the communication unit 19 
+shown in FIG 
+. 3. The timing of obtaining the video data and 
+the audio data by the first obtaining unit 73 is not limited to 
+the timing of the activation of the game application , and may 
+be the timing of executing an event relating to gacha in the 
+game 
+, or may be other timings . The video data and the audio 
+data may be obtained all at once at one of the timings 
+mentioned above , or may be obtained in a divided manner 
+at a plurality of timings . 
+[ 0061 ] 
+( Step S3 ) 
+[ 0062 ] The second obtaining unit 74 of the player terminal 
+3 , shown in FIG 
+. 4 , obtains skip point information indicating 
+effect - rendering skip points and skip arrival point informa 
+tion indicating an effect - rendering skip arrival point , 
+recorded in advance at the information processing server 1 , 
+via the communication unit 19 shown in FIG 
+. 3. The timing 
+of obtaining the skip point information and the skip arrival 
+point information by the second obtaining unit 74 is not 
+limited to the timing of the activation of the game applica 
+tion , and may be the timing of executing an event relating to 
+gacha in the game , or may be other timings . The skip point 
+information and the skip arrival point information may be 
+obtained all at once at one of the timings mentioned above , 
+or may be obtained in a divided manner at a plurality of 
+timings . 
+[ 0063 ] 
+( Step S5 ) 
+[ 0064 ] When a gacha event is selected as a result of a 
+player operation , the game operation unit 72 of the player 
+terminal 3 , shown in FIG 
+. 4 , executes gacha and executes 
+effect rendering to indicate that gacha is being executed . 
+[ 0065 ] 
+( Step S7 ) 
+[ 0066 ] The skip - operation accepting unit 75 determines 
+whether or not an operation performed by the player to skip 
+effect rendering relating to gacha has been accepted via the 
+input unit 36 shown in FIG 
+. 3. In the case where a skip 
+operation has been accepted by the skip - operation accepting 
+unit 75 ( the case of Yes ) , the processing proceeds to step S9 . 
+Then , the skip - operation accepting unit 75 outputs the 
+content of the accepted operation to the game operation unit 
+72 and the determining unit 76. Meanwhile , in the case 
+where a skip operation has not been accepted by the skip 
+operation accepting unit 75 ( the case of No ) , the processing 
+waits until a skip operation is accepted . 
+[ 0067 ] 
+( Step S9 ) 
+[ 0068 ] On the basis of the current time further obtained by 
+the second obtaining unit , as well as the time information 
+corresponding to the skip points , the determining unit 76 , 
+per unit time ( e.g. , one frame corresponds to about 16 ms in 
+the case of a game at 60 FPS ( frames per second ) ) , deter 
+mines whether or not the current time has reached a skip 
+point . In the case where it is determined by the determining 
+unit 76 that the current time has reached a skip point ( the 
+case of Yes ) , the processing proceeds to step S11 . Mean 
+while , in the case where it is determined by the determining 
+unit 76 that the current time has not reached a skip point ( the 
+case of No ) , the current time is obtained periodically ( e.g. , 
+every frame ) and comparison processing is executed until 
+the current time reaches a skip point . 
+[ 0069 ] FIG 
+. 7 shows the schematic chart shown in FIG 
+. 2 , 
+showing an example of the effect - rendering execution pro 
+cessing , and an example screen of an output unit of the 
+player terminal according to the embodiment of the present 
+invention . As shown in FIG 
+. 7 , effects indicating that gacha 
+is being executed are displayed at the input unit 36 ( and the 
+output unit 37 ) of the player terminal 3. Here , when an 
+operation for skipping effect rendering ( skip operation ) , 
+such as tapping the input unit 36 ( and the output unit 37 ) of 
+the player terminal 3 with a player's finger F , is input at an 
+arbitrary timing ( TT ) , the determining unit 76 determines 
+whether or not the current time has reached a skip point SP1 
+on the basis of the current time and the time information 
+corresponding to the skip point SP1 . In the example in FIG 
+. 
+7 , it is indicated that the current time corresponding to the 
+timing ( TT ) of accepting the skip operation has not reached 
+the skip point SP1 . Thus , at the input unit 36 ( and the output 
+unit 37 ) , effect rendering before the result of gacha is 
+revealed , for example , before a treasure box TB containing 
+a character is opened , is executed . 
+[ 0070 ] 
+( Step S11 ) 
+[ 0071 ] The effect - rendering control unit 77 controls effect 
+rendering by skipping the video data to a predetermined 
+point on the basis of the accepted skip operation to resume 
+the output of the video from that point 
+, and in the case where 
+the timing of accepting the skip operation does not coincide 
+with a skip point , by waiting until the skip point after that 
+timing and skipping to a specific skip arrival point associ 
+ated with that skip point , on the basis of the skip operation , 
+so as to resume the output of the audio from the specific skip 
+arrival point 
+. In the case where the timing ( TT ) ( e.g. , 1270 
+ms ) of accepting the skip operation does not coincide with 
+a skip point , as shown in FIG 
+. 5 , the effect - rendering control 
+unit 77 controls effect rendering by waiting until the skip 
+start point ( the skip point SP1 ) ( e.g. , 1312 ms ) immediately 
+after the timing ( TT ) of accepting the skip operation and 
+then skipping to a skip arrival point ( e.g. , 26XXX ms ) 
+associated with the skip point SP1 so as to resume the output 
+of the video from the specific skip arrival point AP1 and so 
+as to resume the output of the audio from the specific skip 
+arrival point AP1 . For example , at the input unit 36 ( and the 
+output unit 37 ) , effect rendering at a high point of effect 
+rendering , e.g. , the timing at which the result of gacha is 
+revealed , more specifically , the timing at which the treasure 
+box TB is opened and a character C is acquired , is executed . 
+[ 0072 ] As described above , according to the embodiment 
+of the present invention , in the case where the timing ( TT ) 
+of accepting a skip operation does not coincide with a skip 
+point , effect rendering is controlled by waiting until the skip 
+point SP1 immediately after that timing ( TT ) and then 
+skipping to the specific skip arrival point AP1 corresponding 
+to that skip point SP1 , which corresponds to , for example , a 
+high point , so as to resume the output of the video from the 
+specific skip arrival point AP1 and so as to resume the output 
+of the audio from the specific skip arrival point AP1 . Thus , 
+even in the case where effect rendering relating to gacha is 
+skipped at an arbitrary timing , it is possible to seamlessly 
+resume effect rendering from a predetermined skip arrival 
+point . 
+US 2022/0032185 A1 
+Feb. 3. 2022 
+6 
+Other Embodiments 
+[ 0073 ] The above - described embodiment is presented to 
+facilitate the understanding of the present invention and 
+should not be construed to limit the present invention . The 
+present invention can be modified or improved without 
+departing from the gist thereof , and the present invention 
+encompasses equivalents thereof . 
+[ 0074 ] 
+In the embodiment described above , effect render 
+ing relating to gacha has been described as an example of 
+effect rendering for outputting video and audio . However , 
+without limitation to the example , for example , effect ren 
+dering may include a video of a scene showing a battle 
+between player characters or a battle between a player 
+character or an enemy character in a game 
+. Furthermore , 
+without limitation to effect rendering relating to a game 
+, 
+effect rendering may include effect rendering for outputting 
+other kinds of video and audio . 
+[ 0075 ] As described earlier , as shown in FIG 
+. 4 , as an 
+example , the player terminal 3 includes the game operation 
+unit 72 , the first obtaining unit 73 , the second obtaining unit 
+74 , the skip - operation accepting unit 75 , the determining 
+unit 76 , and the effect - rendering control unit 77. This is 
+because if these functions were provided in the information 
+processing server 1 , most information processing would be 
+executed by the information processing server 1 , which 
+would increase the processing load on the information 
+processing server 1. The processing is distributed between 
+the information processing server 1 and the player terminal 
+3 in order to reduce the processing load . Furthermore , if the 
+first obtaining unit 73 , the second obtaining unit 74 , the 
+determining unit 76 , and the effect - rendering control unit 77 
+were provided in the information processing server 1 , it 
+would be necessary to transmit game data to the player 
+terminal 3 at high frequency , which would result in a huge 
+amount of communication between the information process 
+ing server 1 and the player terminal 3. In order to reduce the 
+amount of communication , the player terminal 3 is config 
+ured to include the game operation unit 72 , the first obtain 
+ing unit 73 , the second obtaining unit 74 , the skip - operation 
+accepting unit 75 , the determining unit 76 , and the effect 
+rendering control unit 77 . 
+[ 0076 ] Here , as a result of concentrating these functions at 
+the player terminal 3 , the possibility of the player perform 
+ing acts of fraud at the player terminal 3 , such as tampering 
+with various kinds of game media , various kinds of param 
+eters , etc. , increases . However , because the updated latest 
+information is managed at the information processing server 
+1 , it is possible to check whether or not an act of fraud has 
+been conducted by performing comparison , as needed , with 
+the information managed at the information processing 
+server 1 , which makes it possible to prevent acts of fraud . 
+[ 0087 ] 
+51 , 71 Information processing unit 
+[ 0088 ] 
+53 Game management unit 
+[ 0089 ] 
+55 Lottery processing unit 
+[ 0090 ] 72 Game operation unit 
+[ 0091 ] 
+73 First obtaining unit 
+[ 0092 ] 
+74 Second obtaining unit 
+[ 0093 ] 
+75 Skip - operation accepting unit 
+[ 0094 ] 
+76 Determining unit 
+[ 0095 ] 77 Effect - rendering control unit 
+1. An information processing program that is executed at 
+a terminal device that executes effect rendering for output 
+ting video and audio , the information processing program 
+causing the execution of : 
+a first obtaining unit that obtains video data and audio 
+data ; 
+a second obtaining unit that obtains skip point information 
+indicating skip points for the effect rendering and skip 
+arrival point information indicating a skip arrival point 
+for the effect rendering ; 
+a skip - operation accepting unit that accepts an operation 
+for skipping the effect rendering ; and 
+an effect - rendering control unit that controls the effect 
+rendering by skipping the video data to a predetermined 
+point on the basis of the accepted skip operation to 
+resume the output of the video from that point , and in 
+the case where the timing of accepting the skip opera 
+tion does not coincide with the skip point , by waiting 
+until the skip point after that timing and then skipping 
+to a specific skip arrival point associated with that skip 
+point , on the basis of the skip operation , to resume the 
+output of the audio from that specific skip arrival point . 
+2. An information processing program according to claim 
+1 , 
+wherein the second obtaining unit further obtains a cur 
+rent time , and 
+wherein the information processing program further 
+causes the execution of a determining unit that deter 
+mines , on the basis of the obtained current time and 
+time information corresponding to the skip point , per 
+unit time , whether or not the current time has reached 
+the skip point . 
+3. A terminal device that executes effect rendering for 
+outputting video and audio , the terminal device comprising : 
+a first obtaining unit that obtains video data and audio 
+data ; 
+a second obtaining unit that obtains skip point information 
+indicating skip points for the effect rendering and skip 
+arrival point information indicating a skip arrival point 
+for the effect rendering ; 
+a skip - operation accepting unit that accepts an operation 
+for skipping the effect rendering ; and 
+an effect - rendering control unit that controls the effect 
+rendering by skipping the video data to a predetermined 
+point on the basis of the accepted skip operation to 
+resume the output of the video from that point , and in 
+the case where the timing of accepting the skip opera 
+tion does not coincide with the skip point , by waiting 
+until the skip point after that timing and then skipping 
+to a specific skip arrival point associated with that skip 
+point , on the basis of the skip operation , to resume the 
+output of the audio from that specific skip arrival point . 
+2 
+REFERENCE SIGNS LIST 
+[ 0077 ] 
+1 Information processing server 
+[ 0078 ] 
+3 Player terminal 
+[ 0079 ] 
+11 ( 31 ) CPU 
+[ 0080 ] 
+13 ( 33 ) Memory 
+[ 0081 ] 
+14 ( 34 ) Bus 
+[ 0082 ] 
+15 ( 35 ) Input / output interface 
+[ 0083 ] 
+16 ( 36 ) Input unit 
+[ 0084 ] 
+17 ( 37 ) Output unit 
+[ 0085 ] 
+18 ( 38 ) Recording unit 
+[ 0086 ] 
+19 ( 39 ) Communication unit 
+US 2022/0032185 A1 
+Feb. 3 , 2022 
+7 
+4. An information processing method that is executed at 
+a terminal device that executes effect rendering for output 
+ting video and audio , the information processing method 
+comprising : 
+a step of obtaining video data and audio data ; 
+a step of obtaining skip point information indicating skip 
+points for the effect rendering and skip arrival point 
+information indicating a skip arrival point for the effect 
+rendering ; 
+a step of accepting an operation for skipping the effect 
+rendering , and 
+a step of controlling the effect rendering by skipping the 
+video data to a predetermined point on the basis of the 
+accepted skip operation to resume the output of the 
+video from that point , and in the case where the timing 
+of accepting the skip operation does not coincide with 
+the skip point , by waiting until the skip point after that 
+timing and then skipping to a specific skip arrival point 
+associated with that skip point , on the basis of the skip 
+operation , to resume the output of the audio from that 
+specific skip arrival point . 
+* 
+* 

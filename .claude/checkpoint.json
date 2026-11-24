@@ -1,15 +1,15 @@
 {
-  "saved_at": "2026-08-02 17:28 UTC",
-  "session_id": "a2549da4-916b-403c-afce-a4931103a0dd",
+  "saved_at": "2026-10-25 11:26 UTC",
+  "session_id": "35ef1a89-aa0a-49c0-ae69-29475120558c",
   "branch": "trae/solo-agent-1q6AM0",
   "recent_commits": [
-    "9e64d8b docs: P58/P61 交叉检查修复——M8 banner测试移至M9/风险表fnmatch残留/P61示例语法对齐/M9依赖编号修正",
-    "4e7db4c docs: P58 兼容性设计修正——MilestoneDef.pools 一次性迁移为 banner + after_draw 双参 + 字符串兼容删除 + P61 §5.5 同步",
-    "15de8b2 docs: Ps02 计划修正——检查发现补丁（B6/B10 移交P61承接/别名理由更新/验收grep补全/A5-A6描述修正）",
-    "be36884 docs: Ps02 兼容性痕迹清理计划——死兼容与假兼容一次性迁移（A直接删/B改消费方/C归档 三阶段）",
-    "8148085 fix: Ps01 审查 minor——test_pity_stats_collected 改强断言锁定 R2 修复路径"
+    "6bef602 docs(pity): 订正手册 §5.3 的写法指引措辞（项一文档面的补充）",
+    "b11a385 fix(webui): 覆盖倍数读数补 α/N 可追溯行，与 GUI 口径统一（一处实现）",
+    "cd7fea6 fix(pity): 缺陷 13，互斥校验下沉为按池分组的组内判据",
+    "ca7367f feat(pity): 新增 reset=\"on_effective\"（仅生效时重置），闭合 G16 幻塔「每 N 抽白送一个」",
+    "dd9230c fix(worst-impact): 覆盖倍数三条护栏（golden / 分母取参照池 / 读数可追溯）"
   ],
-  "transcript_path": "C:\\Users\\DELL\\.claude\\projects\\d--Users-DELL-Desktop-gacha-simulator----------\\a2549da4-916b-403c-afce-a4931103a0dd.jsonl",
+  "transcript_path": "C:\\Users\\DELL\\.claude\\projects\\d--Users-DELL-Desktop-gacha-simulator----------\\35ef1a89-aa0a-49c0-ae69-29475120558c.jsonl",
   "task": "",
   "completed_step": "",
   "decision_summary": "",

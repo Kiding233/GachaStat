@@ -23,6 +23,10 @@ tbody tr.on td{background:#dbe7ff}
 .issue{color:#b00;cursor:pointer;padding:2px 0}
 .issue:hover{text-decoration:underline}
 .help{border-bottom:1px dotted #999;cursor:help}
+.frow{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.frow label{flex:0 0 70px;color:#555}
+.frow input,.frow select{padding:2px 4px}
+.frow.on{padding:2px 0 2px 6px;border-left:2px solid #2f6fd0;background:#eef4ff}
 .muted{color:#888;font-size:12px}
 </style>
 </head>
@@ -31,6 +35,8 @@ tbody tr.on td{background:#dbe7ff}
   <h2>配置（技术验证用）</h2>
   <h3>卡牌</h3>
   <ul id="cardList"></ul>
+  <h3>字段（选中卡后编辑）</h3>
+  <div id="fieldForm" class="muted">先选一张卡</div>
   <h3>池</h3>
   <ul id="poolList"></ul>
   <h3>保底规则</h3>
@@ -64,6 +70,13 @@ var overflows = [
   { card: 'yayi', band: '1-3', to: '抽卡资源', help: '满突溢出：超出最大突数后按分段转为资源。' },
   { card: 'sword1', band: '4-6', to: '兑换券', help: '满突溢出：超出最大突数后按分段转为资源。' }
 ];
+var cardFields = [
+  { key: 'name', label: '名称', type: 'text', help: '卡牌显示名，只影响展示与导出，不参与计算。' },
+  { key: 'rarity', label: '稀有度', type: 'select', opts: ['ssr', 'sr', 'r'],
+    help: '稀有度决定它落在哪个保底的 scope 维度里。改它会让按稀有度配置的保底重新筛选这张卡。' },
+  { key: 'init', label: '初始持有', type: 'number',
+    help: '模拟开始时已持有的张数，参与「是否已拥有」判据，影响排除已获得型保底。' }
+];
 var focus = null;
 
 function poolById(id) {
@@ -74,7 +87,37 @@ function cardById(id) {
 }
 function setFocus(kind, id) {
   focus = { kind: kind, id: id };
+  if (kind === 'card') renderFieldForm(id);
   render();
+}
+function setFieldFocus(cardId, key) {
+  focus = { kind: 'field', entityId: cardId, fieldKey: key };
+  render();
+}
+function renderFieldForm(cardId) {
+  var el = document.getElementById('fieldForm');
+  var c = cardById(cardId);
+  var html = '';
+  cardFields.forEach(function (f) {
+    html += '<div class="frow" data-key="' + f.key + '"><label>' + f.label + '</label>';
+    if (f.type === 'select') {
+      html += '<select data-key="' + f.key + '">';
+      f.opts.forEach(function (o) {
+        html += '<option' + (o === c[f.key] ? ' selected' : '') + '>' + o + '</option>';
+      });
+      html += '</select>';
+    } else {
+      html += '<input data-key="' + f.key + '" type="' + (f.type === 'number' ? 'number' : 'text') + '" value="' + c[f.key] + '">';
+    }
+    html += '<span class="help" title="' + f.help + '">?</span></div>';
+  });
+  el.className = '';
+  el.innerHTML = html;
+  el.querySelectorAll('input,select').forEach(function (ctl) {
+    ctl.addEventListener('focus', function () {
+      setFieldFocus(cardId, ctl.getAttribute('data-key'));
+    });
+  });
 }
 function issues() {
   var out = [];
@@ -92,6 +135,17 @@ function issues() {
 }
 function focusInfo() {
   if (!focus) return null;
+  if (focus.kind === 'field') {
+    var fc = cardById(focus.entityId);
+    var ff = cardFields.find(function (x) { return x.key === focus.fieldKey; });
+    var fused = pools.filter(function (p) { return p.cards.indexOf(fc.id) >= 0; });
+    return {
+      title: '卡 ' + fc.id + ' / ' + ff.label,
+      desc: ff.help,
+      refs: ['所属卡：' + fc.name,
+             '被 ' + fused.length + ' 个池引用：' + (fused.length ? fused.map(function (p) { return p.name; }).join('、') : '无')]
+    };
+  }
   if (focus.kind === 'card') {
     var c = cardById(focus.id);
     var used = pools.filter(function (p) { return p.cards.indexOf(c.id) >= 0; });
@@ -156,6 +210,10 @@ function render() {
     '卡 ' + cards.length + ' · 池 ' + pools.length + ' · 保底 ' + pities.length + ' · 溢出规则 ' + overflows.length;
   document.querySelectorAll('.left li').forEach(function (li) {
     li.classList.toggle('on', !!focus && li.getAttribute('data-kind') === focus.kind && li.getAttribute('data-id') === String(focus.id));
+  });
+  document.querySelectorAll('#fieldForm .frow').forEach(function (row) {
+    var on = !!focus && focus.kind === 'field' && row.getAttribute('data-key') === focus.fieldKey;
+    row.classList.toggle('on', on);
   });
   document.querySelectorAll('#overflowBody tr').forEach(function (tr, i) {
     tr.classList.toggle('on', !!focus && focus.kind === 'overflow' && focus.id === i);

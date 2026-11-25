@@ -2,6 +2,14 @@
 
 GachaStat 抽卡概率模拟与分析系统。版本号/Tab 列表由 C1 cron 自动同步。Harness 生态说明见第三层。
 
+## 代码调查的默认顺序（优先于全局 grep-first）
+
+本仓库有 `.codegraph/` 索引。凡属“理解或定位代码”的结构性问题（功能或流程如何工作、A 如何到 B、改动波及谁、不知道在哪个文件、需跨两个以上文件），第一个代码调查工具必须是 `mcp__codegraph__codegraph_explore`，projectPath 用绝对路径 `D:\Users\DELL\Desktop\gacha_simulator\抽卡模拟与分析程序`。
+
+已知确切文件、已知行、精确字符串或配置值时，直接 read/grep，不必 explore。explore 输出被截断或报未找到时，可继续 explore 或退回 grep/read；用 grep 补全它未列出的直接 import 与字符串引用。
+
+本条优先于 `~/.dsh/AGENTS.md` 中“先 grep/glob”的默认；冲突时以本条为准。
+
 ## 一、项目事实
 
 **技术栈：** Python 3.10+ · PyQt6 · numpy · Plotly (WebEngine) · pytest+cov · binsreg (CCFF 2024) · PySDTest v0.0.21 (L2 随机占优可选依赖)

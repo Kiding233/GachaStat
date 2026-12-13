@@ -1,0 +1,278 @@
+% 主轴总图 v19：v18 的推断层原样保留，上方加入生成层（机制五元组 + 时间展开链）。
+% 生成层两行同形：空间行（机制的一步在空间层的展开）与元素行（一条链），∈ 逐点连。
+% 链的方向取右到左，使生成层汇入第 0 列（轨道列），推断层再从第 0 列向右流出，两层在第 0 列对接。
+% 生成层不画 X 的投影锥：锥要从 X 向上穿过推断层的顶行与 Φ 弧，改由图注说明。
+\documentclass[tikz,border=18pt]{standalone}
+\usepackage{ctex}
+\usepackage{amsmath,amssymb}
+\usetikzlibrary{positioning,arrows.meta,calc,backgrounds}
+
+\begin{document}
+\begin{tikzpicture}[
+  >={Stealth[length=2.2mm]},
+  sp/.style={draw,rounded corners=2pt,fill=gray!4,minimum width=1.5cm,minimum height=0.62cm,font=\tiny},
+  el/.style={draw,rounded corners=1pt,fill=white,minimum width=1.5cm,minimum height=0.62cm,font=\tiny},
+  lab/.style={font=\scriptsize,inner sep=1pt,fill=white},
+  arr/.style={->,thick},
+  dd/.style={<->,thick},
+  earr/.style={->,thin,blue!70},
+  mem/.style={dotted,gray!75,thick},
+  dline/.style={dashed,gray!55,thick},
+  tuple/.style={->,solid,gray!75,thick},
+  reads/.style={->,dotted,red!70,thick},
+]
+
+% ===== 推断层：v18 原样 =====
+
+% 四列：0 / 10 / 20 / 30；四行 20 / 16 / 7 / 3
+\node[sp] (DX) at (0,20)  {$\Delta(X)$};
+\node[sp] (X)  at (0,16)  {$X$};
+\node[el] (P)  at (0,7)   {$P_{\theta,\pi}$};
+\node[el] (x)  at (0,3)   {$x$};
+\node[sp] (DD) at (10,20) {$\Delta(\mathcal D)$};
+\node[sp] (D)  at (10,16) {$\mathcal D$};
+\node[el] (QD) at (10,7)  {$Q^D$};
+\node[el] (d)  at (10,3)  {$d$};
+\node[sp] (DY) at (20,20) {$\Delta(\mathcal Y)$};
+\node[sp] (Y)  at (20,16) {$\mathcal Y$};
+\node[el] (Q)  at (20,7)  {$Q$};
+\node[el] (y)  at (20,3)  {$y$};
+\node[sp] (Z)  at (38,20) {$Z$};
+\node[el] (Tau) at (38,7) {$\tau$};
+
+% 六组因子：共用间距 (2.8, 1.8, 1.8)
+\node[sp] (Dl1) at (10,13.2) {$\mathcal D_{\lambda_1}$};
+\node[sp] (Dl2) at (10,11.4) {$\mathcal D_{\lambda_2}$};
+\node[sp] (Dln) at (10,9.6)  {$\mathcal D_{\lambda_n}$};
+\node[el] (dl1) at (10,0.2)  {$d_{\lambda_1}$};
+\node[el] (dl2) at (10,-1.6) {$d_{\lambda_2}$};
+\node[el] (dln) at (10,-3.4) {$d_{\lambda_n}$};
+\node[sp] (Ym1) at (20,13.2) {$\mathcal Y_{m_1}$};
+\node[sp] (Ym2) at (20,11.4) {$\mathcal Y_{m_2}$};
+\node[sp] (Ymn) at (20,9.6)  {$\mathcal Y_{m_n}$};
+\node[el] (ym1) at (20,0.2)  {$y_{m_1}$};
+\node[el] (ym2) at (20,-1.6) {$y_{m_2}$};
+\node[el] (ymn) at (20,-3.4) {$y_{m_n}$};
+\node[sp] (Zk1) at (38,17.2) {$Z_{k_1}$};
+\node[sp] (Zk2) at (38,15.4) {$Z_{k_2}$};
+\node[sp] (Zkn) at (38,13.6) {$Z_{k_n}$};
+\node[el] (Tk1) at (38,4.2)  {$\tau_{k_1}$};
+\node[el] (Tk2) at (38,2.4)  {$\tau_{k_2}$};
+\node[el] (Tkn) at (38,0.6)  {$\tau_{k_n}$};
+
+% π 束：位似，lambda=深度/6.4，起点切线 -0.85
+\draw[dd] (D.east) .. controls (11.45,15.405) and (12.06,13.2) .. (Dl1.east);
+\draw[dd] (D.east) .. controls (11.90,15.023) and (12.91,11.4) .. (Dl2.east);
+\draw[dd] (D.east) .. controls (12.35,14.64)  and (13.75,9.6)  .. (Dln.east);
+\draw[dd] (Y.east) .. controls (21.45,15.405) and (22.06,13.2) .. (Ym1.east);
+\draw[dd] (Y.east) .. controls (21.90,15.023) and (22.91,11.4) .. (Ym2.east);
+\draw[dd] (Y.east) .. controls (22.35,14.64)  and (23.75,9.6)  .. (Ymn.east);
+\draw[dd] (Z.east) .. controls (39.45,19.405) and (40.06,17.2) .. (Zk1.east);
+\draw[dd] (Z.east) .. controls (39.90,19.023) and (40.91,15.4) .. (Zk2.east);
+\draw[dd] (Z.east) .. controls (40.35,18.64)  and (41.75,13.6) .. (Zkn.east);
+
+% 组内 ∈
+\begin{scope}[on background layer]
+\draw[mem] (Dl1.east) .. controls (15,12.4) and (15,1.0) .. node[lab,pos=0.5]{$\in$} (dl1.east);
+\draw[mem] (Dl2.east) .. controls (15,10.6) and (15,-0.8) .. node[lab,pos=0.5]{$\in$} (dl2.east);
+\draw[mem] (Dln.east) .. controls (15,8.8)  and (15,-2.6) .. node[lab,pos=0.5]{$\in$} (dln.east);
+\draw[mem] (Ym1.east) .. controls (25,12.4) and (25,1.0) .. node[lab,pos=0.5]{$\in$} (ym1.east);
+\draw[mem] (Ym2.east) .. controls (25,10.6) and (25,-0.8) .. node[lab,pos=0.5]{$\in$} (ym2.east);
+\draw[mem] (Ymn.east) .. controls (25,8.8)  and (25,-2.6) .. node[lab,pos=0.5]{$\in$} (ymn.east);
+\draw[mem] (Zk1.east) .. controls (43,16.4) and (43,5.0) .. node[lab,pos=0.5]{$\in$} (Tk1.east);
+\draw[mem] (Zk2.east) .. controls (43,14.6) and (43,3.2) .. node[lab,pos=0.5]{$\in$} (Tk2.east);
+\draw[mem] (Zkn.east) .. controls (43,12.8) and (43,1.4) .. node[lab,pos=0.5]{$\in$} (Tkn.east);
+\end{scope}
+
+% 主 ∈
+\begin{scope}[on background layer]
+\draw[mem] (DX.east) .. controls (6.25,18) and (6.25,9) .. node[lab,pos=0.5]{$\in$} (P.east);
+\draw[mem] (X.east) .. controls (6.25,14) and (6.25,5) .. node[lab,pos=0.5]{$\in$} (x.east);
+\draw[mem] (DD.east) .. controls (16.25,18) and (16.25,9) .. node[lab,pos=0.5]{$\in$} (QD.east);
+\draw[mem] (D.east)  .. controls (16.25,14) and (16.25,5) .. node[lab,pos=0.5]{$\in$} (d.east);
+\draw[mem] (DY.east) .. controls (26.25,18) and (26.25,9) .. node[lab,pos=0.5]{$\in$} (Q.east);
+\draw[mem] (Y.east)  .. controls (26.25,14) and (26.25,5) .. node[lab,pos=0.5]{$\in$} (y.east);
+\draw[mem] (Z.east)  .. controls (44.25,18) and (44.25,9) .. node[lab,pos=0.5]{$\in$} (Tau.east);
+\end{scope}
+
+\node[lab] at (12.45,14.25) {$\pi_\lambda$};
+\node[lab] at (22.4,15.3)  {$\pi_m$};
+\node[lab] at (40.4,19.3)  {$\pi_k$};
+
+% Δ 提升
+\draw[dline,->] (X.north)--node[lab,left,pos=0.35]{$\Delta$}(DX.south);
+\draw[dline,->] (D.north)--node[lab,left,pos=0.35]{$\Delta$}(DD.south);
+\draw[dline,->] (Y.north)--node[lab,left,pos=0.35]{$\Delta$}(DY.south);
+
+% 主轴映射（恢复水平）
+\draw[arr] (DX.east)--node[lab,above]{$\kappa_\#$}(DD.west);
+\draw[arr] (DD.east)--node[lab,above]{$e_\#$}(DY.west);
+\draw[arr] (DY.east)--node[lab,above]{$T$}(Z.west);
+\draw[arr] (X.east)--node[lab,above]{$\kappa$}(D.west);
+\draw[arr] (D.east)--node[lab,above]{$e$}(Y.west);
+\draw[earr] (P.east)--node[lab,above]{$\kappa_\#$}(QD.west);
+\draw[earr] (QD.east)--node[lab,above]{$e_\#$}(Q.west);
+\draw[earr] (Q.east)--node[lab,above]{$T$}(Tau.west);
+\draw[earr] (x.east)--node[lab,above]{$\kappa$}(d.west);
+\draw[earr] (d.east)--node[lab,above]{$e$}(y.west);
+
+% 四条上弯弧：右中点 -> 左中点
+\draw[arr] (X.east) .. controls (6,18.4) and (13,18.4) .. node[lab,above,pos=0.38]{$\Phi$}(Y.west);
+\draw[arr] (DX.east) .. controls (6,22.4) and (13,22.4) .. node[lab,above,pos=0.38]{$\Phi_\#$}(DY.west);
+\draw[earr] (P.east) .. controls (6,9.4) and (13,9.4) .. node[lab,above,pos=0.38]{$\Phi_\#$}(Q.west);
+\draw[earr] (x.east) .. controls (6,5.4) and (13,5.4) .. node[lab,above,pos=0.38]{$\Phi$}(y.west);
+
+% 第四列 M：因子结构诱导的边缘分布组（上下各一层）
+\node[sp] (QMS) at (28,16) {$\prod_m\Delta(\mathcal Y_m)$};
+\node[sp] (DQ1) at (28,13.2) {$\Delta(\mathcal Y_{m_1})$};
+\node[sp] (DQ2) at (28,11.4) {$\Delta(\mathcal Y_{m_2})$};
+\node[sp] (DQn) at (28,9.6)  {$\Delta(\mathcal Y_{m_n})$};
+\node[el] (QM) at (28,3) {$Q^M$};
+\node[el] (Qm1) at (28,0.2) {$Q^{y_{m_1}}$};
+\node[el] (Qm2) at (28,-1.6) {$Q^{y_{m_2}}$};
+\node[el] (Qmn) at (28,-3.4) {$Q^{y_{m_n}}$};
+\draw[mem] (QMS.east) .. controls (34.25,14) and (34.25,5) .. node[lab,pos=0.5]{$\in$} (QM.east);
+\draw[arr] (DY.east)--node[lab,above]{$\pi_*$}(QMS.west);
+\draw[dd] (QMS.east) .. controls ($(QMS.east)+(0.7,-0.595)$) and ($(QMS.east)+(1.3125,-2.8)$) .. (DQ1.east);
+\draw[dd] (QMS.east) .. controls ($(QMS.east)+(1.15,-0.9775)$) and ($(QMS.east)+(2.15625,-4.6)$) .. (DQ2.east);
+\draw[dd] (QMS.east) .. controls ($(QMS.east)+(1.6,-1.36)$) and ($(QMS.east)+(3.0,-6.4)$) .. (DQn.east);
+\draw[mem] (DQ1.east) .. controls (33,12.4) and (33,1.0) .. node[lab,pos=0.5]{$\in$} (Qm1.east);
+\draw[mem] (DQ2.east) .. controls (33,10.6) and (33,-0.8) .. node[lab,pos=0.5]{$\in$} (Qm2.east);
+\draw[mem] (DQn.east) .. controls (33,8.8)  and (33,-2.6) .. node[lab,pos=0.5]{$\in$} (Qmn.east);
+\draw[earr] (Q.east) .. controls (22.6,5.4) and (26.0,3.6) .. node[lab,pos=0.45,above]{$\pi_*$} (QM.west);
+\draw[dd] (Qm1.east) .. controls (30.06,0.2) and (29.45,2.405) .. (QM.east);
+\draw[dd] (Qm2.east) .. controls (30.91,-1.6) and (29.90,2.023) .. (QM.east);
+\draw[dd] (Qmn.east) .. controls (31.75,-3.4) and (30.35,1.64) .. (QM.east);
+
+% y_m 与 Q^{y_m} 的平行对应（定律，直线）
+\draw[->,dashed,blue!45,thick] (ym1.east)--(Qm1.west);
+\draw[->,dashed,blue!45,thick] (ym2.east)--(Qm2.west);
+\draw[->,dashed,blue!45,thick] (ymn.east)--(Qmn.west);
+
+% Q^{y_m} 与 τ_k 的交叉读依赖
+\draw[reads] (Qm1.east)--(Tk1.west);
+\draw[reads] (Qm2.east)--(Tk1.west);
+\draw[reads] (Qm2.east)--(Tk2.west);
+\draw[reads] (Qmn.east)--(Tk2.west);
+\draw[reads] (Qm1.east)--(Tkn.west);
+\draw[reads] (Qmn.east)--(Tkn.west);
+
+% 分量映射
+\draw[arr] (X.east)--node[lab,above,pos=0.5]{$\kappa_{\lambda_1}$}(Dl1.west);
+\draw[arr] (X.east)--node[lab,above,pos=0.5]{$\kappa_{\lambda_2}$}(Dl2.west);
+\draw[arr] (X.east)--node[lab,above,pos=0.5]{$\kappa_{\lambda_n}$}(Dln.west);
+\draw[arr] (D.east)--node[lab,above,pos=0.5]{$e_{m_1}$}(Ym1.west);
+\draw[arr] (D.east)--node[lab,above,pos=0.5]{$e_{m_2}$}(Ym2.west);
+\draw[arr] (D.east)--node[lab,above,pos=0.5]{$e_{m_n}$}(Ymn.west);
+\draw[arr] (DY.east)--node[lab,above,pos=0.5]{$T_{k_1}$}(Zk1.west);
+\draw[arr] (DY.east)--node[lab,above,pos=0.5]{$T_{k_2}$}(Zk2.west);
+\draw[arr] (DY.east)--node[lab,above,pos=0.5]{$T_{k_n}$}(Zkn.west);
+
+% 元素级分量
+\draw[earr] (x.east)--node[lab,pos=0.5]{$\kappa_{\lambda_1}$}(dl1.west);
+\draw[earr] (x.east)--node[lab,pos=0.5]{$\kappa_{\lambda_2}$}(dl2.west);
+\draw[earr] (x.east)--node[lab,pos=0.5]{$\kappa_{\lambda_n}$}(dln.west);
+\draw[earr] (d.east)--node[lab,pos=0.5]{$e_{m_1}$}(ym1.west);
+\draw[earr] (d.east)--node[lab,pos=0.5]{$e_{m_2}$}(ym2.west);
+\draw[earr] (d.east)--node[lab,pos=0.5]{$e_{m_n}$}(ymn.west);
+\draw[earr] (Q.east)--node[lab,pos=0.5]{$T_{k_1}$}(Tk1.west);
+\draw[earr] (Q.east)--node[lab,pos=0.5]{$T_{k_2}$}(Tk2.west);
+\draw[earr] (Q.east)--node[lab,pos=0.5]{$T_{k_n}$}(Tkn.west);
+
+% 构成（汇入）：与上束同一条母曲线反向
+\draw[dd] (dl1.east) .. controls (12.0625,0.2) and (11.45,2.405) .. (d.east);
+\draw[dd] (dl2.east) .. controls (12.90625,-1.6) and (11.90,2.0225) .. (d.east);
+\draw[dd] (dln.east) .. controls (13.75,-3.4) and (12.35,1.64) .. (d.east);
+\draw[dd] (ym1.east) .. controls (22.0625,0.2) and (21.45,2.405) .. (y.east);
+\draw[dd] (ym2.east) .. controls (22.90625,-1.6) and (21.90,2.0225) .. (y.east);
+\draw[dd] (ymn.east) .. controls (23.75,-3.4) and (22.35,1.64) .. (y.east);
+\draw[dd] (Tk1.east) .. controls (40.0625,4.2) and (39.45,6.405) .. (Tau.east);
+\draw[dd] (Tk2.east) .. controls (40.90625,2.4) and (39.90,6.0225) .. (Tau.east);
+\draw[dd] (Tkn.east) .. controls (41.75,0.6) and (40.35,5.64) .. (Tau.east);
+
+% 多对多红线
+\draw[reads] (dl1.east)--(ym1.west);
+\draw[reads] (dl2.east)--(ym1.west);
+\draw[reads] (dl2.east)--(ym2.west);
+\draw[reads] (dln.east)--(ym2.west);
+\draw[reads] (dl1.east)--(ymn.west);
+\draw[reads] (dln.east)--(ymn.west);
+
+% ===== 生成层：机制五元组 + 时间展开链（两行同形，右到左）=====
+% 五元组不写成标签：它的五个成分已经画在生成层里，
+%   S, A 是空间行的两个空间节点，π, K_θ 是空间行的两条映射，μ0 是元素行的初始分布。
+% 五元组不是图里的对象，故不画从它出发的箭头；它诱导 P 这件事由 P 的下标 θ,π 标记。
+
+% 空间行：机制的一步沿时间展开（x 自右向左：44.8 -> 0）
+\node[sp] (gD0)  at (44.8,37) {$\Delta(\mathcal S)$};
+\node[sp] (gS0)  at (38.4,37) {$\mathcal S$};
+\node[sp] (gDA0) at (32,37)   {$\Delta(\mathcal A)$};
+\node[sp] (gA0)  at (25.6,37) {$\mathcal A$};
+\node[sp] (gSA0) at (19.2,37) {$\mathcal S\times\mathcal A$};
+\node[sp] (gD1)  at (12.8,37) {$\Delta(\mathcal S)$};
+\node[sp] (gS1)  at (6.4,37)  {$\mathcal S$};
+\node[sp] (gdS)  at (0,37)    {$\cdots$};
+
+% 元素行：一条链，中间分布显式化
+\node[el] (gmu0) at (44.8,28) {$\mu_0$};
+\node[el] (gs0)  at (38.4,28) {$s_0$};
+\node[el] (gp0)  at (32,28)   {$\pi(\cdot\mid s_0)$};
+\node[el] (ga0)  at (25.6,28) {$a_0$};
+\node[el] (gq0)  at (19.2,28) {$(s_0,a_0)$};
+\node[el] (gk0)  at (12.8,28) {$K_\theta(\cdot\mid s_0,a_0)$};
+\node[el] (gs1)  at (6.4,28)  {$s_1$};
+\node[el] (gdE)  at (0,28)    {$\cdots$};
+
+% 空间行箭头（向左）
+\draw[arr] (gD0.west)  -- node[lab,above]{$\sim$}    (gS0.east);
+\draw[arr] (gS0.west)  -- node[lab,above]{$\pi$}     (gDA0.east);
+\draw[arr] (gDA0.west) -- node[lab,above]{$\sim$}    (gA0.east);
+\draw[dd]  (gA0.west)  --                           (gSA0.east);
+\draw[arr] (gSA0.west) -- node[lab,above]{$K_\theta$} (gD1.east);
+\draw[arr] (gD1.west)  -- node[lab,above]{$\sim$}    (gS1.east);
+\draw[arr] (gS1.west)  --                           (gdS.east);
+
+% 元素行箭头（向左）
+\draw[earr] (gmu0.west) -- node[lab,above]{$\sim$}    (gs0.east);
+\draw[earr] (gs0.west)  -- node[lab,above]{$\pi$}     (gp0.east);
+\draw[earr] (gp0.west)  -- node[lab,above]{$\sim$}    (ga0.east);
+\draw[dd]   (ga0.west)  --                           (gq0.east);
+\draw[earr] (gq0.west)  -- node[lab,above]{$K_\theta$} (gk0.east);
+\draw[earr] (gk0.west)  -- node[lab,above]{$\sim$}    (gs1.east);
+\draw[earr] (gs1.west)  --                           (gdE.east);
+
+% 配对弧：两层都在行下方
+\draw[dd] (gS0.south) .. controls (36.5,34.5) and (21,34.5) .. (gSA0.south);
+\draw[dd] (gs0.south) .. controls (36.5,25.5) and (21,25.5) .. (gq0.south);
+
+% 生成层 ∈（置于背景层）
+\begin{scope}[on background layer]
+\draw[mem] (gD0.south)  -- node[lab,right,pos=0.5]{$\in$} (gmu0.north);
+\draw[mem] (gS0.south)  -- node[lab,right,pos=0.5]{$\in$} (gs0.north);
+\draw[mem] (gDA0.south) -- node[lab,right,pos=0.5]{$\in$} (gp0.north);
+\draw[mem] (gA0.south)  -- node[lab,right,pos=0.5]{$\in$} (ga0.north);
+\draw[mem] (gSA0.south) -- node[lab,right,pos=0.5]{$\in$} (gq0.north);
+\draw[mem] (gD1.south)  -- node[lab,right,pos=0.5]{$\in$} (gk0.north);
+\draw[mem] (gS1.south)  -- node[lab,right,pos=0.5]{$\in$} (gs1.north);
+\draw[mem] (gdS.south)  -- node[lab,right,pos=0.5]{$\in$} (gdE.north);
+\end{scope}
+
+% ===== 桥：生成层 -> 第 0 列 =====
+
+% 轨道元组记号（x 的坐标就是生成层元素行那条链）
+\node[lab] at (0,1.3) {$x=(s_0,a_0,s_1,a_1,s_2,\ldots)$};
+
+% ===== 注记 =====
+\node[lab,anchor=north west,align=left] at (-3,-6.4)
+  {v19：推断层五列 $0/10/20/28/38$，行 $20/16/7/3$，主 $\in$ 统一 $c+6.25$，因子 $\in$ 统一 $c+5$；第四列是边缘列 $\prod_m\Delta(\mathcal Y_m)$ 与 $\Delta(\mathcal Y_m)$ 在上、$Q^M$ 与 $Q^{y_m}$ 在下；\\
+   四条 $\Phi,\Phi_\#$ 为向上弯曲的弧；束为位似，$\lambda=$深度$/6.4$，起点切线 $-0.85$；$y_m\leftrightarrow Q^{y_m}$ 三条为直线，$Q^{y_m}\leftrightarrow\tau_k$ 六条为交叉读依赖；\\
+   生成层在推断层之上，两行同形、$\in$ 逐点连：上行是机制的一步在空间层的展开，下行是它作用在具体值上的一条链，方向取右到左，使链尾落在第 0 列正上方；\\
+   空间行 $\Delta(\mathcal S)\xrightarrow{\sim}\mathcal S\xrightarrow{\pi}\Delta(\mathcal A)\xrightarrow{\sim}\mathcal A\to\mathcal S\times\mathcal A\xrightarrow{K_\theta}\Delta(\mathcal S)\xrightarrow{\sim}\mathcal S$，元素行是它在具体值上的取值；\\
+   $\pi,K_\theta$ 在空间行是映射，在元素行是取值；$\sim$ 是抽样步；五元组的五个成分都在生成层：$\mathcal S,\mathcal A$ 在空间行，$\mu_0$ 在元素行，$\pi,K_\theta$ 是空间行的两条映射；\\
+   五元组不写成标签，它的五个成分就是生成层的图元：$\mathcal S,\mathcal A$ 是空间行的两个空间节点，$\pi,K_\theta$ 是空间行的两条映射，$\mu_0$ 是元素行的初始分布；\\
+   五元组不是图里的对象，故不画从它出发的箭头；它诱导轨道分布这件事由 $P_{\theta,\pi}$ 的下标 $\theta,\pi$ 标记，$P_{\theta,\pi}\in\Delta(X)$；轨道 $x$ 是元素行那条链的元组，$x\in X$；\\
+   $X$ 向各坐标空间投影的锥未画（要从 $X$ 向上穿过推断层顶行与 $\Phi$ 弧），改由本注记说明：$X$ 的坐标就是链上的状态与动作；\\
+   参数标记用下标：$K_\theta$ 的 $\theta$ 与 $P_{\theta,\pi}$ 的 $\theta,\pi$ 在讨论中固定，其余自变量变化；参数空间 $\Theta$ 与估计参数 $\psi,N$ 属估计层，不在主轴。};
+
+\end{tikzpicture}
+\end{document}

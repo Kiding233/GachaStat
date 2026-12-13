@@ -412,9 +412,9 @@ class GachaPanel(QWidget):
         # ``Σmin(count_i, qty_i) / Σqty_i`` 是两个不同的量：前者不封顶（某张卡
         # quantity=3 抽满即显示 200%，超抽到 5 显示 300%），后者封顶 100%。
         # 注册表是本项目 GDR 的中央定义，快统计不应另立第三个算式。
-        # 未配目标卡时 target_specs 为空，函数按定义返回 0.0。
-        from gacha_simulator.core.gdr import UNIFIED_GDR_REGISTRY
-        _ach = UNIFIED_GDR_REGISTRY['target_achievement'].compute_from_compact
+        # 未配目标卡时 target_specs 为空，GDR 未定义；显示为 NaN。
+        from gacha_simulator.core.gdr import compute_gdr_result_from_compact
+        _ach = compute_gdr_result_from_compact
 
         total_draws = []
         ssr_counts = []
@@ -431,7 +431,9 @@ class GachaPanel(QWidget):
                 cc = h.get('card_counts', {})
                 ssr_count = sum(cc.get(sid, 0) for sid in ssr_ids)
                 ssr_counts.append(ssr_count)
-                target_rates.append(_ach(h, target_specs) * 100)
+                _gdr = _ach(h, target_specs, 'target_achievement')
+                target_rates.append(
+                    _gdr.value * 100 if _gdr.defined else float('nan'))
                 pity_counts.append(h.get('pity_triggers', 0))
                 final_time = h.get('final_time', 0)
                 sim_durations.append(final_time / 86400.0)

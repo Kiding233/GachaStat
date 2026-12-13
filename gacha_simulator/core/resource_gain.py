@@ -29,6 +29,10 @@ class ResourceGainFunction(ABC):
     def compute(self, elapsed_time: float, state: 'GachaState') -> Dict[str, float]:
         pass
 
+    def next_boundary(self, after_time: float) -> Optional[float]:
+        """返回严格晚于 after_time 的下一个收入边界；没有则 None。"""
+        return None
+
     @abstractmethod
     def description(self) -> str:
         pass
@@ -54,6 +58,14 @@ class ScheduleResourceGain(ResourceGainFunction):
 
         return result
 
+    def next_boundary(self, after_time: float) -> Optional[float]:
+        """下一个有收入的天边界（严格晚于 after_time）。"""
+        first_day = int(after_time // self.DAY) + 1
+        for day in sorted(self.schedule):
+            if day >= first_day:
+                return day * self.DAY
+        return None
+
     def description(self) -> str:
         return f"按天获取: {len(self.schedule)} 天有资源收入"
 
@@ -69,6 +81,13 @@ class CompositeResourceGain(ResourceGainFunction):
             for k, v in gains.items():
                 result[k] = result.get(k, 0) + v
         return result
+
+    def next_boundary(self, after_time: float) -> Optional[float]:
+        boundaries = [
+            b for b in (f.next_boundary(after_time) for f in self.functions)
+            if b is not None and b > after_time
+        ]
+        return min(boundaries) if boundaries else None
 
     def description(self) -> str:
         return ' + '.join(f.description() for f in self.functions)

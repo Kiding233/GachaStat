@@ -1,0 +1,395 @@
+{
+  "meta": {
+    "config": "a_soft_additive",
+    "strategy_key": "smart",
+    "strategy_params": {},
+    "seed": 42,
+    "sim_start_date": "2026-09-12",
+    "covers": "保底类型 soft_additive",
+    "generated_at": 1793601659.5254395
+  },
+  "compact": {
+    "draw_card_ids": [
+      "r_4",
+      "sr_1",
+      "r_1",
+      "r_1",
+      "r_5",
+      "r_4",
+      "r_6",
+      "sr_4",
+      "r_2",
+      "sr_1",
+      "r_1",
+      "r_3",
+      "sr_1",
+      "r_1",
+      "r_4",
+      "r_3",
+      "r_1",
+      "r_4",
+      "r_5",
+      "up_soft_additive"
+    ],
+    "draw_pool_ids": [
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main"
+    ],
+    "draw_times": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "draw_pity": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+    ],
+    "draw_pity_names": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      "p_soft_additive"
+    ],
+    "draw_pity_counter_max": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20
+    ],
+    "draw_resources_consumed": [
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      }
+    ],
+    "draw_resources_gained": [
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {}
+    ],
+    "wait_durations": [
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0
+    ],
+    "total_consumed": {
+      "draw_resource": 3200.0
+    },
+    "total_gained": {
+      "draw_resource": 3780.0
+    },
+    "card_counts": {
+      "r_4": 4,
+      "sr_1": 3,
+      "r_1": 5,
+      "r_5": 2,
+      "r_6": 1,
+      "sr_4": 1,
+      "r_2": 1,
+      "r_3": 2,
+      "up_soft_additive": 1
+    },
+    "initial_counts": {},
+    "pool_draw_counts": {
+      "b1.main": 20
+    },
+    "pool_card_counts": {
+      "b1.main": {
+        "r_4": 4,
+        "sr_1": 3,
+        "r_1": 5,
+        "r_5": 2,
+        "r_6": 1,
+        "sr_4": 1,
+        "r_2": 1,
+        "r_3": 2,
+        "up_soft_additive": 1
+      }
+    },
+    "pool_pity_counts": {
+      "b1.main": 1
+    },
+    "total_draws": 20,
+    "total_waits": 63,
+    "pity_triggers": 1,
+    "iterations": 83,
+    "warnings": [],
+    "final_resources": {
+      "draw_resource": 30580.0
+    },
+    "final_time": 5443200.0,
+    "final_pity_state": {
+      "data": {
+        "p_soft_additive": {
+          "_active": true,
+          "counter": 0
+        }
+      }
+    },
+    "banner_end_resources": {
+      "b1": {
+        "draw_resource": 28060.0
+      },
+      "b2": {
+        "draw_resource": 29320.0
+      },
+      "b3": {
+        "draw_resource": 30580.0
+      }
+    },
+    "banner_end_pity_states": {
+      "b1": {
+        "data": {
+          "p_soft_additive": {
+            "_active": true,
+            "counter": 0
+          }
+        }
+      },
+      "b2": {
+        "data": {
+          "p_soft_additive": {
+            "_active": true,
+            "counter": 0
+          }
+        }
+      },
+      "b3": {
+        "data": {
+          "p_soft_additive": {
+            "_active": true,
+            "counter": 0
+          }
+        }
+      }
+    },
+    "bonus_events": [],
+    "pool_types": {
+      "b1.main": "角色",
+      "b2.main": "角色",
+      "b3.main": "角色"
+    },
+    "strategy_name": "SmartStrategy",
+    "strategy_key": "smart",
+    "result_version": 3,
+    "generated_at": 1793601659.5254395
+  }
+}

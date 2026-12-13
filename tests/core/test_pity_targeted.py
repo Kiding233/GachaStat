@@ -45,7 +45,8 @@ def state():
     return PityState()
 
 
-def _make_draw(reward_id, rarity='ssr', is_featured=False, selected=None):
+def _make_draw(reward_id, rarity='ssr', is_featured=False, selected=None,
+              scope_cards=None, base=None):
     """构造 DrawInfo 快捷方法。
 
     **S8 起基础分布是卡级**（§3.9.1）：`base_probabilities` 与 `current` 的键即卡 id
@@ -57,14 +58,23 @@ def _make_draw(reward_id, rarity='ssr', is_featured=False, selected=None):
     """
     featured_cards = {'ssr': ('f1', 'f2')}
     all_cards = ('f1', 'f2', 's1', 's2')
+    if scope_cards is None:
+        scope_cards = {'ssr': all_cards}
+    if base is None:
+        base = {'f1': 0.25, 'f2': 0.25, 's1': 0.25, 's2': 0.25}
     return DrawInfo(
         pool_id='test_pool', pool_instance_id='test_pool_0',
         reward_id=reward_id, reward_rarity=rarity, is_featured=is_featured,
-        scope_cards={'ssr': all_cards},
+        scope_cards=scope_cards,
         featured_cards=featured_cards,
-        base_probabilities={'f1': 0.25, 'f2': 0.25, 's1': 0.25, 's2': 0.25},
+        base_probabilities=base,
         rarity_rank={'ssr': 0, 'sr': 1, 'r': 2},
     )
+
+
+def _make_ctx_with(scope_cards, base):
+    draw = _make_draw('', rarity='', scope_cards=scope_cards, base=base)
+    return PityContext(draw=draw, current=dict(base), state=None, sim=_SIM)
 
 
 def _make_ctx(state, reward_id, rarity='ssr', is_featured=False):
@@ -93,14 +103,14 @@ class TestTargetedPity:
     """定轨：selected_card 锁定目标 + fate_points 累积。"""
 
     def test_hit_selected_card_resets_all(self, state):
-        """命中 selected_card → fate_points 清零 + guaranteed 清除 + losses 重置。"""
+        """命中 selected_card → fate_points 清零 + losses 重置（2026-10-27 起无 guaranteed）。"""
         pity = _make(state, 'targeted', 'test_tgt', fate_threshold=1)
         state.set('test_tgt', 'selected_card', 'f1')
 
         # 先歪一次
         pity.after_draw(_make_ctx(state, 's1', is_featured=False))
         assert state.get('test_tgt', 'fate_points', 0) == 1
-        assert state.get('test_tgt', 'guaranteed', False) is True
+        assert state.get('test_tgt', 'guaranteed', False) is False, 'targeted 不再有 guaranteed'
 
         # 命中目标
         pity.after_draw(_make_ctx(state, 'f1', is_featured=True))
@@ -109,13 +119,13 @@ class TestTargetedPity:
         assert state.get('test_tgt', 'losses', 0) == 0
 
     def test_miss_accumulates_fate_points(self, state):
-        """歪非目标 SSR → fate_points++ + guaranteed 翻转 + losses++。"""
+        """歪非目标 SSR → fate_points++ + lost_rotating 置位 + losses++（不再翻 guaranteed）。"""
         pity = _make(state, 'targeted', 'test_tgt', fate_threshold=1)
         state.set('test_tgt', 'selected_card', 'f1')
 
         pity.after_draw(_make_ctx(state, 's1', is_featured=False))
         assert state.get('test_tgt', 'fate_points', 0) == 1
-        assert state.get('test_tgt', 'guaranteed', False) is True
+        assert state.get('test_tgt', 'guaranteed', False) is False, 'targeted 不再有 guaranteed'
         assert state.get('test_tgt', 'lost_rotating', False) is True
         assert state.get('test_tgt', 'losses', 0) == 1
 
@@ -156,11 +166,11 @@ class TestTargetedPity:
         result = pity.before_draw(ctx)
         assert result == {'f1': 0.25, 'f2': 0.25, 's1': 0.25, 's2': 0.25}
 
-    def test_guaranteed_targets_selected_card_slot(self, state):
-        """大保底状态：全部概率收窄到 `selected_card`（单卡定向）。"""
+    def test_fate_full_targets_selected_card_slot(self, state):
+        """命定值达阈值：全部概率收窄到 `selected_card`（单卡定向）。"""
         pity = _make(state, 'targeted', 'test_tgt', fate_threshold=1)
         state.set('test_tgt', 'selected_card', 'f1')
-        state.set('test_tgt', 'guaranteed', True)
+        state.set('test_tgt', 'fate_points', 1)   # 2026-10-27：不再用 guaranteed 触发
 
         ctx = _make_ctx(state, '', rarity='')
         result = pity.before_draw(ctx)
@@ -254,6 +264,57 @@ class TestTargetedSoftPity:
         pity.before_draw(ctx, readonly=True)
         assert state.get('test_ts', 'counter', 0) == 0
 
+    def test_soft_start_increases_ssr_probability(self, state):
+        """2026-11-02（复核 5.29-4 #14）：补概率断言，验证 SoftModifier 的增量真的生效。
+
+        判别力：若 `SoftModifier._cumulative_boost` 的分段表算错（或增量恒 0），
+        counter 跨过 `soft_start` 前后 f1 的概率不会变化，本断言失败。
+        """
+        pity = _make(state, 'targeted_soft', 'ts2',
+                     fate_threshold=1, soft_start=2, soft_end=4)
+        state.set('ts2', 'selected_card', 'f1')
+        # Q 组（更低稀有度）必须非空，否则 `t = min(boost, p(Q)) = 0` 恒等
+        scope = {'ssr': ('f1', 'f2'), 'sr': ('s1', 's2'), 'r': ('r1',)}
+        base = {'f1': 0.02, 'f2': 0.02, 's1': 0.08, 's2': 0.08, 'r1': 0.80}
+        ctx_draw = lambda: _make_ctx_with(scope, base)
+
+        # counter=0：未到 soft_start
+        p_low = pity.before_draw(ctx_draw(), readonly=True)['f1']
+        # counter=2：跨过 soft_start（readonly 不推进 counter，直接改状态）
+        state.set('ts2', 'counter', 2)
+        p_mid = pity.before_draw(ctx_draw(), readonly=True)['f1']
+        # counter=4：到达 soft_end（必出概率上限）
+        state.set('ts2', 'counter', 4)
+        p_high = pity.before_draw(ctx_draw(), readonly=True)['f1']
+
+        assert p_mid > p_low, f'soft_start 后概率应上升：{p_low} -> {p_mid}'
+        assert p_high >= p_mid, f'soft_end 后概率不应下降：{p_mid} -> {p_high}'
+
+
+    def test_no_selected_card_does_not_accumulate(self, state):
+        """2026-11-02（03-审计第 16 条）：selected_card=None 时 targeted_soft 的失败路径。
+
+        未定轨状态下：命定值不累积、软保底也不应因定轨缺失而异常。
+        """
+        pity = _make(state, 'targeted_soft', 'ts_none',
+                     fate_threshold=1, soft_start=2, soft_end=4)
+        assert state.get('ts_none', 'selected_card') is None
+        pity.after_draw(_make_ctx(state, 'f1', is_featured=True))
+        assert state.get('ts_none', 'fate_points', 0) == 0
+        assert state.get('ts_none', 'losses', 0) == 0
+
+    def test_non_scope_miss_does_not_accumulate(self, state):
+        """2026-11-02（03-审计第 16 条）：非 scope 稀有度的失败路径。
+
+        出 SR（非 scope）不应累积命定值，也不应翻转定轨状态。
+        """
+        pity = _make(state, 'targeted_soft', 'ts_sr',
+                     fate_threshold=1, soft_start=2, soft_end=4)
+        state.set('ts_sr', 'selected_card', 'f1')
+        pity.after_draw(_make_ctx(state, 'sr1', rarity='sr', is_featured=False))
+        assert state.get('ts_sr', 'fate_points', 0) == 0
+        assert state.get('ts_sr', 'lost_rotating', False) is False
+
     def test_fate_points_work_with_soft(self, state):
         """软保底不破坏定轨的命定值累积。"""
         pity = _make(state, 'targeted_soft', 'test_ts',
@@ -263,4 +324,34 @@ class TestTargetedSoftPity:
         # 歪一次
         pity.after_draw(_make_ctx(state, 's1', is_featured=False))
         assert state.get('test_ts', 'fate_points', 0) == 1
-        assert state.get('test_ts', 'guaranteed', False) is True
+        assert state.get('test_ts', 'guaranteed', False) is False, 'targeted_soft 不再有 guaranteed'
+
+
+def test_tau2_requires_two_misses():
+    """2026-10-27：tau=2 时一歪不触发、两歪才触发（原实现被 guaranteed 短路）。"""
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.pity import create_behavior
+    from gacha_simulator.core.pity_primitives import PityState
+
+    st = PityState()
+    pity = create_behavior(PityDef(name='t2', btype='targeted', scope='ssr',
+                                   fate_threshold=2), st)
+    pity._rebind_state(st)          # 骨架不在构造期绑定零件 Counter/Flag
+    st.set('t2', 'selected_card', 'f1')
+
+    # 第一歪：命定值 1 < 2，分布不变
+    ctx0 = _make_ctx(st, '', rarity='')
+    before = pity.before_draw(ctx0)
+    assert before['f1'] == pytest.approx(0.25), 'tau=2 时一歪不触发'
+    pity.after_draw(_make_ctx(st, 's1', is_featured=False))
+    assert st.get('t2', 'fate_points', 0) == 1
+
+    # 关键判别点：第一次歪之后、第二次歪之前，**仍不触发**（旧 guaranteed 短路会在此触发）
+    mid = pity.before_draw(_make_ctx(st, '', rarity=''))
+    assert mid['f1'] == pytest.approx(0.25), 'tau=2 时一歪不触发（guaranteed 旧语义会在此提前触发）'
+
+    # 第二歪：命定值 2 >= 2，下一抽必出定轨卡
+    pity.after_draw(_make_ctx(st, 's1', is_featured=False))
+    assert st.get('t2', 'fate_points', 0) == 2
+    out = pity.before_draw(_make_ctx(st, '', rarity=''))
+    assert out['f1'] == pytest.approx(1.0), '命定值满后必出定轨卡'

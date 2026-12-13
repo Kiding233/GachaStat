@@ -15,20 +15,31 @@ class StopCondition(ABC):
     def check(self, state: 'GachaState', stats: 'SimulationStats') -> bool:
         pass
 
+    def next_boundary(self, state: 'GachaState') -> Optional[float]:
+        """下一个可能让本条件成立的时间边界；没有则 None。"""
+        return None
+
     @abstractmethod
     def description(self) -> str:
         pass
 
 
 class FixedActionCountCondition(StopCondition):
-    def __init__(self, max_actions: int):
-        self.max_actions = max_actions
+    """固定抽数后停止（2026-10-28 改判据）。
+
+    此前判据是 `stats.total_actions`（抽卡 + 等待的总和），而 `description()` 与
+    `display_name` 一直写「抽满 N 次」——等待是策略的副产物（等资源、等池子开），
+    不该消耗用户的抽数配额。改判 `stats.total_draws`，与描述一致。
+    """
+
+    def __init__(self, max_draws: int):
+        self.max_draws = max_draws
 
     def check(self, state: 'GachaState', stats: 'SimulationStats') -> bool:
-        return stats.total_actions >= self.max_actions
+        return stats.total_draws >= self.max_draws
 
     def description(self) -> str:
-        return f"抽满 {self.max_actions} 次后停止"
+        return f"抽满 {self.max_draws} 次后停止"
 
 
 class ResourceThresholdCondition(StopCondition):
@@ -57,8 +68,10 @@ class TargetAcquiredCondition(StopCondition):
         self.quantity = quantity
 
     def check(self, state: 'GachaState', stats: 'SimulationStats') -> bool:
-        # P60：从 state.acquired 直读（单一真相源）
-        return state.get_card_count(self.target_id) >= self.quantity
+        # P60：从 state.acquired 直读（单一真相源）。
+        # 2026-10-28（D 面 S3）：改用 total_holding（含 initial_counts）——target 的
+        # quantity 口径是「最终持有总数」，初始已满足时不应永不停机。
+        return state.total_holding(self.target_id) >= self.quantity
 
     def description(self) -> str:
         return f"获得 {self.quantity} 张 {self.target_id}"
@@ -82,6 +95,9 @@ class TimeLimitCondition(StopCondition):
     def check(self, state: 'GachaState', stats: 'SimulationStats') -> bool:
         return state.real_time >= self.max_time
 
+    def next_boundary(self, state: 'GachaState') -> Optional[float]:
+        return self.max_time
+
     def description(self) -> str:
         return f"现实时间达到 {self.max_time} 秒"
 
@@ -92,6 +108,9 @@ class AllPoolsEndCondition(StopCondition):
 
     def check(self, state: 'GachaState', stats: 'SimulationStats') -> bool:
         return state.real_time >= self.end_time
+
+    def next_boundary(self, state: 'GachaState') -> Optional[float]:
+        return self.end_time
 
     def description(self) -> str:
         return "所有池结束"
@@ -118,6 +137,15 @@ class ConsecutivePoolTargetCondition(StopCondition):
                 return True
         return False
 
+    def next_boundary(self, state: 'GachaState') -> Optional[float]:
+        candidates = [
+            end for _pool_id, _start, end in self.pool_schedules
+            if end > state.real_time
+        ]
+        if self.end_time is not None and self.end_time > state.real_time:
+            candidates.append(self.end_time)
+        return min(candidates) if candidates else None
+
     def description(self) -> str:
         return "资源耗尽或连续池目标未达成"
 
@@ -140,6 +168,18 @@ class CompositeStopCondition(StopCondition):
         else:
             return all(c.check(state, stats) for c in self.conditions)
 
+    def next_boundary(self, state: 'GachaState') -> Optional[float]:
+        # any: 最早可能成立的子条件边界；all: 最晚的子条件边界。
+        # 这里返回的是“唤醒检查点”，不是“复合条件首次成立的精确时刻”；
+        # 含否定节点或会随时间变假的条件时，精确性不成立。
+        boundaries = [
+            b for b in (c.next_boundary(state) for c in self.conditions)
+            if b is not None
+        ]
+        if not boundaries:
+            return None
+        return min(boundaries) if self.mode == 'any' else max(boundaries)
+
     def description(self) -> str:
         ops = ' 或 ' if self.mode == 'any' else ' 且 '
         return ops.join(c.description() for c in self.conditions)
@@ -157,6 +197,11 @@ class NotCondition(StopCondition):
 
     def check(self, state: 'GachaState', stats: 'SimulationStats') -> bool:
         return not self.child.check(state, stats)
+
+    def next_boundary(self, state: 'GachaState') -> Optional[float]:
+        # 否定节点在子条件的时间边界处翻转；边界只用于唤醒检查，
+        # 不保证“该时刻复合条件一定成立”。
+        return self.child.next_boundary(state)
 
     def description(self) -> str:
         # StopCondition.description 是抽象方法，且 CompositeStopCondition.description
@@ -188,11 +233,11 @@ STOP_CONDITION_REGISTRY = {
         ],
     },
     'fixed_action_count': {
-        'display_name': '固定次数',
-        'description': '抽满指定次数后停止',
+        'display_name': '固定抽数',
+        'description': '抽满指定抽数后停止（等待不计数）',
         'class': FixedActionCountCondition,
         'params': [
-            IntParam('max_actions', '最大操作数', default=100),
+            IntParam('max_draws', '最大抽数', default=100),
         ],
     },
     'resource_threshold': {

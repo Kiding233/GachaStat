@@ -151,6 +151,8 @@ def _infer_from_draw_sequence(pool_ids_list, card_ids, pity_flags, pity_names,
             event_type = _resolve_skip_ignore(pool_id, pool_card_counts, target_ids, pool_target_map)
         elif pd['target_count'] > 0 and pd['pity_count'] > 0:
             pity_name_str = ','.join(sorted(pd['pity_names'])) if pd['pity_names'] else None
+            # 2026-10-28（用户裁决）：pity_hit = 本池出现过「保底重置事件」的抽卡
+            # （pity_triggers 的口径），不是「保底改变了概率」的抽卡。
             event_type = 'pity_hit'
             result[pool_id] = PoolEvent(
                 pool_id=pool_id,
@@ -267,13 +269,11 @@ def _infer_from_aggregate(pool_draw_counts, pool_card_counts, pool_pity_counts, 
 def compute_pool_gdr_cumulative(cum_snapshot: Dict, pool_id: str,
                                  target_specs: Dict[str, int], gdr_key: str,
                                  **kwargs) -> Optional[float]:
-    from .gdr import compute_gdr_from_cumulative
-    try:
-        return compute_gdr_from_cumulative(
-            cum_snapshot, target_specs, gdr_key, **kwargs
-        )
-    except Exception:
-        return None
+    from .gdr import compute_gdr_result_from_cumulative
+    result = compute_gdr_result_from_cumulative(
+        cum_snapshot, target_specs, gdr_key, **kwargs
+    )
+    return result.value if result.defined else None
 
 
 def compute_pool_gdr_single_pool(aggregate: Dict, pool_id: str,
@@ -281,8 +281,6 @@ def compute_pool_gdr_single_pool(aggregate: Dict, pool_id: str,
                                   ssr_ids: Optional[Set[str]] = None,
                                   weapon_character_map: Optional[Dict] = None,
                                   **kwargs) -> Optional[float]:
-    from .gdr import compute_gdr_from_compact
-
     pool_card_counts = aggregate.get('pool_card_counts', {})
     pool_draw_counts = aggregate.get('pool_draw_counts', {})
     pool_pity_counts = aggregate.get('pool_pity_counts', {})
@@ -294,24 +292,37 @@ def compute_pool_gdr_single_pool(aggregate: Dict, pool_id: str,
     for cid, cnt in pcc.items():
         card_counts[cid] = card_counts.get(cid, 0) + cnt
 
+    # 2026-11-02（用户裁决 2 / O25 G4）：逐池伪 compact 的语义分裂修复。
+    # 此前 `final_resources` 填的是"该池产出的资源"（pool_resources_gained），
+    # 却被当作"剩余资源"消费——逐池「资源剩余」显示 0 而全局显示真实余额。
+    # 改为取该 banner 结束时的真实余额（`banner_end_resources`，键为 banner_id）；
+    # 没有 banner 快照（早停/未结束）时回退到全局最终资源。
+    _banner_id = pool_id.split('.', 1)[0]
+    _banner_end = (aggregate.get('banner_end_resources', {}) or {}).get(_banner_id)
+    if _banner_end:
+        _final_resources = dict(_banner_end)
+    else:
+        _final_resources = dict(aggregate.get('final_resources', {}) or {})
     pseudo_compact = {
         'card_counts': card_counts,
+        'initial_counts': dict(aggregate.get('initial_counts', {}) or {}),
+        'pool_types': dict(aggregate.get('pool_types', {}) or {}),
         'total_draws': pool_draw_counts.get(pool_id, 0),
         'total_consumed': dict(pool_res_consumed.get(pool_id, {})),
         'total_gained': dict(pool_res_gained.get(pool_id, {})),
-        'final_resources': dict(pool_res_gained.get(pool_id, {})),
+        'final_resources': _final_resources,
         'pity_triggers': pool_pity_counts.get(pool_id, 0),
         'pool_card_counts': {pool_id: pcc},
         'pool_draw_counts': {pool_id: pool_draw_counts.get(pool_id, 0)},
         'pool_pity_counts': {pool_id: pool_pity_counts.get(pool_id, 0)},
+        'final_time': aggregate.get('final_time', 0.0),
     }
 
-    try:
-        return compute_gdr_from_compact(
-            pseudo_compact, target_specs, gdr_key,
-            ssr_ids=ssr_ids,
-            weapon_character_map=weapon_character_map,
-            **kwargs,
-        )
-    except Exception:
-        return None
+    from .gdr import compute_gdr_result_from_compact
+    result = compute_gdr_result_from_compact(
+        pseudo_compact, target_specs, gdr_key,
+        ssr_ids=ssr_ids,
+        weapon_character_map=weapon_character_map,
+        **kwargs,
+    )
+    return result.value if result.defined else None

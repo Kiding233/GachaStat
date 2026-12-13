@@ -41,8 +41,7 @@ class DrawInfo:
     （正是本项目反复登记要消除的形态）。`KeyError` 只在 **`dist`** 的键空间错位
     时触发（`transfer_linear` 首行的 `sum(dist[c] for c in Q)`），与本字段无关。
 
-    `scope_slots` / `featured_slots` / `card_to_slot` 仍是槽位级，只服务保留到
-    发布前的旧保底类与等价性装置（ISSUE-901），新卡级管道不读它们。
+    P64 GATE-5（2026-10-26）：槽位三字段随旧保底类族删除，本结构只带卡集合。
     """
     pool_id: str
     pool_instance_id: str
@@ -51,9 +50,6 @@ class DrawInfo:
     is_featured: bool
     scope_cards: Mapping[str, tuple] = field(default_factory=dict)
     featured_cards: Mapping[str, tuple] = field(default_factory=dict)
-    scope_slots: Mapping[str, tuple] = field(default_factory=dict)
-    featured_slots: Mapping[str, tuple] = field(default_factory=dict)
-    card_to_slot: Mapping[str, str] = field(default_factory=dict)
     base_probabilities: Mapping[str, float] = field(default_factory=dict)
     rarity_rank: Mapping[str, int] = field(default_factory=dict)
 
@@ -76,7 +72,7 @@ class PityContext:
     迁到本叶子层、签名收为 `(dist, d)`，**取不到 `pool_id` 与校验器**，故该写法不可
     执行。三条候选的裁决与理由见 `Pity.before_draw` 的内循环注记：取「调用点移到骨架
     内循环」，本字段即校验器进入骨架的**唯一通道**（行为层与引擎之间现无其他通道，
-    而给 `before_draw` 加形参会同时打到保留到发布前的 10 个旧类，它们不接受该形参）。
+     而给 `before_draw` 加形参会同时打到当时保留的旧类（它们不接受该形参；旧类已于 GATE-5 末条删除）。
     **类型写作 `Any` 而非 `InvariantChecker`**：本层只依赖标准库（§3.1.6），
     `invariants.py` 反向 import 本层，故此处不得 import 它；消费面只要求
     `check_delta(pool_id, dist, delta)` 这一个鸭子类型方法。
@@ -151,11 +147,11 @@ class Flag:
 
 @dataclass(frozen=True)
 class LifecycleConfig:
-    """跨 type 共享的生命周期参数。P56 扩展 deactivate_on_early_hit / depends_on。
+    """跨 type 共享的生命周期参数。P56 扩展 retire_on_scope_draw / depends_on。
 
     frozen=True：纵深防御——阻止运行时意外修改。
     """
-    deactivate_on_early_hit: bool = False         # P56 扩展
+    retire_on_scope_draw: bool = False         # P56 扩展
     depends_on: Optional[str] = None              # P56 扩展
 
 
@@ -208,11 +204,24 @@ _SOFT_TYPES = frozenset({'soft_interval', 'soft_additive', 'soft_step'})
 # 而它们本是互斥的一对并列假设（不该同池共存）。
 _HARD_TYPES = frozenset({'hard', 'hard_exclude_owned_skip',
                          'hard_exclude_owned_any'})
-# ISSUE-105：`rotating_inverse`（G1 幻塔连中后必歪）是**事件驱动型**，故本集合的
+# ISSUE-105：`rotating_inverse`（通用机制补充，不对应任何游戏）是**事件驱动型**，故本集合的
 # 内容须追加它，不是原样迁移。落地先于该类型的注册（S6a），提前列出无副作用。
 _EVENT_DRIVEN_TYPES = frozenset({'rotating', 'targeted', 'targeted_soft',
                                  'rotating_cr', 'rotating_cr_soft', 'rotating_soft',
                                  'rotating_inverse'})
+
+# 2026-10-27：rotating 族（4 成员）与 targeted 族的显式集合，供 `_build_pity_state_init`、
+# GUI 类型联动等多处共用；**不要**用 `_EVENT_DRIVEN_TYPES` 代替 rotating 族——后者含
+# `rotating_inverse`，而它的 preset 只声明 `forced_loss`、不消费 `guaranteed`。
+ROTATING_FAMILY = frozenset({'rotating', 'rotating_soft', 'rotating_cr', 'rotating_cr_soft'})
+TARGETED_TYPES = frozenset({'targeted', 'targeted_soft'})
+
+# 2026-10-27（A 面发现 5）：真正声明 `counter` 键的类型（`_build_pity_state_init` 的注入白名单）。
+_COUNTER_CONSUMER_TYPES = frozenset({
+    'soft_interval', 'soft_additive', 'soft_step',
+    'hard', 'hard_exclude_owned_skip', 'hard_exclude_owned_any',
+    'rotating_soft', 'rotating_cr_soft', 'targeted_soft',
+})
 
 # ── 外部写入键白名单（S11 审查收口 F3：自编排层下沉，一处声明）──
 #: 三族声明集之外的**外部写入键**白名单。消费面两处：`Pity._check_declared_keys`
@@ -282,7 +291,11 @@ def _apply_delta(dist: Dict[str, float], d: Dict[str, float]) -> Dict[str, float
     """
     out = {c: dist[c] + d.get(c, 0.0) for c in dist}
     total = sum(out.values())
-    return dist if total <= 0 else {c: v / total for c, v in out.items()}
+    if total <= 0:
+        return dist
+    # 2026-10-28（B 面 B2）：转移族 amount==pQ 时浮点减法会留下约 1e-17 的负残值，
+    # 归一化后仍在；裁剪到 0，避免分布层不变式对合法配置假警报。
+    return {c: (0.0 if v < 1e-15 else v) / total for c, v in out.items()}
 
 
 def transfer_linear(dist: Dict[str, float], A, Q, amount: float,

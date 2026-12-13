@@ -54,13 +54,24 @@ def run_vulnerability_analysis(dataset: dict, store, params: dict) -> dict:
     card_value_weights = store.card_value_weights if store else None
     cost_per_draw = _extract_cost_per_draw(store)
 
-    analysis = compute_vulnerability_analysis(
-        aggregate_data, target_specs,
-        gdr_key=gdr_key, gdr_threshold=gdr_threshold, alpha=alpha, num_bins=nbins,
-        desire_weights=desire_weights, miss_cost_weights=miss_cost_weights,
-        card_value_weights=card_value_weights, cost_per_draw=cost_per_draw,
-        use_draw_units=False,
-    )
+    try:
+        analysis = compute_vulnerability_analysis(
+            aggregate_data, target_specs,
+            gdr_key=gdr_key, gdr_threshold=gdr_threshold, alpha=alpha, num_bins=nbins,
+            desire_weights=desire_weights, miss_cost_weights=miss_cost_weights,
+            card_value_weights=card_value_weights, cost_per_draw=cost_per_draw,
+            use_draw_units=False,
+        )
+    except Exception as exc:
+        from gacha_simulator.core.gdr import GDRUndefinedError
+        if isinstance(exc, GDRUndefinedError):
+            return {'ok': False, 'error': str(exc), 'sections': [
+                {'key': 'summary', 'title': '脆弱性分析', 'items': {
+                    '状态': '不可用', '原因': str(exc),
+                    '建议': '改用联合 GDR 选择两个或三个始终有定义的指标',
+                }},
+            ]}
+        raise
 
     # 不抽卡基线（dataset 随模拟结果持久化；对齐旧 retreat_panel no_draw_pool_resources）
     no_draw_pool_resources = dict(dataset.get('no_draw_pool_resources', {}) or {})

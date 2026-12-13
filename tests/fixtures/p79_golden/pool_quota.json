@@ -7,8 +7,8 @@
     "sim_start_date": "2026-09-12",
     "end_time": 14515200.0,
     "num_pools": 8,
-    "generated_at": 1791642776.3917832,
-    "note": "P79 基线（2026-10-10 重固化）：P64 S4-2 按裁决 7B 删去样例配置 `config.toml` 的 `ssr_soft.target_featured = true`（soft 的目标集自 featured 槽放宽为 scope 全集），本组因此变化。旧值见 git 历史（重固化提交的父提交）。重固化后本组同样纳入逐字段对照。"
+    "generated_at": 1793596822.0812974,
+    "note": "P79 改动前基线（阶段 1-3 之前）；本快照无 iterations / warnings 字段"
   },
   "compact": {
     "draw_card_ids": [
@@ -93,11 +93,11 @@
       "r_2",
       "r_1",
       "r_3",
-      "standard_ssr_6",
-      "r_2",
-      "r_5",
-      "standard_ssr_3",
       "limited_ssr_1",
+      "r_4",
+      "r_6",
+      "r_3",
+      "r_2",
       "r_6",
       "r_3",
       "r_1",
@@ -299,10 +299,10 @@
       "r_3",
       "r_6",
       "r_6",
-      "standard_ssr_6",
-      "r_2",
-      "standard_ssr_6",
       "limited_ssr_1",
+      "r_3",
+      "r_2",
+      "standard_ssr_5",
       "r_5",
       "r_4",
       "r_2",
@@ -379,7 +379,7 @@
       "r_3",
       "r_4",
       "r_2",
-      "r_5",
+      "r_4",
       "limited_ssr_3",
       "r_6",
       "r_4",
@@ -780,7 +780,6 @@
       "pool_c1.main",
       "pool_c1.main",
       "pool_c1.main",
-      "pool_c1.main",
       "pool_c2.main",
       "pool_c2.main",
       "pool_c2.main",
@@ -817,7 +816,6 @@
       "pool_c5.main",
       "pool_c5.main",
       "pool_c5.main",
-      "pool_c5.main",
       "pool_c6.main",
       "pool_c6.main",
       "pool_c6.main",
@@ -836,6 +834,8 @@
       "pool_c7.main",
       "pool_c7.main",
       "pool_c7.main",
+      "pool_c7.main",
+      "pool_c8.main",
       "pool_c8.main",
       "pool_c8.main",
       "pool_c8.main",
@@ -1197,7 +1197,7 @@
       1209600.0,
       1468800.0,
       1728000.0,
-      1728000.0,
+      1814400.0,
       1900800.0,
       2073600.0,
       2332800.0,
@@ -1206,7 +1206,7 @@
       3024000.0,
       3283200.0,
       3456000.0,
-      3542400.0,
+      3628800.0,
       3628800.0,
       3888000.0,
       4147200.0,
@@ -1215,7 +1215,7 @@
       4838400.0,
       5011200.0,
       5270400.0,
-      5356800.0,
+      5443200.0,
       5443200.0,
       5702400.0,
       5875200.0,
@@ -1224,7 +1224,7 @@
       6566400.0,
       6825600.0,
       7084800.0,
-      7171200.0,
+      7257600.0,
       7257600.0,
       7430400.0,
       7689600.0,
@@ -1233,8 +1233,8 @@
       8380800.0,
       8640000.0,
       8812800.0,
-      8985600.0,
-      8985600.0,
+      9072000.0,
+      9072000.0,
       9244800.0,
       9504000.0,
       9676800.0,
@@ -1242,8 +1242,8 @@
       10195200.0,
       10368000.0,
       10627200.0,
-      10800000.0,
-      10800000.0,
+      10886400.0,
+      10886400.0,
       11059200.0,
       11232000.0,
       11491200.0,
@@ -1252,7 +1252,7 @@
       12182400.0,
       12441600.0,
       12614400.0,
-      12614400.0,
+      12700800.0,
       12787200.0,
       13046400.0,
       13305600.0,
@@ -1344,90 +1344,7 @@
       false,
       false,
       false,
-      false,
-      false,
-      false,
-      false,
       true,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      true,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
       false,
       false,
       false,
@@ -1554,6 +1471,89 @@
       false,
       false,
       true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
       false,
       false,
       false,
@@ -1761,90 +1761,7 @@
       null,
       null,
       null,
-      null,
-      null,
-      null,
-      null,
       "ssr_soft",
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      "ssr_soft",
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
       null,
       null,
       null,
@@ -1971,6 +1888,89 @@
       null,
       null,
       "ssr_soft",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      "ssr_soft",
+      null,
+      null,
+      null,
       null,
       null,
       null,
@@ -2179,10 +2179,6 @@
       80,
       81,
       82,
-      83,
-      84,
-      85,
-      86,
       1,
       2,
       3,
@@ -2222,6 +2218,10 @@
       37,
       38,
       39,
+      40,
+      41,
+      42,
+      43,
       1,
       2,
       3,
@@ -2385,9 +2385,6 @@
       78,
       79,
       80,
-      81,
-      82,
-      83,
       1,
       2,
       3,
@@ -2466,6 +2463,9 @@
       76,
       77,
       78,
+      79,
+      80,
+      81,
       1,
       2,
       3,
@@ -4195,34 +4195,8 @@
         "exchange_currency": 1
       },
       {
-        "draw_resource": 380.0,
+        "draw_resource": 180.0,
         "exchange_currency": 50.0
-      },
-      {},
-      {
-        "draw_resource": 120.0
-      },
-      {
-        "draw_resource": 120.0
-      },
-      {
-        "draw_resource": 180.0
-      },
-      {
-        "draw_resource": 180.0
-      },
-      {
-        "draw_resource": 120.0
-      },
-      {
-        "draw_resource": 180.0
-      },
-      {
-        "draw_resource": 180.0
-      },
-      {
-        "draw_resource": 120.0,
-        "exchange_currency": 1
       },
       {
         "draw_resource": 260.0
@@ -4231,6 +4205,32 @@
         "draw_resource": 60.0
       },
       {
+        "draw_resource": 120.0
+      },
+      {
+        "draw_resource": 180.0
+      },
+      {
+        "draw_resource": 180.0
+      },
+      {
+        "draw_resource": 120.0
+      },
+      {
+        "draw_resource": 180.0
+      },
+      {
+        "draw_resource": 180.0
+      },
+      {
+        "draw_resource": 120.0,
+        "exchange_currency": 1
+      },
+      {
+        "draw_resource": 320.0
+      },
+      {},
+      {
         "draw_resource": 180.0
       },
       {
@@ -4253,12 +4253,10 @@
         "draw_resource": 180.0
       },
       {
-        "draw_resource": 260.0,
+        "draw_resource": 320.0,
         "exchange_currency": 1
       },
-      {
-        "draw_resource": 60.0
-      },
+      {},
       {
         "draw_resource": 180.0
       },
@@ -4273,102 +4271,103 @@
       },
       {
         "draw_resource": 120.0
+      },
+      {
+        "draw_resource": 180.0
       },
       {
         "draw_resource": 180.0,
         "exchange_currency": 50.0
       },
       {
+        "draw_resource": 320.0
+      },
+      {
+        "exchange_currency": 1
+      },
+      {
+        "draw_resource": 120.0
+      },
+      {
         "draw_resource": 180.0
+      },
+      {
+        "draw_resource": 180.0
+      },
+      {
+        "draw_resource": 120.0
+      },
+      {
+        "draw_resource": 180.0
+      },
+      {
+        "draw_resource": 180.0
+      },
+      {
+        "draw_resource": 120.0
+      },
+      {
+        "draw_resource": 380.0
+      },
+      {},
+      {
+        "draw_resource": 120.0,
+        "exchange_currency": 1
+      },
+      {
+        "draw_resource": 180.0
+      },
+      {
+        "draw_resource": 120.0,
+        "exchange_currency": 50.0
+      },
+      {
+        "draw_resource": 180.0
+      },
+      {
+        "draw_resource": 180.0
+      },
+      {
+        "draw_resource": 120.0
+      },
+      {
+        "draw_resource": 180.0
+      },
+      {
+        "draw_resource": 380.0
+      },
+      {},
+      {
+        "draw_resource": 120.0
+      },
+      {
+        "draw_resource": 120.0,
+        "exchange_currency": 1
+      },
+      {
+        "draw_resource": 180.0
+      },
+      {
+        "draw_resource": 180.0
+      },
+      {
+        "draw_resource": 120.0
+      },
+      {
+        "draw_resource": 180.0
+      },
+      {
+        "draw_resource": 180.0,
+        "exchange_currency": 50.0
+      },
+      {
+        "draw_resource": 120.0
       },
       {
         "draw_resource": 260.0
       },
       {
-        "draw_resource": 60.0,
-        "exchange_currency": 1
-      },
-      {
-        "draw_resource": 120.0
-      },
-      {
-        "draw_resource": 180.0
-      },
-      {
-        "draw_resource": 180.0
-      },
-      {
-        "draw_resource": 120.0
-      },
-      {
-        "draw_resource": 180.0
-      },
-      {
-        "draw_resource": 180.0
-      },
-      {
-        "draw_resource": 120.0
-      },
-      {
-        "draw_resource": 320.0
-      },
-      {},
-      {
-        "draw_resource": 180.0,
-        "exchange_currency": 1
-      },
-      {
-        "draw_resource": 180.0,
-        "exchange_currency": 50.0
-      },
-      {
-        "draw_resource": 120.0
-      },
-      {
-        "draw_resource": 180.0
-      },
-      {
-        "draw_resource": 180.0
-      },
-      {
-        "draw_resource": 120.0
-      },
-      {
-        "draw_resource": 180.0
-      },
-      {
-        "draw_resource": 320.0
-      },
-      {},
-      {
-        "draw_resource": 180.0
-      },
-      {
-        "draw_resource": 120.0,
-        "exchange_currency": 1
-      },
-      {
-        "draw_resource": 180.0
-      },
-      {
-        "draw_resource": 180.0
-      },
-      {
-        "draw_resource": 120.0
-      },
-      {
-        "draw_resource": 180.0,
-        "exchange_currency": 50.0
-      },
-      {
-        "draw_resource": 180.0
-      },
-      {
-        "draw_resource": 320.0
-      },
-      {},
-      {
-        "draw_resource": 120.0
+        "draw_resource": 60.0
       },
       {
         "draw_resource": 180.0
@@ -4567,105 +4566,104 @@
       "draw_resource": 66400.0
     },
     "total_gained": {
-      "draw_resource": 11420.0,
+      "draw_resource": 11480.0,
       "exchange_currency": 591.0
     },
     "card_counts": {
-      "r_4": 70,
+      "r_4": 72,
       "sr_3": 4,
       "r_2": 74,
-      "r_5": 52,
-      "r_6": 78,
+      "r_5": 50,
+      "r_6": 79,
       "r_1": 64,
-      "r_3": 52,
+      "r_3": 54,
       "sr_4": 2,
       "sr_1": 4,
       "sr_5": 2,
-      "standard_ssr_6": 3,
-      "standard_ssr_3": 1,
       "limited_ssr_1": 4,
       "sr_6": 2,
       "sr_2": 1,
+      "standard_ssr_5": 1,
       "limited_ssr_3": 1,
       "limited_ssr_6": 1
     },
+    "initial_counts": {},
     "pool_draw_counts": {
-      "pool_c1.main": 352,
+      "pool_c1.main": 351,
       "pool_c2.main": 9,
       "pool_c3.main": 9,
       "pool_c4.main": 9,
-      "pool_c5.main": 10,
+      "pool_c5.main": 9,
       "pool_c6.main": 9,
-      "pool_c7.main": 9,
-      "pool_c8.main": 8
+      "pool_c7.main": 10,
+      "pool_c8.main": 9
     },
     "pool_card_counts": {
       "pool_c1.main": {
         "r_4": 58,
         "sr_3": 4,
         "r_2": 60,
-        "r_5": 44,
-        "r_6": 70,
+        "r_5": 43,
+        "r_6": 71,
         "r_1": 56,
-        "r_3": 41,
+        "r_3": 43,
         "sr_4": 2,
         "sr_1": 4,
         "sr_5": 2,
-        "standard_ssr_6": 3,
-        "standard_ssr_3": 1,
         "limited_ssr_1": 4,
         "sr_6": 2,
-        "sr_2": 1
+        "sr_2": 1,
+        "standard_ssr_5": 1
       },
       "pool_c2.main": {
+        "r_4": 1,
         "r_6": 3,
         "r_1": 3,
         "r_2": 1,
-        "r_3": 1,
-        "r_5": 1
+        "r_3": 1
       },
       "pool_c3.main": {
-        "r_2": 2,
-        "r_4": 2,
-        "r_3": 2,
         "r_5": 1,
-        "limited_ssr_3": 1,
-        "r_6": 1
+        "r_2": 2,
+        "r_4": 3,
+        "r_3": 2,
+        "limited_ssr_3": 1
       },
       "pool_c4.main": {
+        "r_6": 1,
         "r_4": 3,
         "r_5": 2,
-        "r_2": 3,
+        "r_2": 2,
         "r_1": 1
       },
       "pool_c5.main": {
-        "r_6": 2,
+        "r_2": 4,
+        "r_6": 1,
         "r_5": 1,
-        "r_2": 3,
-        "r_3": 3,
+        "r_3": 2,
         "r_1": 1
       },
       "pool_c6.main": {
-        "r_4": 4,
-        "r_6": 1,
+        "r_3": 1,
+        "r_6": 2,
+        "r_4": 3,
         "r_2": 2,
-        "limited_ssr_6": 1,
-        "r_3": 1
+        "limited_ssr_6": 1
       },
       "pool_c7.main": {
-        "r_4": 1,
-        "r_3": 3,
+        "r_3": 4,
+        "r_4": 2,
         "r_2": 1,
         "r_6": 1,
         "r_5": 1,
-        "r_1": 2
+        "r_1": 1
       },
       "pool_c8.main": {
+        "r_1": 2,
         "r_3": 1,
         "r_4": 2,
         "r_2": 2,
-        "r_5": 2,
-        "r_1": 1
+        "r_5": 2
       }
     },
     "pool_pity_counts": {
@@ -4679,42 +4677,49 @@
     "iterations": 583,
     "warnings": [],
     "final_resources": {
-      "draw_resource": 20.0,
+      "draw_resource": 80.0,
       "exchange_currency": 591.0
     },
     "final_time": 14515200.0,
-    "final_pity_state": {},
+    "final_pity_state": {
+      "data": {
+        "ssr_soft": {
+          "_active": true,
+          "counter": 20
+        }
+      }
+    },
     "banner_end_resources": {
       "pool_c1": {
-        "draw_resource": 140.0,
+        "draw_resource": 300.0,
         "exchange_currency": 385.0
       },
       "pool_c2": {
-        "draw_resource": 160.0,
+        "draw_resource": 320.0,
         "exchange_currency": 386.0
       },
       "pool_c3": {
-        "draw_resource": 180.0,
-        "exchange_currency": 437.0
+        "draw_resource": 340.0,
+        "exchange_currency": 436.0
       },
       "pool_c4": {
-        "draw_resource": 200.0,
+        "draw_resource": 360.0,
         "exchange_currency": 487.0
       },
       "pool_c5": {
-        "draw_resource": 60.0,
+        "draw_resource": 380.0,
         "exchange_currency": 488.0
       },
       "pool_c6": {
-        "draw_resource": 80.0,
+        "draw_resource": 400.0,
         "exchange_currency": 539.0
       },
       "pool_c7": {
-        "draw_resource": 100.0,
+        "draw_resource": 260.0,
         "exchange_currency": 590.0
       },
       "pool_c8": {
-        "draw_resource": 20.0,
+        "draw_resource": 80.0,
         "exchange_currency": 591.0
       }
     },
@@ -4723,7 +4728,7 @@
         "data": {
           "ssr_soft": {
             "_active": true,
-            "counter": 61
+            "counter": 63
           }
         }
       },
@@ -4731,7 +4736,7 @@
         "data": {
           "ssr_soft": {
             "_active": true,
-            "counter": 70
+            "counter": 72
           }
         }
       },
@@ -4739,7 +4744,7 @@
         "data": {
           "ssr_soft": {
             "_active": true,
-            "counter": 1
+            "counter": 0
           }
         }
       },
@@ -4747,7 +4752,7 @@
         "data": {
           "ssr_soft": {
             "_active": true,
-            "counter": 10
+            "counter": 9
           }
         }
       },
@@ -4755,7 +4760,7 @@
         "data": {
           "ssr_soft": {
             "_active": true,
-            "counter": 20
+            "counter": 18
           }
         }
       },
@@ -4763,7 +4768,7 @@
         "data": {
           "ssr_soft": {
             "_active": true,
-            "counter": 3
+            "counter": 1
           }
         }
       },
@@ -4771,7 +4776,7 @@
         "data": {
           "ssr_soft": {
             "_active": true,
-            "counter": 12
+            "counter": 11
           }
         }
       },
@@ -5161,8 +5166,8 @@
         "resources": {
           "exchange_currency": 1
         },
-        "pool_id": "pool_c3.main",
-        "real_time": 5356800.0,
+        "pool_id": "pool_c4.main",
+        "real_time": 5443200.0,
         "draw_index": 369
       },
       {
@@ -5219,6 +5224,6 @@
     "strategy_name": "PoolQuotaStrategy",
     "strategy_key": "pool_quota",
     "result_version": 3,
-    "generated_at": 1791642776.3897483
+    "generated_at": 1793596822.0812974
   }
 }

@@ -193,7 +193,7 @@ def _store_with_condition():
     store = load_toml(_CONF)
     store.stop_condition = {
         'mode': 'any',
-        'conditions': [{'type': 'fixed_action_count', 'max_actions': 20}],
+        'conditions': [{'type': 'fixed_action_count', 'max_draws': 20}],
     }
     return store
 

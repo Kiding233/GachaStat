@@ -92,6 +92,9 @@ TOL = 1e-12
 
 #: 生命周期层的键（§3.13 生命周期行）——三处写入方之外的写入即违规。
 _ACTIVE_KEY = '_active'
+#: 持久退役标记（2026-10-28 C 面 S2）：deactivate 写入，激活传播据此拒绝复活。
+_RETIRED_KEY = '_retired'
+_LIFECYCLE_KEYS = frozenset({_ACTIVE_KEY, _RETIRED_KEY})
 
 
 class InvariantError(Exception):
@@ -303,7 +306,7 @@ class InvariantChecker:
             if declared is None:
                 continue
             allowed = (set(declared['trackers']) | set(declared['modifiers'])
-                       | set(declared['lifecycle']) | {_ACTIVE_KEY}
+                       | set(declared['lifecycle']) | set(_LIFECYCLE_KEYS)
                        | set(_EXTERNAL_STATE_KEYS))
             namespace = state.data.get(name) or {}
             undeclared = sorted(k for k in namespace if k not in allowed)
@@ -323,7 +326,7 @@ class InvariantChecker:
                 if part_ns == name:
                     part_allowed = set(allowed)
                 else:
-                    part_allowed = {_ACTIVE_KEY}
+                    part_allowed = set(_LIFECYCLE_KEYS)
                     for _group in (
                         getattr(bh, '_trackers', None) or (),
                         getattr(bh, '_modifiers', None) or (),

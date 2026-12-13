@@ -475,6 +475,13 @@ class ProcessAnalysisPanel(QWidget):
             ssr_ids=ssr_ids,
             weapon_character_map=weapon_character_map,
         )
+        from gacha_simulator.core.gdr import GDRUndefinedError
+        success_batch = checker.check_batch_result(self._aggregate_data)
+        if not success_batch.defined:
+            raise GDRUndefinedError(
+                f'过程分析不可用：{success_batch.n_undefined}/{success_batch.n_total} '
+                f'条轨道上 GDR {gdr_key} 未定义'
+            )
 
         for sample_idx, agg in enumerate(self._aggregate_data):
             val = checker.compute_gdr(agg)
@@ -486,22 +493,29 @@ class ProcessAnalysisPanel(QWidget):
 
             pool_success = {}
             pool_gdr_values = {}
+            undefined_pools = []
             for pid in pool_ids_sorted:
                 pool_gdr_val = self._compute_pool_gdr(
                     pool_gdr_mode, agg, pid, sample_idx,
                     target_specs, gdr_key, ssr_ids,
                     weapon_character_map, initial_resources,
+                    store=self._store,
                     desire_weights=self._store.desire_weights,
                     miss_cost_weights=self._store.miss_cost_weights,
                     card_value_weights=self._store.card_value_weights,
                 )
-                pool_gdr_values[pid] = pool_gdr_val if pool_gdr_val is not None else 0.0
+                pool_gdr_values[pid] = pool_gdr_val
                 if pool_gdr_val is None:
-                    pool_success[pid] = False
+                    pool_success[pid] = None
+                    undefined_pools.append(pid)
                 elif checker.lower_is_better:
                     pool_success[pid] = pool_gdr_val <= checker.gdr_threshold
                 else:
                     pool_success[pid] = pool_gdr_val >= checker.gdr_threshold
+            if undefined_pools:
+                raise GDRUndefinedError(
+                    f'过程分析：逐池 GDR {gdr_key} 在 {len(undefined_pools)} 个池上未定义'
+                )
 
             traces.append(SampleTrace(
                 events=events_list,

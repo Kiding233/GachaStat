@@ -196,7 +196,8 @@ def test_truncate_permanent_banner_offset():
         pity_counter_init={},
     )
     # 永久池在退避点之前被截断；之后池保留
-    assert [b.id for b in truncated.banner.banners] == ['after']
+    # 2026-11-02（用户裁决 3A）：跨截断点的永久池保留（此前被丢弃）
+    assert [b.id for b in truncated.banner.banners] == ['perm', 'after']
 
 
 def test_truncate_permanent_pool_preserved_none():
@@ -387,7 +388,7 @@ def _all_fields_non_default() -> dict:
         'switch_allowed': False,
         'switch_resets_progress': False,
         'pools': ('pool_3.main',),
-        'deactivate_on_early_hit': True,
+        'retire_on_scope_draw': True,
         'depends_on': 'other',
         'max_triggers': 2,
         'reset': 'featured',
@@ -497,3 +498,41 @@ def test_truncated_env_soft_pity_is_not_identity():
     assert ssr_after > ssr_before, (
         f"截断路径的软保底恒等（SSR 卡集小计仍为 {ssr_after}）："
         f"`rarity_rank` 未随截断复制")
+
+
+def test_truncate_drops_pity_bound_to_removed_banner():
+    """2026-10-27：per-banner 定轨绑定被截掉的 banner 时，退避配置须裁掉该保底。
+
+    否则 PityEngine 会因「保底未匹配任何池」抛 ConfigError（per-banner 定轨是本轮推荐的
+    配置形态，退避路径必须可用）。
+    """
+    store = _make_store_with_3_pools()
+    store.pity.pities.append(PityDef(
+        name='epi_1', btype='targeted', scope='ssr', fate_threshold=1,
+        pools=('pool_1.main',)))
+    truncated = RetreatConfigBuilder.build(
+        original_store=store, from_pool_id='pool_2',
+        initial_resources={'draw_resource': 5000},
+        pity_counter_init={})
+    assert [p.name for p in truncated.pity.pities] == ['soft_pity'], \
+        [p.name for p in truncated.pity.pities]
+
+
+def test_truncate_drops_pity_whose_depends_on_was_cut():
+    """2026-10-27（B 面 F3）：depends_on 指向被裁保底时级联裁掉，避免引擎构造 ConfigError。"""
+    store = _make_store_with_3_pools()
+    store.pity.pities = [
+        PityDef(name='base_pity', btype='hard', scope='ssr', threshold=10,
+                pools=('pool_1.main',)),
+        PityDef(name='dep_pity', btype='soft_interval', scope='ssr',
+                soft_start=74, soft_end=90, depends_on='base_pity',
+                pools=('pool_3.main',)),
+    ]
+    truncated = RetreatConfigBuilder.build(
+        original_store=store, from_pool_id='pool_2',
+        initial_resources={'draw_resource': 5000},
+        pity_counter_init={})
+    # 依赖被裁 → 该条目自身也必须级联裁掉（否则引擎激活图构造失败）
+    assert truncated.pity.pities == [], [p.name for p in truncated.pity.pities]
+    from gacha_simulator.service.batch_simulator import SimulationEnvBuilder
+    SimulationEnvBuilder.from_config_store(truncated)

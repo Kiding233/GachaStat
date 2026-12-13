@@ -1,0 +1,2624 @@
+MAI MUUTTUNUTUL MILLOR ONE DI MINI 
+US009737819B2 
+( 12 ) United States Patent 
+Desanti et al . 
+( 10 ) Patent No . : 
+( 45 ) Date of Patent : 
+US 9 , 737 , 819 B2 
+Aug . 22 , 2017 
+( 54 ) SYSTEM AND METHOD FOR A 
+MULTI 
+- PRIZE MYSTERY BOX THAT 
+DYNAMICALLY CHANGES PROBABILITIES 
+TO ENSURE PAYOUT VALUE 
+5 , 964 , 660 A 
+6 , 142 , 472 A 
+6 , 190 , 225 B1 
+6 , 402 , 619 B1 
+6 , 561 , 904 B2 
+6 , 604 , 008 B2 
+6 , 745 , 236 B1 
+6 , 811 , 483 B1 
+10 / 1999 James 
+11 / 2000 Kliebisch 
+2 / 2001 Coleman 
+6 / 2002 Sato 
+5 / 2003 Locke 
+8 / 2003 Chudley 
+6 / 2004 Hawkins 
+11 / 2004 Webb 
+( Continued ) 
+( 71 ) Applicant : KABAM , INC . , San Francisco , CA 
+( US 
+) 
+FOREIGN PATENT DOCUMENTS 
+( 72 ) Inventors : Brian Desanti , San Bruno , CA ( US 
+) ; 
+Tim Ernst , Millbrae , CA ( US ) ; Travis 
+Hawk 
+, San Bruno , CA ( US ) ; Rick 
+Mendoza , Downey , CA ( US ) ; Peter 
+Im , San Bruno , CA ( US ) 
+KR 
+WO 
+1020130137431 
+12 / 2013 
+WO 02 / 26333 
+4 / 2002 
+( Continued ) 
+( 73 ) Assignee : Kabam , Inc . , San Francisco , CA ( US ) 
+?E 
+OTHER PUBLICATIONS 
+( * ) Notice : 
+Subject to any disclaimer , the term of this 
+patent is extended or adjusted under 35 
+U . S . C . 154 ( b ) by 234 days . 
+< http : / / lotro - wiki . com / index . php ? title = Quest : A _ Little _ Extra _ _ 
+Never _ Hurts _ - _ Part _ 2 & oldid = 399366 > , 
+< http : / / lotrowiki . com 
+index . php ? title = Getting _ Started & oldid = 349681 > . Links are to 
+used articles . ( 7 pgs ) Feb . 26 , 2014 . 
+( Continued ) 
+( 21 ) Appl . No . : 13 / 948 , 847 
+( 22 ) Filed : 
+Jul . 23 , 2013 
+( 65 ) 
+Prior Publication Data 
+US 2015 / 0031440 A1 
+Jan . 29 , 2015 
+Primary Examiner — Jay Liddle 
+Assistant Examiner — Alex F . R . P . Rada , II 
+( 74 ) Attorney , Agent , or Firm — Sheppard Mullin Richter 
+& Hampton LLP 
+( 57 ) 
+ABSTRACT 
+( 51 ) 
+Int . Ci . 
+A63F 13 / 00 
+( 2014 . 01 ) 
+A63F 13 / 822 
+( 2014 . 01 
+) 
+A63F 13 / 69 
+( 2014 . 01 ) 
+( 52 ) U . S . CI . 
+CPC . . . . . . . . . . . A63F 13 / 822 ( 2014 . 09 ) ; A63F 13 / 69 
+( 2014 . 09 ) 
+( 58 ) Field of Classification Search 
+CPC . . . . . . . . A63F 13 / 69 ; A63F 13 / 822 , A63F 13 / 00 
+See application file for complete search history . 
+( 56 ) 
+References Cited 
+U . S . PATENT DOCUMENTS 
+One aspect of the disclosure relates to a multi - prize mystery 
+box that dynamically changes probabilities to ensure payout 
+value in an online game . The multi - prize mystery box which 
+dynamically changes probabilities may provide the ability to 
+arrange multiple items in a mystery box . The probability of 
+acquiring an instance of the second item through Nth item 
+may be dynamically weighted based on the value of the first 
+item . 
+5 , 816 , 918 A 
+5 , 933 , 813 A 
+10 / 1998 Kelly 
+8 / 1999 Teicher 
+21 Claims , 11 Drawing Sheets 
+A 
+70 
+WELCOME TO THE VIRTUAL CONTAINER SECTION 
+OF THE VIRTUAL STORE 
+Please select a Virtual Container 
+Virtual 
+Container 
+90 
+Virtual 
+Container 
+92 
+Virtual 
+Container 
+Virtual 
+Container 
+Virtual 
+Container 
+98 
+Virtual 
+Container 
+100 
+96 
+US 9 , 737 , 819 B2 
+Page 2 
+( 56 ) 
+References Cited 
+U . S . PATENT DOCUMENTS 
+6 , 850 , 900 B1 
+2 / 2005 Hare 
+6 , 928 , 474 B2 
+8 / 2005 Venkatesan 
+7 , 076 , 453 B2 
+7 / 2006 Jammes 
+7 , 381 , 133 B2 
+6 / 2008 Thomas 
+7 , 533 , 336 B2 
+5 / 2009 Jaffe 
+7 , 660 , 740 B2 
+2 / 2010 Boone 
+7 , 682 , 239 B2 
+3 / 2010 Friedman et al . . . . . . . . . . . . . . . 463 / 16 
+7 , 785 , 188 B2 
+8 / 2010 Cannon 
+7 , 945 , 802 B2 
+5 / 2011 Hamilton , II 
+7 , 959 , 507 B2 
+6 / 2011 Cannon 
+8 , 010 , 404 B1 
+8 / 2011 Wu 
+8 , 016 , 668 B2 
+9 / 2011 Hardy 
+8 , 047 , 909 B2 
+11 / 2011 Walker 
+8 , 057 , 294 B2 
+11 / 2011 Pacey 
+8 , 157 , 635 B2 
+4 / 2012 Hardy 
+8 , 187 , 101 B2 
+5 / 2012 Herrmann 
+8 , 226 , 472 B2 
+7 / 2012 Van Luchene 
+8 , 239 , 487 B1 
+8 / 2012 Hoffman 
+8 , 272 , 956 B2 
+. 9 / 2012 Kelly 
+8 , 282 , 491 B2 
+10 / 2012 Auterio 
+8 , 287 , 383 B1 
+10 / 2012 Etter 
+8 , 287 , 384 B2 
+10 / 2012 Auterio 
+8 , 292 , 743 B1 
+10 / 2012 Etter 
+8 , 313 , 372 B2 
+11 / 2012 Naicker 
+8 , 317 , 601 B1 11 / 2012 Luciano , Jr . 
+8 , 332 , 260 B1 
+12 / 2012 Mysen 
+8 , 348 , 716 B2 
+1 / 2013 Ganz 
+8 , 348 , 767 B2 
+1 / 2013 Mahajan 
+8 , 360 , 858 B2 
+1 / 2013 LaRocca 
+8 , 360 , 867 B2 
+1 / 2013 VanLuchene 
+8 , 366 , 544 B2 
+2 / 2013 Walker 
+8 , 371 , 925 B2 
+2 / 2013 Bonney 
+8 , 376 , 826 B2 
+2 / 2013 Katz et al . 
+463 / 16 
+8 , 401 , 913 B2 
+3 / 2013 Alivandi 
+8 , 439 , 759 B1 
+5 / 2013 Mello 
+8 , 512 , 150 B2 
+8 / 2013 Herrmann 
+8 , 636 , 591 B1 
+1 / 2014 Hawk 
+8 , 696 , 428 B1 
+4 / 2014 Post 
+8 , 715 , 068 B2 
+5 / 2014 Arnone 
+8 , 777 , 754 B1 
+7 / 2014 Santini 
+8 , 790 , 185 B1 . 
+7 / 2014 Caldarone 
+8 , 821 , 260 B1 
+9 / 2014 DeSanti 
+8 , 851 , 978 B1 
+10 / 2014 Koh 
+8 , 920 , 243 B1 
+12 / 2014 Curtis 
+8 , 961 , 319 B1 
+2 / 2015 Pieron 
+8 , 968 , 067 B1 
+3 / 2015 Curtis 
+9 , 138 , 639 B1 
+9 / 2015 Ernst 
+9 , 257 , 007 B2 
+2 / 2016 Santini 
+2002 / 0059397 A1 
+5 / 2002 Feola 
+2002 / 0072412 A1 
+6 / 2002 Young 
+2002 / 0095327 AL 
+7 / 2002 Zumel 
+2002 / 0151351 Al 
+10 / 2002 Baerlocher 
+2002 / 0165794 A1 * 11 / 2002 Ishihara 
+G06Q 10 / 087 
+705 / 27 . 1 
+2003 / 0027619 A1 
+2 / 2003 Nicastro 
+2003 / 0032476 A1 
+2 / 2003 Walker 
+2003 / 0102625 AL 
+6 / 2003 Katz et al . 
+273 / 138 . 1 
+2003 / 0109301 A1 
+6 / 2003 Chudley 
+2003 / 0157978 AL 
+8 / 2003 Englman 
+2003 / 0174178 AL 
+9 / 2003 Hodges 
+2003 / 0216167 A1 11 / 2003 Gauselmann 
+2004 / 0002387 A1 * 
+1 / 2004 Grady 
+A63F 1 / 18 
+463 / 43 
+2004 / 0068451 AL 
+4 / 2004 Lenk 
+2004 / 0215524 Al 
+10 / 2004 Parkyn 
+2004 / 0224745 AL 
+11 / 2004 Bregenzer 
+2004 / 0267611 A1 
+12 / 2004 Hoerenz 
+2005 / 0096117 A1 
+5 / 2005 Katz 
+2005 / 0114223 A1 
+5 / 2005 Schneider 
+2005 / 0165686 Al 
+7 / 2005 Zack 
+2005 / 0192087 Al 
+9 / 2005 Friedman 
+2005 / 0209008 A 
+9 / 2005 Shimizu 
+2005 / 0227751 A1 
+10 / 2005 Zanelli 
+2005 / 0255914 Al 
+11 / 2005 McHale 
+2005 / 0277474 Al 12 / 2005 Barry 
+2006 / 0030407 Al 
+2006 / 0063587 A1 
+2006 / 0116196 A1 
+2006 / 0155597 A1 
+2006 / 0200370 A1 
+2006 / 0287029 Al 
+2007 / 0077988 Al 
+2007 / 0129139 AL 
+2007 / 0281285 AL 
+2008 / 0009344 Al 
+2008 / 0032787 Al 
+2008 / 0058092 A1 
+2008 / 0113706 Al 
+2008 / 0113815 Al 
+2008 / 0124353 A1 
+2008 / 0154798 A1 
+2008 / 0176625 A1 
+2008 / 0194318 A1 
+2008 / 0207306 Al 
+2008 / 02 14295 Al 
+2008 / 0227525 A1 
+2008 / 0234043 A1 
+2008 / 0248867 A1 
+2008 / 0275786 A1 
+2008 / 0300045 AL 
+2008 / 0318668 A1 
+2009 / 0011812 A1 
+2009 / 0017886 Al 
+2009 / 0036199 A1 
+2009 / 0048918 A1 
+2009 / 0061982 A1 
+2009 / 0124353 Al 
+2009 / 0204907 Al 
+2009 / 02 10301 Al 
+2009 / 0234710 A1 
+2010 / 0004048 A1 
+2010 / 0035689 A1 
+2010 / 0041472 Al 
+2010 / 0041481 A1 
+2010 / 0050088 A1 
+2010 / 0094841 A1 
+2010 / 0174593 Al 
+2010 / 0198653 Al 
+2010 / 0227675 A1 
+2010 / 0228606 A1 
+2010 / 0240444 A1 
+2010 / 0241491 A1 
+2010 / 0241492 A1 
+2011 / 0092271 A1 
+2011 / 0092273 A1 
+2011 / 0113353 A1 
+2011 / 0118002 A1 
+2011 / 0145040 A1 
+2011 / 0151957 Al 
+2011 / 02 18033 A1 
+2011 / 0263324 A1 
+2011 / 0275438 A9 
+2011 / 0281638 A1 
+2011 / 0282764 A1 
+2011 
+/ 0300923 Al 
+2011 / 0319152 Al 
+2012 / 0011002 A1 
+2012 / 0034973 A1 
+2012 / 0040743 A1 
+2012 / 0040761 A1 
+2012 / 0042282 A1 
+2012 / 0047002 A1 
+2012 / 0059730 Al 
+2012 / 0094743 Al 
+2012 / 0101886 A1 
+2012 / 0108306 A1 
+2012 / 0109785 A1 
+2012 / 0115593 A1 
+2012 / 0122589 Al 
+2012 / 0129590 A1 
+2012 / 0130856 A1 
+2012 / 0142429 A1 
+2012 / 0157193 A1 
+2012 / 0166380 A1 
+2 / 2006 Thayer 
+3 / 2006 Manzo 
+6 / 2006 Vancura 
+7 / 2006 Gleason 
+9 / 2006 Ratliff 
+12 / 2006 Yoshinobu 
+4 / 2007 Friedman 
+6 / 2007 Nguyen 
+12 / 2007 Jayaweera 
+1 / 2008 Graham 
+2 / 2008 Low 
+3 / 2008 Schwartz 
+5 / 2008 OHalloran 
+5 / 2008 Weingardt 
+5 / 2008 Brodeur 
+6 / 2008 Valz 
+7 / 2008 Kelly 
+8 / 2008 Kralicky 
+8 / 2008 Higbie 
+9 / 2008 Dabrowski 
+9 / 2008 Kelly 
+9 / 2008 McCaskey 
+10 / 2008 Englman 
+11 / 2008 Gluck 
+12 / 2008 Ratcliff 
+12 / 2008 Ching 
+1 / 2009 Katz 
+1 / 2009 McGucken 
+2 / 2009 Myus 
+2 / 2009 Dawson 
+3 / 2009 Brito 
+5 / 2009 Collette 
+8 / 2009 Finn 
+8 / 2009 Porter 
+9 / 2009 Belgaied Hassine 
+1 / 2010 Brito 
+2 / 2010 Altshuler 
+2 / 2010 Gagner 
+2 / 2010 Smedley 
+2 / 2010 Neustaedter 
+4 / 2010 Bardwil 
+7 / 2010 Cao 
+8 / 2010 Bromenshenkel 
+9 / 2010 Luxton 
+9 / 2010 Walker 
+9 / 2010 Friedman 
+9 / 2010 Eglen 
+9 / 2010 Eglen et al . . . . . . . . . . . . . . . . 
+4 / 2011 Nguyen 
+4 / 2011 Cerbini 
+5 / 2011 Koh 
+5 / 2011 Aoki 
+6 / 2011 Zahn 
+6 / 2011 Falciglia 
+9 / 2011 Englman 
+10 / 2011 Ganetakos 
+11 / 2011 Hardy 
+11 / 2011 Bansi 
+11 / 2011 Borst 
+12 / 2011 Van Luchene 
+12 / 2011 Ross 
+1 / 2012 Crowe 
+2 / 2012 Frank 
+2 / 2012 Auterio 
+2 / 2012 Auterio 
+2 / 2012 Wong 
+2 / 2012 Patel 
+3 / 2012 Jensen 
+4 / 2012 Odom 
+4 / 2012 Subramanian 
+5 / 2012 Munsell 
+5 / 2012 Karlsson 
+5 / 2012 Vann 
+5 / 2012 Kelly 
+5 / 2012 Morrisroe 
+5 / 2012 Petri 
+6 / 2012 Muller 
+6 / 2012 Arezina et al . 
+6 / 2012 Sridharan 
+705 / 10 
+unohtubkilailuihinul 
+. . . . . . . . . . . . . . . . 
+. . . . . . . . . . 
+463 / 25 
+US 9 , 737 , 819 B2 
+Page 3 
+( 56 ) 
+References Cited 
+OTHER PUBLICATIONS 
+U . S . PATENT DOCUMENTS 
+463 / 25 
+463 / 16 
+2012 / 0178515 A1 
+7 / 2012 Adams 
+2012 / 0178529 Al 
+7 / 2012 Collard 
+2012 / 0197874 Al 
+8 / 2012 Zatkin 
+2012 / 0202570 A1 
+8 / 2012 Schwartz 
+2012 / 0203669 Al 
+8 / 2012 Borsch 
+2012 / 0215667 Al 
+8 / 2012 Ganz 
+2012 / 0221430 A1 
+8 / 2012 Naghmouchi 
+2012 / 0231891 Al 
+9 / 2012 Watkins 
+2012 / 0244945 Al 
+9 / 2012 Kolo 
+2012 / 0244950 Al 
+9 / 2012 Braun 
+2012 / 0245988 Al 
+9 / 2012 Pace 
+2012 / 0289315 AL 
+11 / 2012 Van Luchene 
+2012 / 0289330 A111 
+/ 2012 Leydon 
+2012 / 0289346 A111 
+/ 2012 VanLuchene 
+2012 / 0295699 AL 
+11 / 2012 Reiche 
+2012 / 0296716 AL 
+11 / 2012 Barbeau 
+2012 / 0302329 A1 
+11 / 2012 Katz et al . 
+2012 / 0309504 Al 12 / 2012 Isozaki 
+2012 / 0311504 Al 
+12 / 2012 van Os 
+2013 / 0005437 A1 
+1 / 2013 Bethke 
+2013 / 0005466 Al 
+1 / 2013 Mahajan 
+2013 / 0005473 A1 
+1 / 2013 Bethke 
+2013 / 0005475 A 
+1 / 2013 Mahajan 
+2013 / 0005480 A1 
+1 / 2013 Bethke 
+2013 / 0006736 Al 
+1 / 2013 Bethke 
+2013 / 0012304 A1 
+1 / 2013 Cartwright 
+2013 / 0013459 Al 
+1 / 2013 Kerr 
+2013 / 0072278 A1 
+3 / 2013 Salazar et al . . . . . . . . . . . . . . 
+2013 / 0079087 A1 
+3 / 2013 Brosnan 
+2013 / 0090173 A1 
+4 / 2013 Kislyi 
+2013 / 0095914 Al 
+4 / 2013 Allen 
+2013 / 0124361 Al 
+5 / 2013 Bryson 
+2013 / 0173393 Al 
+7 / 2013 Calman 
+2013 / 0210511 A1 
+8 / 2013 LaRocca 
+2013 / 0217489 AL 
+8 / 2013 Bendayan 
+2013 / 0226733 A1 
+8 / 2013 Evans 
+2013 / 0244767 A1 
+9 / 2013 Barclay 
+2013 / 0288757 Al 
+10 / 2013 Guthridge 
+2013 / 0290147 AL 
+10 / 2013 Chandra 
+2013 / 0303726 A1 
+11 / 2013 Mozzarelli 
+2013 / 0310164 A1 11 / 2013 Walker 
+2014 / 0004884 AL 
+1 / 2014 Chang 
+2014 / 0033262 A1 
+1 / 2014 Anders 
+2014 / 0038679 A1 
+2 / 2014 Snow 
+2014 / 0067526 A1 
+3 / 2014 Raju 
+2014 / 0067544 Al 
+3 / 2014 Klish 
+2014 / 0073436 Al 
+3 / 2014 Takagi 
+2014 / 0087864 AL 
+3 / 2014 Togashi 
+2014 / 0089048 AL 
+3 / 2014 Bruich 
+2014 / 0100020 A1 
+4 / 2014 Carroll 
+2014 / 0106858 A1 
+4 / 2014 Constable 
+2014 / 0128137 A1 
+5 / 2014 Balise 
+2014 / 0157314 Al 
+6 / 2014 Roberts 
+2014 / 0206452 A1 
+7 / 2014 Bambino 
+2014 / 0243072 Al 
+8 / 2014 Santini 
+2014 / 0274359 AL 
+9 / 2014 Helava 
+2014 / 0295958 A1 
+10 / 2014 Shono 
+2014 / 0315616 Al 
+10 / 2014 Avin 
+2014 / 0329585 AL 
+11 / 2014 Santini 
+2014 / 0337259 Al 
+11 / 2014 Lamb 
+2015 / 0011286 AL 
+1 / 2015 Kim 
+2015 / 0019349 Al 
+1 / 2015 Milley 
+2015 / 0087378 AL 
+3 / 2015 Louie 
+2015 / 0306494 Al 
+10 / 2015 Pieron 
+2015 / 0335995 AL 
+11 / 2015 McLellan 
+2015 / 0352436 A1 
+12 / 2015 Pieron 
+“ Quest item — WWWiki — Your guide to the World of Warcraft ” , 
+printed from http : / / www . wowwiki . com / Quest _ ltem , Retrieved on 
+Apr . 16 , 2014 , 1 page . 
+“ Behavioural Analytics 
+& 
+Campaigning " , 
+http : / / lotaris . com / 
+behavioural _ analytics _ and . _ Campaigning . htm , screenshot access 
+date May 24 , 2012 2 : 21 PM , 1 page . 
+“ Building Structures ” . War2 . warcraft . org . Online . Accessed via the 
+Internet . Accessed Aug . 9 , 2014 . < URL : http : / / war2 . warcraft . org 
+strategy / verybasics / building . shtml > , 3 pages . 
+“ Cataclysm Guide : Guild Advancement - Wowhead ” , http : / / www . 
+wowhead . com / guide = cataclysm & guilds , printed Dec . 5 , 2013 , 4 
+pages . 
+“ Clash of Clans ” . Wikipedia . org . Online . Accessed via the Internet . 
+Accessed Aug . 9 , 2014 . < URL : http : / / en . wikipedia . org / wiki / Clash 
+of Clans > , 3 pages . 
+“ Digital River World Payments and Lotaris Partner to Extend 
+Mobile Application Licensing and Monetization capabilities to 
+Software Publishers ” , Business Wire Press Release , http : / / www . 
+marketwatch . com / story / digital - river - world - payments - and 
+lotaris . . . , posted San Francisco , Mar . 27 , 2012 ( Business Wire ) , 
+8 : 30 a . m . EDT 
+, printed May 24 , 2012 2 : 32 PM , 3 pages . 
+“ Digital River World Payments and Lotaris Partner to Extend 
+Mobile Application Licensing and Monetization capabilities to 
+Software Publishers ” , Lotaris Press Release , http : / / www . lotaris . 
+com / digital _ river _ world _ payments _ and _ lotaris _ partne . . . , 
+posted Tuesday , Mar . 27 , 2012 , screenshop access date May 24 , 
+2012 , 2 : 19 PM , 1 page . 
+“ Gem calculation formulas ” , forum . supercell . net . Online . Accessed 
+via the Internet . Accessed Aug . 9 , 2014 . < URL : http : / / forum . 
+supercell . net / showthread . php / 23028 - Gem - calculation - formulas > , 3 
+pages . 
+“ Guild Housing System — FlyFF Wiki ” , http : / / flyff - wiki . gpotato 
+com / wiki / Guild _ Housing System , printed Dec . 5 , 2013 , 5 pages . 
+“ How Town Hall to Level 4 ” . Forum . supercell . net . Online . Jan . 31 , 
+2013 . Accessed via the Internet . Accessed Feb . 21 , 2015 . 
+URL : http : / / forum . supercell . net / showthread . php / 15052 - How 
+Town - Hall - to - Level - 4 , 2 pages . 
+“ I don ' t have enough resources / builders to upgrade anything in my 
+village , what can I do ? " gamesupport . supercell . net . Online . 
+Accessed via the Internet . Accessed Aug . 9 , 2014 . < URL : https : / / 
+gamesupport . supercell . net / hc / en - us / articles / 42 1482 - I - don - t - have 
+enough - resources - builders - to - upgrade - anything - in - my - village 
+what - can - I - do - > , Apr . 23 , 2014 , 9 pages . 
+“ Kabam Community Forums > Kingdoms of Camelot > Kingdoms 
+of Camelot Open Discussion > Open Discussion : Tournament of 
+Might Prizes / Main Discussion thread ” , printed from http : / / com 
+munity . kabam . com / forums / archive / index . php / t - 43273 . html 
+, Oct . 
+24 , 2011 , 23 pages . 
+“ Lotro - Wiki . com ” ( evidence in regards to “ Lord of the Rings Oline " 
+MMORPG game ) , latest Dec . 22 , 2011 , http : / / lotro - wiki . com / index . 
+php / Main _ Page ) ( hereinafter referred to as Lotro > , http : / / lotro 
+wiki 
+. com / index . php ? title = LOTRO _ Store & oldid = 396550 , 
+http : / / 
+lotro - wiki . com / index . php ? title = Quest : 
+A _ Little _ Extra _ Never _ 
+Hurts _ - - _ Part _ 1 & oldid = 399597 , 
+http : / / lotro - wiki . com / index . 
+php ? title = Quest : 
+A _ Little _ Extra _ Never _ Hurts _ - _ Part _ 2 
+& oldid = 399366 , 
+http : / / lotro - wiki . com / index . php ? title = Getting 
+Started & oldid = 349681 , Links are to used articles . 
+“ Lotro - Wiki . com ” ( evidence in regards to “ Lord of the Rings Oline ” 
+MMORPG game 
+) , latest Dec . 22 , 2011 , < http : / / lotrowiki . com / index . 
+php / Main _ Page ) ( hereinafter 
+referred 
+to 
+as Lotro > , < http : / / 
+lotrowiki . com / index . php ? title = LOTRO _ Store & oldid = 396550 > , 
+< http : / / lotrowiki . com / index . php ? title = Ouest : A _ Little _ Extra _ _ 
+Never _ Hurts _ - - _ Part _ 1 & oldid = 399597 > ( 28 pgs ) . 
+“ Rest — WWWiki — Your guide to the World of Warcraft ” , printed 
+from http : / / www . wowwiki . com / Rest , May 19 , 2014 , 2 pages . 
+“ Warcraft II : Tides of Darkness ” . Wikipedia . org . Online . Accessed 
+via the Internet . Accessed Aug . 9 , 2014 . < URL : http : / / en . wikipedia . 
+org / wiki / Warcraft _ 11 : _ Tides _ of _ Darkness > , 10 pages . 
+FOREIGN PATENT DOCUMENTS 
+Wo 
+WO 
+WO 
+WO 
+WO 
+wo 
+2013013281 
+2013116904 
+2015013373 
+2015168187 
+2015179450 
+2015196105 
+1 / 2013 
+1 / 2013 
+1 / 2015 
+11 
+/ 2015 
+11 / 2015 
+12 / 2015 
+US 9 , 737 , 819 B2 
+Page 4 
+( 56 ) 
+References Cited 
+OTHER PUBLICATIONS 
+City Coins . Cityville Wikia . Online . Accessed via the Internet . 
+Accessed Aug . 9 , 2014 . < URL 
+: http : / / cityville . wikia . com / wiki 
+/ 
+City _ Coins > , 2 pages . 
+Diablo 2 , Blizzard Entertainment , Mar . 23 , 2009 , manual and online 
+website , http : / / web . archive . Org / web / 20090323171356 / http : / / clas 
+sic . battle . net / diablo 2exp / items 
+/ basics . shtml , 51 pages . 
+Dreamslayer ' s Enchanting and Upgrading GuideWith Pictures : D 
+and Explanations , URL : forums . elswordonline . com / Topic5673 . 
+aspx [ Retrieved Feb . 21 , 2013 ] , 10 pages . 
+Elsword , Dec . 27 , 2007 , KOG Studios , Guide posted Mar . 17 , 2011 , 
+http : / / forums . elswordonline . com / topic5673 . aspx , 
+http : / / en . 
+wikipedia . org / wiki / Elsword , 16 pages . 
+Elsword — Wikipedia , the free encyclopedia , URL : en . wikipedia . 
+org / wiki / Elsword [ Retrieved Feb . 21 , 2013 ] , 6 pages . 
+Frisky Mongoose “ Happy Island Updates ” , available Jun . 12 , 2012 
+from 
+https : / / web . archive . org / web / 20120612004417 / http : / / 
+friskymongoose . com / happy - island - updates - new - attractions - deco 
+rations - and - limited - edition - item - bundles / , 7 pages . 
+Gaia “ Black Friday Bundle ” available on Nov . 23 , 2011 , from 
+http : / / www . gaiaonline . com / forum / community - announcements / 
+black - friday - big - bundles - rare - items / t . 761279337 , 5 pages . 
+Gem System 
+Street Fighter X Tekken , http : / / www . streetfighter . 
+com / us / sfxtk / features / gem - system , printed Nov . 6 , 2012 , 6 pages . 
+Hamari , Juho , " Game Design as Marketing : How Game Mechanics 
+Create Demand for Virtual Goods ” , available on vol . 5 , Issue 1 , 
+2010 , retrieved from Int . Journal of Business Science and Applied 
+Management - http : / / www . business - and - management . org / library / 
+2010 / 5 _ 1 - 14 - 29 - Hamari , Lehdonvirta . pdf , on May 26 , 2015 , 16 
+pages . 
+Katkoff , Michail , “ Clash of Clans — the Winning Formula ” , Sep . 16 , 
+2012 , retrieved from Internet on Sep . 30 , 2015 from URL ( http : / / 
+www . deconstructoroffun . com / 2012 / 09 / clash - of - clans - winning - for 
+mula . html 
+> , 13 pages . 
+MapleStory , Internet guide : http : / / maplestory . nexon . net / guides / 
+game - play / systems / 00F1k / , 
+http : / / maplestory . nexon . net / guides / 
+game - play / systems / 00Fik , 
+http : / / maplestory . nexon . net / guides / 
+game - play / systems / 00ffv , Sep . 28 , 2012 , 12 pages . 
+MapleStory — Guides Equipment Upgrading 101 : Enhancements , 
+URL : 
+maplestory . nexon . net / guides / game - play / systems / OOFIk ; 
+[ Retrieved Jun . 24 , 2013 ] 3 pages . 
+MapleStory — Guides Equipment Upgrading 101 : Potentials , 
+URL : 
+maplestory . nexon . net / guides / game 
+- play / systems / O0Flk / 
+[ Retrieved Jun . 24 , 2013 ] , 5 pages . 
+MapleStory - Guides Equipment Upgrading 101 : Scrolls , URL : 
+maplestory . nexon . net / guides / game - play / systems / OOFFV / # mitigat 
+ing [ Retrieved Jun . 24 , 2013 ] , 4 pages . 
+MMO Site “ Rose Online Launches the Newest in Game Feature ” ; 
+available Aug . 11 , 2011 from 
+https : / / web . archive . org / web / 
+20110811231226 / http : / / news . mmosite . com / content / 2011 - 06 - 21 
+/ 
+rose _ online _ launches _ the _ newest _ in _ game _ feature . 1 . shtml , 3 
+pages 
+Ozeagle , “ What happens if . . . answers about account types ” on 
+Lotro 
+forum , 
+Jan . 
+18 , 2011 , < https : / / www . lotro . com / forums / 
+showthread . php ? 377885 - What - happens - if - answers - about - the - ac 
+count - types > ( 16 pgs ) . 
+Path of Exile , Internet posting : http : / / web . archive . org / web / 
+20120606004658 / http : / / www . pathofexile . com / forum / view - thread / 
+12056 , Nov . 16 , 2011 , 52 pages . 
+Path of ExileForum - Beta General Discussion — Unique Items 
+Compendium 60 / 71 URL : web . archive . org / web / 20120608004658 / 
+http : / / www . pathofexile . com / forum / view - thread / 12056 
+[ Retrieved 
+Jun . 24 , 2013 ] , 52 pages . 
+Profession — WWWiki — Your guide to the World of Warcraft , 
+URL : http : / / www . wowwiki . com / Profession , printed Nov . 6 , 2012 , 8 
+pages . 
+Super Mario Bros . 3 , NES Gameplay , http : / / www . youtube . com / 
+watch ? v = 82TL - Acm4ts , 1 page . 
+Super Mario Bros . 3 , Strategy Wiki , the video game walkthrough 
+and strategy guide , http : / / strategywiki . org / wiki / Super _ Mario _ _ 
+Bros . _ 3 , 4 pages . 
+Super Mario Bros . 3 Review , Nintendo for NES , Feb . 1990 , pp . 1 - 4 . 
+TFF Challenge — UC Davis , http : / / tffchallenge . com / team / uc - davis ) , 
+printed Jan . 15 , 2014 , 12 pages 
+TFWiki " teamfortress wiki ” available Nov . 5 , 2011 retrieved from 
+https : / / web . archive . org / web / 20111105044256 / http : / / wiki . 
+teamfortress . com / wiki 
+/ Loadout , 4 pages . 
+The Arreat Summit - Items 
+: Basic Item Information , URL : web . 
+archive . org / web / 20090323171356 / http : / / classic . battle . net / 
+diablo2 exp / items / basics . shtml [ Retrieved Feb . 21 , 2013 ] , 3 pages . 
+UBC , “ Theory of Auctions ” available on Mar 
+. 24 , 2012 from 
+https : / / web . archive . org / web / 20120324204610 / http : / montoya . econ . 
+ubc . ca / Econ522 / auctions . pdf , slide 5 , Para . 1 . 3 , 19 pages . 
+Wiki “ Gaia online " , available on Sep . 9 , 2011 , https : / / web . archive . 
+org / web / 20110927210155 / http : / / en . wikipedia . org / wiki / Gaia _ On 
+line , 8 pages . 
+“ Treasure Chest Game 
+” written by Zelda Wiki , the Zelda encyclo 
+pedia ; published on or before Oct . 17 , 2012 ; accessible andprinted 
+from URL < http : / / web . archive . org / web / 20121017085058 / http : / / 
+zeldawiki . org / Treasure _ Chest _ Game > , 4 pages . 
+* cited by examiner 
+U . S . Patent 
+Aug . 22 , 2017 
+Sheet 1 of 11 
+US 9 , 737 , 819 B2 
+Server ( s ) 12 
+Processor ( s ) 16 
+Game Module 
+COM 
+Client Computing Platform ( s ) 
+14 
+Store Module 
+Probability Module 
+22 
+Distribution Determination Module 
+24 
+Network Module 
+26 
+External Resource ( s ) 
+L 
+LLLLLLLLLL 
+Electronic Storage 
+FIG . 1 
+2012 
+dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd 
+89 
+uopinquisid 
+?V 
+! 
+W12180 
+ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd 
+96 
+s?liqeqold 
+uieigo 
+9 
+Sj?YO 
+puesald 
+wwwmmmmmmmmmmm 
+79 
+aqueisu 
+ainoax 
+t? 
+618?ZEL 
+6 
+SN 
+II 
+JO 
+7 
+f??YS 
+LIOT 
+‘ 
+77 
+8ny 
+JU?d 
+' 
+S 
+n 
+U . S . Patent 
+Aug . 22 , 2017 
+Sheet 3 of 11 
+US 9 , 737 , 819 B2 
+wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww 
+WELCOME TO THE VIRTUAL CONTAINER SECTION 
+OF THE VIRTUAL STORE 
+Please select a Virtual Container 
+Virtual 
+Container 
+Virtual 
+Container 
+92 
+Virtual 
+Container 
+90 
+94 
+UUUUUUUUUUUUUUUUUUUUUUUUU 
+www 
+mm 
+Virtual 
+Container 
+96 
+Virtual 
+Container 
+Virtual 
+Container 
+100 
+98 
+FIG . 3A 
+U . S . Patent 
+Aug . 22 , 2017 
+Sheet 4 of 11 
+US 9 , 737 , 819 B2 
+se 70 
+WELCOME TO THE VIRTUAL CONTAINER SECTION 
+OF THE VIRTUAL STORE 
+Ñ 
+Virtual Container 92 ( Purchase Price : 180 Gems 
+) 
+Upon activating this container , you may receive one or 
+more virtual items . 
+Virtual 
+Container 
+Virtual 
+Container 
+92 
+Virtual 
+Container 
+94 
+90 
+99999999999999999999999999999999 
+OOOOOOOOOOOOOOOO 
+wwwwwwwwwwwwwww 
+Virtual 
+Container 
+Virtual 
+Container 
+Virtual 
+Container 
+100 
+96 
+98 
+FIG . 3B 
+U . S . Patent 
+Aug . 22 , 2017 
+Sheet 5 of 11 
+US 9 , 737 , 819 B2 
+70 
+MAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA 
+WELCOME TO THE VIRTUAL CONTAINER SECTION 
+OF THE VIRTUAL STORE 
+Virtual Container 98 ( Purchase Price : 250 Gems 
+) 
+w 
+Virtual 
+Container 
+90 
+Virtual 
+Container 
+vwevw 
+Virtual 
+Container 
+94 
+W 
+92 
+wwwmmmmmmmm 
+Virtual 
+Container 
+96 
+Virtual 
+Container 
+Virtual 
+Container 
+100 
+WWWWWWWW 
+98 
+FIG . 3C 
+U . S . Patent 
+Aug . 22 , 2017 
+Sheet 6 of 11 
+US 9 , 737 , 819 B2 
+70 
+WELCOME TO THE VIRTUAL CONTAINER SECTION 
+OF THE VIRTUAL STORE 
+Virtual Container 98 ( Purchase Price : 250 Gems 
+) 
+Congratulations ! 
+You have selected Virtual Container 98 . 
+Please select 3 of the 6 items . 
+3 
+Item 
+1 
+102 
+Item 2 
+104 
+Item 
+106 
+w 
+* 
+* 
+* 
+* 
+* 
+* 
+* 
+* 
+* 
+* 
+* 
+* 
+Item 4 
+108 
+Item 5 
+110 
+Item 6 
+112 
++ 
+78 
+78 
+* 
+* 
+* 
+* 
+* 
+* 
+* 
+* 
+* 
+* 
+* 
+* 
+* 
+FIG . 3D 
+U . S . Patent 
+Aug . 22 , 2017 
+Sheet 7 of 11 
+US 9 , 737 , 819 B2 
+- 
+70 
+WELCOME TO THE VIRTUAL CONTAINER SECTION 
+OF THE VIRTUAL STORE 
+Virtual Container 98 ( Purchase Price : 250 Gems 
+) 
+Congratulations ! 
+You have selected Virtual Container 98 . 
+Please select 2 of the 6 items . 
+Item 1 
+102 
+Item 
+2 
+104 
+Item 
+3 
+106 7 
+* 
+* 
+* 
+* 
+* 
+Item 4 
+108 
+Item 5 
+110 
+* 
++ 
+80 
+* 
+* 
+W 
+FIG . 3E 
+U . S . Patent 
+Aug . 22 , 2017 
+Sheet 8 of 11 
+US 9 , 737 , 819 B2 
+comes 70 
+WELCOME TO THE VIRTUAL CONTAINER SECTION 
+OF THE VIRTUAL STORE 
+Virtual Container 98 ( Purchase Price : 250 Gems ) 
+Congratulations ! 
+You have selected Virtual Container 98 . 
+Please select 1 of the 6 items . 
+82 
+OOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOOS 
+Item 1 
+102 
+Item 3 
+106 
+Loo . 
+. 
+. . . . . . . . . . . . . . . . . . . . . . . . . . 
+Item 4 
+108 
+Item 5 
+110 
+FIG . 3F 
+U . S . Patent 
+Aug . 22 , 2017 
+Sheet 9 of 11 
+US 9 , 737 , 819 B2 
+OL 
+WELCOME TO THE VIRTUAL CONTAINER SECTION 
+OF THE VIRTUAL STORE 
+Virtual Container 98 ( Purchase Price : 250 Gems ) 
+VYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYY 
+84 
+* 
+* 
+* 
+* 
+* 
+* 
+* 
+* 
+* 
+* 
+* 
+* 
+* 
+* 
+* 
+* 
+* 
+* 
+* 
+* 
+* 
+* 
+* 
+* 
+* 
+M 
+Item 3 
+106 
+wwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwwww 
+Item 5 
+Item 4 
+108 
+110 
+FIG . 3G 
+U . S . Patent 
+Aug . 22 , 2017 
+Sheet 10 of 11 
+US 9 , 737 , 819 B2 
+200 
+TAI 
+Items 
+Items 
+* 
+* 
+* 
+Shop 
+Shop 
+My Items 
+My Items 
+202 - 
+MISC . 
+SPEED UP 
+COMBAT 
+RESOURCES 
+CHEST 
+Www 
+0 . 00RODDODD 
+. O . O . OOOOO 
+Owned : 4 
+Item 1 
+. . . . . . . . . . . . 
+. . . . . . . . 
+. . . . 
+. . . . . . . 
+tttttt 
+USE 
+w 
+Owned : 0 
+YYYYYYYYYYYYYYYYYYYY 
+Item 2 
+BUY 
+wwww 
+Owned : 0 
+Item 3 
+wwwwwwwwwwwwwwwwwwwwwwwwww 
+BUY 
+w 
+????????????????????????????????????????????????????????????????????? 
+Owned : 25 
+2043 
+Item 4 
+wwwwwwww 
+USE 
+FIG . 4 
+U . S . Patent 
+Aug . 22 , 2017 
+Sheet 11 of 11 
+US 9 , 737 , 819 B2 
+meron 300 
+Sir Kevin 
+Level 30 Might : 48232 1 Lothian City 
+448 
+448 
+Get Gems 
+Lothian City 
+( 30 , 6091 
+| 
+whakamamahama mama mama mamamahala mama mama mama mama mamamahala naman tanamamanmaram Mammomnomatopoietimolatorer 
+0228m 
+5 . 10m 
+2 6 . 15m 
+4 . 88m 
+34 . 3m 
+11 
+XXXXXX 
+N 
+* 
+444444444 
+wwwwwwwwww 
+itere 
+L 
+ws 
+* 
+* 
+* 
+* 
+Thomas 
+* 
+* * 
+rekoaren 
+entration 
+1 woon Xoooo 
+March 
+Main 
+Building 
+wwwwwwwwwwwwwwwwwwwwww 
+Speed Up 
+Barracks ( LV . 3 ) 2m34s 
+© Sir Kevin : Ready for tonight ? 8 : 33 
+? Chuck SIEGEN 8 : 33 
+sta 
+Q : 
+I 
+e 
+Items 
+Mail 
+Chance 
+Quests 
+Alliance 
+FIG . 5 
+302 
+US 9 , 737 , 819 B2 
+SYSTEM AND METHOD FOR A 
+The first virtual container may be associated with a first set 
+MULTI 
+- PRIZE MYSTERY BOX THAT 
+of potential items and / or any other items . The first set of 
+DYNAMICALLY CHANGES PROBABILITIES 
+potential items may include a first potential item and a 
+TO ENSURE PAYOUT VALUE 
+second potential item and / or any other potential items . In 
+5 some implementations , the “ inventory ” of virtual items may 
+FIELD 
+include virtual containers . As an example , virtual containers 
+may include boxes , chests , bundles , packages , or other items 
+The disclosure relates to a multi - prize mystery box that 
+that at least “ appear " to store or contain one or more virtual 
+dynamically changes probabilities to ensure payout value in 
+items . Activation of a container instance of a virtual con 
+an online game . 
+tainer may include " opening , " " unwrapping , " " turning on , " 
+or other action perform with respect to the container instance 
+BACKGROUND 
+by a user to obtain or for a chance to obtain one or more 
+virtual items 
+. Potential items may be any virtual item the 
+In various online games , players pay to purchase mystery 
+boxes for in - game use . The mystery boxes may have mul 
+- 15 user has the probability of acquiring through a virtual 
+tiple unrevealed virtual items that are worth different 
+container . 
+amounts of virtual currency and / or real currency . Upon 
+A probability module may be configured to obtain prob 
+purchase of the mystery box , the virtual items are revealed 
+abilities associated with the individual potential virtual items 
+to the player . Sometimes a player may receive a mystery box 
+for container instances of the virtual containers purchased by 
+with multiple items that overall has a value less than what 20 the users . The probability module may obtain a first prob 
+the user paid . If this continues to occur , the player may 
+a bility for the first potential item for a first container instance 
+become frustrated and stop paying to purchase mystery 
+of the first virtual container purchased by a first user and / or 
+boxes . 
+any other user . The probability module may obtain a second 
+probability for the second potential item for the first con 
+SUMMARY 
+25 tainer instance purchased by the first user and / or any other 
+user 
+. 
+One aspect of the disclosure relates to a multi - prize 
+The probability module may be further configured such 
+mystery box that dynamically changes probabilities to 
+that obtaining the probabilities for the first set of potential 
+ensure payout value in an online game 
+. The multi - prize 
+items for the first container instance may comprise adjusting 
+mystery box which dynamically changes probabilities may 30 the probabilities based on past distributions through the first 
+provide the ability to arrange multiple items in a mystery 
+container instance . Responsive to an item instance of the 
+box . The probability of acquiring an instance of the second 
+first potential item being distributed through the first con 
+item through Nth item may be dynamically weighted based 
+tainer instance to the first user , the probability for the second 
+on the value of the first item . 
+potential item 
+for the first container instance may be 
+A system configured to implement a multi - prize mystery 35 adjusted based on a value of the first potential item and a 
+box that dynamically changes probabilities to ensure payout 
+value of the second potential item and / or any other item . 
+value in an online game may include one or more processors 
+The probability module may be configured such that the 
+configured to execute compute program modules . The pro - 
+value of the second item is determined based on a cost of the 
+gram modules may comprise a game module , a user module , 
+second item , a rareness of the second item , and / or a utility 
+a network module , a shop module , a probability module , a 40 of the second item . The probability module may be config 
+distribution determination module , and / or any other mod 
+ured to adjust the probabilities for the items in the first set 
+of potential items to enhance the likelihood that an aggregate 
+The game module may be configured to execute a game 
+value of the items distributed by the first container instance 
+instance of a game space . The game instance may be used to 
+may surpass a minimum aggregate value and / or any other 
+facilitate presentation of views of the game space to users . 45 value . The probability module may be configured such that 
+The game instance may be configured to facilitate interac - 
+the minimum aggregate value may be determined based on 
+tion of the users with the game space and / or each other by 
+the first price , and / or the minimum aggregate value may be 
+performing operations in the game instance in response to 
+the first price . 
+commands and / or any other input received from the users . 
+The probability module may be configured such that 
+A user module may be configured to store inventories of 50 responsive to the value of the first potential item being high 
+items that are available to the users in the game space . The 
+in relation to the values of the other potential items in the 
+inventories may include a first inventory of items available 
+first set of potential items , responsive to the value of the 
+to a first user in the game space . The items may include a 
+second potential item being low in relation to the values of 
+first virtual item and / or any other item . A virtual item may 
+the other potential items in the first set of potential items , and 
+be an item that can be used in the game instance by the user . 55 further responsive to distribution of an item instance of the 
+For example , a virtual item may be used to assist a player ' s 
+second potential item through the first container instance , 
+character and / or the player ' s instance of their virtual game 
+the probability for the first potential item may be adjusted 
+( e . g . , realm - type games ) , and / or in other ways . Examples of 
+higher to enhance the likelihood that the first container 
+virtual items include , but are not limited to , resources , 
+instance may distribute an item instance of the first potential 
+currency , valuables ( money , valuable metals or gems 
+, etc . ) , 60 item to enhance an aggregate value of the items distributed 
+weapons , spell components , defense components , armor , 
+by the first container instance and / or any other container 
+mounts , pets , attire , power ups , and / or other items . 
+instance . 
+A store module may be configured to present , through a 
+The probability module may be configured to adjust 
+store interface , offers to sell container instances of virtual 
+probabilities for the items in the first set of potential items 
+containers , the offers including a first offer to sell an instance 65 to enhance the likelihood that an aggregate value of the 
+of a first virtual container at a 
+first price . The virtual 
+items distributed by the first container instance may not 
+containers may be associated with sets of potential items . 
+surpass a maximum aggregate value and / or any other value . 
+ules . 
+US 9 , 737 , 819 B2 
+The probability module may be configured such that the 
+determination module 24 , a network module 26 , and / or any 
+maximum aggregate value is determined based on the first 
+other modules . In some implementations , system 
+10 may 
+price and / or any other price . 
+include a game server ( s ) 12 . The game server ( s ) 12 may host 
+A distribution determination module may be configured to 
+a game space in which an online game takes place . The game 
+receive activation requests from 
+users 
+for container 5 server ( s ) 12 may be configured to communicate with one or 
+instances purchased by the users . The distribution determi - 
+more client computing platform ( s ) 14 according to a client / 
+nation module responsive to the activation requests may 
+server architecture . The users may access system 10 and / or 
+determine which potential items should be distributed to the 
+the game space via client computing platform ( s ) 14 . 
+users within the game space through the container instances . 
+The game server ( s ) 12 may be configured to execute one 
+The determination may be made based on the probabilities 10 or more computer program modules . The computer program 
+obtained by the probability module such that the distribution 
+modules may include one or more of a game module 18 , a 
+determination module determines which potential item 
+in 
+user module , a store module 20 , a probability module 22 , a 
+the first set of potential items may be distributed to the first 
+distribution determination module 24 , a network module 26 , 
+user through the first container instance in response to an 
+and / or any other modules . 
+activation request from the first user for the first container 15 
+The game module 18 may be configured to execute a 
+instance and / or any other container instance . The determi 
+game instance of a game space . The game instance may be 
+nation of which potential item in the first set of potential 
+used to facilitate presentation of views of the game space to 
+items may be based on the probabilities for the potential 
+users . The game instance may be configured to facilitate 
+items in the first set of potential items for the first container 
+interaction of the users with the game space and / or each 
+instance obtained by the probability module and / or any other 20 other by performing operations in the game instance in 
+module . 
+response to commands and / or any other input received from 
+These and other features , and characteristics of the present 
+the users . The users may include a first user that accesses the 
+technology , as well as the methods of operation and func - 
+game through multiple game platforms including a first 
+tions of the related elements of structure and the combina - 
+game platform and a second game platform and / or any other 
+tion of parts and economies of manufacture , will become 25 game platform . Platforms may include hardware platforms , 
+more apparent upon consideration of the following descrip - 
+operating system platforms , software platforms , and / or other 
+tion and the appended claims with reference to the accom - 
+platforms . 
+panying drawings , all of which form a part of this specific 
+In some implementations , hardware platform may include 
+cation , wherein 
+like reference numerals designate 
+different types of systems in general ( e . g . , mainframe , 
+corresponding parts in the various figures . It is to be 30 workstation , desktop , handheld and / or embedded ) and / or the 
+expressly understood , however , that the drawings are for the 
+specific type of processor ( e . g . , x86 , SPARC , PowerPC 
+purpose of illustration and description only and are not 
+and / or Alpha ) . Game platforms may include online services 
+intended as a definition of the limits of the invention . As 
+through which users access online games and / or other 
+used in the specification and in the claims , the singular form 
+resources . The game platforms may provide authentication , 
+of " " 
+" an " and " he " include plural referents unless the 35 social graph information , demographic information , and / or 
+of “ a ” , “ an ” , and “ the ” include plural referents unless the 35 
+context clearly dictates otherwise . 
+other information to the games and / or other resources . The 
+game platforms may be accessed by users through websites 
+BRIEF DESCRIPTION OF THE DRAWINGS 
+and / or other online media . Examples of online game plat 
+forms include , for example , Facebook , battle . net , Twitter , 
+FIG . 1 illustrates an exemplary system configured to 40 zynga . com , Kabam . com , Google Plus , iTunes / iOS , Google 
+implement a multi - prize mystery box that dynamically 
+Play , and / or other online platforms . 
+changes probabilities to ensure payout value in an online 
+The game module 18 may be configured to implement the 
+game 
+, according to an aspect of the invention . 
+instance of the game space executed by the computer 
+FIG . 2 illustrates an exemplary method of implementing 
+modules to determine state of the game space . The state may 
+a multi - prize mystery box that dynamically changes prob - 45 then be communicated ( e . g . , via streaming visual data , via 
+abilities to ensure payout value in an online game , according 
+object / position data , and / or other state information ) from 
+to an aspect of the invention . 
+server ( s ) 12 to client computing platform ( s ) 14 for presen 
+FIGS . 3A - 3G illustrates an exemplary diagram of a user 
+t ation to users . The state determined and transmitted to a 
+interface which implements a multi - prize mystery box that 
+given client computing platform ( s ) 14 may correspond to a 
+dynamically changes probabilities to ensure payout value in 
+50 view for a user character being controlled by a user via the 
+an online game 
+, according to an aspect of the invention . 
+given client computing platform ( s ) 14 . The state determined 
+FIG . 4 illustrates an exemplary diagram of a user interface 
+and transmitted to a given client computing platform ( s ) 14 
+which implements a multi - prize mystery box that dynami 
+- 
+may correspond to a location in the game space . The view 
+cally changes probabilities to ensure payout value in an 
+described by the state for the given client computing plat 
+online game , according to an aspect of the invention . 
+55 form may correspond , for example , to the location from 
+FIG . 5 illustrates an exemplary diagram of a user interface 
+which the view is taken , the location the view depicts , and / or 
+which implements a multi - prize mystery box that dynami 
+other locations , a zoom ratio , a dimensionality of objects , a 
+cally changes probabilities to ensure payout value in an 
+point - of - view , and / or view parameters of the view . One or 
+online game 
+, according to an aspect of the invention . 
+more of the view parameters may be selectable by the user . 
+60 
+The instance of the game space may comprise a simulated 
+DETAILED DESCRIPTION 
+space that is accessible by users via clients ( e . g . , client 
+computing platform ( s ) 14 ) that present the views of the 
+FIG . 1 illustrates a system 10 configured to dynamically 
+game space to a user . The simulated space may have a 
+adjust prizes or awards based on a platform in an online 
+topography , express ongoing real - time interaction by one or 
+game 
+, according to an aspect of the invention . The program 65 more users , and / or include one or more objects positioned 
+modules may comprise a game module 18 , a user module , a 
+within the topography that are capable of locomotion within 
+store module 20 , a probability module 22 , a distribution 
+the topography . In some instances , the topography may be a 
+US 9 , 737 , 819 B2 
+2 - dimensional topography . In other instances , the topogra 
+system 10 . The one or more user profiles and / or user 
+phy may be a 3 - dimensional topography . The topography 
+information may include information stored by game 
+may include dimensions of the space , and / or surface features 
+server ( s ) 12 , one or more of the client computing platform ( s ) 
+of a surface or objects that are “ native ” to the space . In some 
+14 , and / or other storage locations . The user profiles may 
+instances , the topography may describe a surface ( e . g . , a 
+5 
+include , for example , information identifying users ( e . g . , a 
+ground surface ) that runs through at least a substantial 
+username or handle , a number , an identifier , and / or other 
+portion of the space . In some instances , the topography may 
+identifying information ) within the game space , security 
+describe a volume with one or more bodies positioned 
+login information ( e . g . , a login code or password ) , game 
+therein ( e . g . , a simulation of gravity - deprived space with 
+space account information , subscription information , virtual 
+one or more celestial bodies positioned therein ) . The 10 currency account information ( e . g . , related to currency held 
+instance executed by the computer modules may be syn - 
+in credit for a user ) , relationship information ( e . g . , informa 
+chronous , asynchronous , and / or semi 
+- synchronous . 
+tion related to relationships between users in the game 
+The above description of the manner in which state of the 
+space ) , game space usage information , demographic infor 
+game space is determined by game module 18 is not 
+mation associated with users , interaction history among 
+intended to be limiting . The game module 18 may be 15 users in the game space , information stated by users , pur 
+configured to express the game space in a more limited , or 
+chase information of users , browsing history of users , a 
+more rich , manner . For example , views determined for the 
+client computing platform identification associated with a 
+game space representing the state of the instance of the game 
+user , a phone number associated with a user , and / or other 
+space may be selected from 
+a limited set of graphics 
+information related to users . 
+depicting an event in a given place within the game space . 20 
+The user module may be configured to store inventories of 
+The views may include additional content ( e . g . , text , audio , 
+virtual items including resources that are available to users 
+pre - stored video content , and / or other content ) that describes 
+in the game space . Various matters may be collected in an 
+particulars of the current state of the place , beyond the 
+inventory . These matters may include , but are not limited to , 
+relatively generic graphics . For example , a view may 
+virtual items , virtual resources , character attributes , charac 
+include a generic battle graphic with a textual description of 25 ter skills , and / or virtual currency . A virtual item may be an 
+the opponents to be confronted . Other expressions of indi - 
+item that can be used in a virtual world to assist a player ' s 
+vidual places within the game space are contemplated 
+character . Examples of virtual items include , but are not 
+Within the instance ( s ) of the game space executed by 
+limited to , valuables ( money , valuable metals or gems 
+, etc . ) , 
+game module 18 , users may control characters , objects , 
+weapons , spell components , defense components , and / or 
+simulated physical phenomena ( e . g . , wind , rain , earth - 30 armor . A virtual resource may be a resource that can be used 
+quakes , and / or other phenomena ) , and / or other elements 
+in the virtual world to create game attributes . Examples of 
+within the game space to interact with the game space and / or 
+virtual resources include wood , stone , herbs , water , ores , 
+each other . The user characters may include avatars . As used 
+animals , monsters , bosses , non - player characters ( NPCs 
+) , 
+herein , the term “ user character ” may refer to an object ( or 
+building materials , potions , etc . A character attribute may be 
+group of objects ) present in the game space that represents 35 any quality , trait , feature and / or characteristic a particular 
+an individual user . The user character may be controlled by 
+character can have . Character attributes may include , but are 
+the user with which it is associated . The user controlled 
+not be limited to : a character score , a virtual object , the 
+element ( s ) may move through and interact with the game 
+physical appearance of a character , an emblem or mark , a 
+space ( e . g . , non - user characters in the game space , other 
+synthetic voice , virtual currency , virtual help points or 
+objects in the game space ) . The user controlled elements 40 credits , the ability to join groups of other players at a later 
+controlled by and / or associated with a given user may be 
+time 
+, a score for subsequent matching of later game param 
+created and / or customized by the given user . The user may 
+eters , a relationship with another character , a genetic profile 
+have an “ inventory ” of virtual goods and / or currency that the 
+or makeup , a skill or skill level , and / or a ranking . Character 
+user can use ( e . g . , by manipulation of a user character or 
+skills may be game attributes inherent in or acquired by a 
+other user controlled element , and / or other items ) within the 45 player character during game play such as , but not limited 
+game space . 
+to : the ability to cast ( certain ) spells , foretell the future , read 
+The users may participate in the instance of the game 
+minds , use ( certain ) weapons , cook , hunt , find herbs , 
+space by controlling one or more of the available user 
+assemble herbs into portions , mine , assemble objects into 
+controlled elements in the game space . Control may be 
+other objects , fly , and / or enchant other player characters . 
+exercised through control inputs and / or commands input by 50 
+The user maintains an inventory for the user ' s character in 
+the users through client computing platform ( s ) 14 . The users 
+which virtual awards may be collected . The inventory may 
+may interact with each other through communications 
+be accessed through an interface . As the character progresses 
+exchanged within the game space . Such communications 
+through the game it may receive access to higher - level gear . 
+may include one or more of textual chat , instant messages , 
+Higher - level gear may be more powerful and / or effective 
+private messages , voice communications , and / or other com - 55 within the game 
+. This may include having parameters ( e . g . , 
+munications . Communications may be received and entered 
+hit points , attack strength , defense points , speed , etc . ) that 
+by the users via their respective client computing platform ( s ) 
+enhance the functionality of the gear in the game 
+. The player 
+14 . Communications may be routed to and from the appro - 
+may be able to review items within the player ' s inventory 
+priate users through server ( s ) 12 ( e . g . , through game module 
+and equip the character with an item appropriate to the 
+18 ) . 
+60 current game situation . Items may be dragged from the 
+The system may comprise a user module configured to 
+inventory to a preview window . As items are selected , they 
+store inventories of virtual items that are available to users 
+may appear either on or next to the character . For example , 
+in the game space . The inventories may include a first 
+if the character is currently not wearing any armor and / or 
+inventory and / or any other inventory of virtual items avail - 
+accessories , armor and accessories such as a cape may be 
+able to a first user in the game space . The user module may 65 added by accessing the character ' s inventory . Management 
+be configured to access and / or manage one or more user 
+of a character ' s inventory is a common game mechanic , and 
+profiles and / or user information associated with users of the 
+may lead to many hours of game play . Players may collect , 
+US 9 , 737 , 819 B2 
+trade , buy , fight over items , and / or perform other actions to 
+central server or within a peer - to - peer network that contains 
+add to their inventory . Games in different genres , such as 
+a user profile including personal , billing , and character 
+science fiction , may incorporate items specific to that genre . 
+account information . A user attribute may be any attribute 
+For example , laser guns may be substituted in place of 
+that can be applied to a user account . User attributes may 
+swords as the standard weapon used by characters within a 5 include , but not be limited to : real currency , discount of 
+science fiction - type game . The data describing clothing and 
+monthly fees for playing game , monthly fee for playing a 
+other equipment or gear may be stored in the character 
+game , interest rates for use of or borrowing real or virtual 
+record . 
+cash amounts , global character attribute settings for all 
+Players within the game may acquire virtual currency . In 
+characters created by player across multiple games , rewards 
+such games , the virtual currency might be represented by 10 for encouraging another player to sign up to play and / or any 
+virtual coins , virtual cash , or by a number or value stored by 
+other attributes . 
+the server for that player ' s benefit . Such virtual currency 
+The interaction module may be configured to monitor 
+represents units of value for use in the online game system , 
+interactions of the users with the game space and / or each 
+and is analogous to legal currency . Virtual currency can be 
+other within the game space . This may include monitoring , 
+purchased in one or more actual cash or credit transactions 15 for a given user , one or more of times at which the given user 
+by a player , where the legal currency is transferred using a 
+is logged in to the game space , areas of the game space the 
+credit / debit / charge card transaction conveyed over a finan - 
+given user views or interacts with or in , other users the given 
+cial network . A player may earn virtual currency by taking 
+user interacts with , the nature and / or content of interactions 
+action in the game . For example , a player may be rewarded 
+of the given user with other users , activities participated in 
+with one or more units of virtual currency after completing 20 within the game space , level , powers , or skill attained in the 
+a task , quest , challenge , or mission within the game 
+. For 
+game space , inventory items obtained in the game space , 
+example , a farming game might reward 10 gold coins each 
+and / or other interactions of the given user with the game 
+time a virtual crop is harvested . 
+space and / or other users . Some or all of the information 
+Virtual currency may be used to purchase one or more 
+generated by interaction module in monitoring the interac 
+in - game assets or other benefits . For example , a player may 25 tions of the users may be stored to the user profiles managed 
+be able to exchange virtual currency for a desired level , 
+by user module . 
+access , right , or item 
+in an online game . In some implemen 
+At a given time 
+, interaction module may determine a set 
+tations , legal currency can be used to directly purchase an 
+of users that are currently engaged with the game space 
+in - game asset or other benefit . The player can select the 
+and / or a set of users that are currently not engaged with the 
+desired in - game asset or other benefit . Once the necessary 30 game space . Being engaged with the game space may refer 
+selections are made , the player can place the order to 
+to being logged in to the game space , performing some 
+purchase the in - game asset or other benefit . This order is 
+action or interaction within the game space within some 
+received by the game system , which can then process the 
+period of time ( e . g . , the last 2 minutes ) , and / or other taking 
+order . If the order is processed successfully , an appropriate 
+some other action indicating ongoing and contemporaneous 
+financial account associated with the player can be debited 35 engagement with the game space . 
+by the amount of virtual currency or legal currency needed 
+The interaction module may be configured to determine , 
+to buy the selected in - game asset or other benefit . 
+for individual users , an activity metric that indicates an 
+Multiple types of virtual currency may be available for 
+activity level within the game space . The activity metric may 
+purchase from the game system operator . For example , an 
+be determined based on one or more of log in frequency , 
+online game may have virtual gold coins and virtual cash . 40 amount of time logged in to the game space within a rolling 
+The different types of virtual currency may have different 
+time period ( e . g . , over the last day , week , month , or other 
+exchange rates with respect to legal currency and each other . 
+rolling time period ) , average amount of time logged in to the 
+For example , a player may be able to exchange $ 1 in legal 
+game space over some length of time ( e . g . , per day , per 
+currency for either 100 virtual gold coins or $ 2 in virtual 
+week , and / or other length of time ) , average log in session 
+cash , but virtual gold coins may not be exchanged for virtual 45 time over a rolling time period , number of inter - user com 
+cash . Similarly , where in - game assets and other benefits can 
+munications over a length of time , number of inter - user 
+be purchased with virtual currency , they may have different 
+communications per log in , number of relationships with 
+exchange rates with respect to the different types of virtual 
+other users in the game space , number of new relationships 
+currency . For example , a player may be able to buy a virtual 
+with other users in the game space within a rolling time 
+business object for $ 10 in virtual cash , but may not purchase 50 period , amount of real world money spent in the game space , 
+the virtual business object for virtual gold coins alone . In 
+and / or other activity parameters . 
+some embodiments , certain types of virtual currency can be 
+store module 20 may be configured to present , through 
+acquired by engaging in various in - game actions while other 
+a store interface , offers to sell container instances of virtual 
+types of virtual currency can only be acquired by exchang - 
+containers , the offers including a first offer to sell an instance 
+ing legal currency . For example , a player may be able to 55 of a 
+first virtual container at a 
+first price . The virtual 
+acquire virtual gold coins by selling virtual goods in a 
+containers may be associated with sets of potential items . 
+business , but can only acquire virtual cash by exchanging 
+The first virtual container may be associated with a first set 
+legal currency . Virtual cash may also be awarded for leveling 
+of potential items and / or any other items . The first set of 
+up in the game 
+. 
+potential items may include a first potential item and a 
+The user module may be configured to manage user 60 second potential item and / or any other potential items . In 
+profiles including user information related to participating in 
+some implementations , the “ inventory ” of virtual items may 
+a game through multiple modules . The user information may 
+include virtual containers . As an example , virtual containers 
+include user information for the first user that describes 
+may include boxes , chests , bundles , packages , or other items 
+interaction of the first user with the game through the first 
+that at least “ appear " to store or contain one or more virtual 
+platform and the second platform and / or any other platform . 65 items . Activation of a container instance of a virtual con 
+User information may be stored in user accounts and / or 
+tainer may include " opening , " " unwrapping , ” “ turning on , " 
+profiles . User accounts may be an account on a video game 
+or other action perform with respect to the container instance 
+US 9 , 737 , 819 B2 
+10 
+by a user to obtain or for a chance to obtain one or more 
+the first container instance to the first user , the probability for 
+virtual items . Potential items may be any virtual item the 
+the second potential item for the first container instance may 
+user has the probability of acquiring through a virtual 
+be adjusted based on a value of the first potential item and 
+container . 
+a value of the second potential item and / or any other item . 
+A store module 20 may be configured to present a store 5 . 
+The probability module 22 may be configured such that 
+interface to the users . The store interface may present offers 
+the value of the second item is determined based on a cost 
+to users to buy item instances of virtual items . The virtual 
+of the second item , a rareness of the second item , and / or a 
+items may include a first virtual item and / or any other item . 
+utility of the second item . The probability module 22 may be 
+A virtual item may be an item that can be used in the game 
+configured to adjust the probabilities for the items in the first 
+instance by the user . For example , a virtual item may be used 10 set of potential items to enhance the likelihood that an 
+to assist a player ' s character , and / or in other ways . Examples 
+aggregate value of the items distributed by the first container 
+of virtual items include , but are not limited to , resources , 
+instance may surpass a minimum aggregate value and / or any 
+currency , valuables ( money , valuable metals or gems 
+, etc . ) , 
+other value . The probability module 22 may be configured 
+weapons , spell components , defense components , armor , 
+such that the minimum aggregate value may be determined 
+mounts , pets , attire , power ups , and / or other items . 
+15 based on the first price , and / or the minimum aggregate value 
+A store module 20 may be configured to effectuate pre 
+may be the first price . 
+sentation to the users of offers to purchase resources . The 
+Allowing users to acquire virtual objects or virtual items 
+offers may include a first offer for the first user to purchase 
+according to the invention instead of the traditional points 
+a first set of one or more virtual items . The virtual items may 
+greatly enhances the entertainment value for a number of 
+include a virtual good , a virtual currency , and / or other virtual 20 reasons . First , users will tend to actively seek out virtual 
+items as described above . For example , the store module 20 
+items with certain attributes that they desire , and to avoid 
+may be configured such that the offers presented to the first 
+attributes they do not . Moreover , because some attributes 
+user may be restricted to offers having prices in a first price 
+can be considered more desirable than others , users can be 
+range . The first price range may be determined based on the 
+highly motivated to look for virtual items with certain 
+user metric for the first user , and / or the user metric for other 25 attributes . Other virtual items , no matter how many , will not 
+users . The store module 20 may be configured such that the 
+satisfy the user ' s needs . Also , unlike points , some virtual 
+first price range may change as participation by the first user 
+may be rare , or supplied in limited numbers , which makes 
+in the game causes the user metric for the first user to 
+them more valuable simply due to their rareness . In some 
+change . The store module 20 may be configured such that 
+implementations , some virtual items may only be acquired 
+the first price range may be bounded by one or more both of 30 through mystery boxes , which may encourage users to 
+a minimum value and / or a maximum value . The store 
+purchase more mystery boxes . According to other aspects , 
+module 20 may be configured such that the offers having 
+the system can be made such that a combination of certain 
+prices below the minimum value may not be available for 
+virtual items is particularly advantageous to possess . 
+purchase by the first user . The store module 20 may be 
+The probability module 22 may be configured such that 
+configured such that offers having prices above the maxi 
+- 35 responsive to the value of the first potential item being high 
+mum value may be locked . This may mean the offers having 
+in relation to the values of the other potential items in the 
+prices above the maximum value may be unavailable for 
+first set of potential items , responsive to the value of the 
+purchase by the first user independent from whether the first 
+second potential item being low in relation to the values of 
+user has consideration sufficient to purchase such offers . 
+the other potential items in the first set of potential items , and 
+Such offers may become unlocked as the maximum value of 40 further responsive to distribution of an item instance of the 
+the price range is adjusted above the prices of such offers . 
+second potential item through the first container instance , 
+For example , players ' experience with pricing of in - game 
+the probability for the first potential item may be adjusted 
+goods may be associated with their progress in the game . In 
+higher to enhance the likelihood that the first container 
+some implementations , the higher the level of the player , the 
+instance may distribute an item instance of the first potential 
+lower the in - game goods may cost . Depending on the level 45 item to enhance an aggregate value of the items distributed 
+of the player , the goods available to the player may change . 
+by the first container instance and / or any other container 
+Overall , the more the player advances in the game , new 
+instance . 
+items may be unlocked to the player for purchase . Goods 
+The probability module 22 may be configured to adjust 
+previously provided to the player for purchase may or may 
+probabilities for the items in the first set of potential items 
+not be accessible to the player depending on the player ' s 50 to enhance the likelihood that an aggregate value of the 
+level . 
+items distributed by the first container instance may not 
+A probability module 22 may be configured to obtain 
+surpass a maximum aggregate value and / or any other value . 
+probabilities associated with the individual potential virtual 
+The probability module 22 may be configured such that the 
+items for container instances of the virtual containers pur - 
+maximum aggregate value is determined based on the first 
+chased by the users . The probability module 22 may obtain 55 price and / or any other price . 
+a first probability for the first potential item for a first 
+In some implementations the probability of obtaining a 
+container instance of the first virtual container purchased by 
+certain cost ( e . g . , more expensive item vs . less expensive 
+a first user and / or any other user . The probability module 22 
+item ) of the second item in the box through the nth item in 
+may obtain a second probability for the second potential 
+the box may depend on the overall cost of the box and the 
+item for the first container instance purchased by the first 60 value of the first item 
+in the box . 
+user and / or any other user . 
+Games allow users to pay to receive mystery boxes for 
+The probability module 22 may be further configured 
+in - game use . The mystery boxes may have multiple virtual 
+such that obtaining the probabilities for the first set of 
+items that are worth different amounts . Sometimes a user 
+potential items for the first container instance may comprise 
+will receive a mystery box with multiple items that overall 
+adjusting the probabilities based on past distributions 65 has a value less than what the user paid . If this continues to 
+through the first container instance . Responsive to an item 
+occur , the user will become frustrated and stop paying to 
+instance of the first potential item being distributed through 
+purchase mystery boxes . 
+US 9 , 737 , 819 B2 
+12 
+With any chance based system , when a user purchases a 
+The game server ( s ) 12 , client computing platform ( s ) 14 , 
+mystery box some items may be more valuable and some are 
+and / or external resource ( s ) 42 may be operatively linked via 
+less valuable . When a user continually purchases a mystery 
+one or more electronic communication links . For example , 
+box and continues to receive less valuable items , a user may 
+such electronic communication links may be established , at 
+be discouraged to continue purchasing mystery boxes . In 5 least in part , via a network such as the Internet and / or other 
+some implementations , the probability of obtaining a par 
+networks . It will be appreciated that this is not intended to 
+ticular value of the second item through Nth item be 
+be limiting , and that the scope of this disclosure includes 
+dynamically weighted based on the value of the first item . 
+implementations in which game server ( s ) 12 , client com 
+For example , if the user pays $ 1 . 00 for the mystery box 
+puting platform ( s ) 14 , and / or external resource ( s ) 42 may be 
+and the first prize by chance is only worth $ 0 . 10 , there may 10 operatively linked via some other communication media . 
+Game server ( s ) 12 may include electronic storage 28 , one 
+be a higher probability that the combined value of the 
+or more processors 16 , and / or other components . Game 
+subsequent items ( e . g . , second , third , fourth , etc . ) will be 
+server ( s ) 12 may include communication lines , or ports to 
+worth at least $ 0 . 90 . The items that arise subsequently may 
+enable the exchange of information with a network 30 
+be either higher or lower based on the cost of the box and the 15 
+ost of the box and the 15 and / or other computing platforms 14 . Illustration of game 
+value of the first item . The values of the subsequent items 
+server ( s ) 12 in FIG . 1 is not intended to be limiting . Game 
+may be dynamically changed based on the value of the first 
+server ( s ) 12 may include a plurality of hardware , software , 
+item . 
+and / or firmware components operating together to provide 
+In some implementations , the system 
+could provide 
+the functionality attributed herein to game server ( s ) 12 . For 
+allowing the user the ability to swap out at least one item in 20 example , game server ( s ) 12 may be implemented by a cloud 
+the mystery box for a second random chance of obtaining 
+of computing platforms operating together as game server ( s ) 
+something better . The second chance may be randomly 
+12 . 
+determined , and may provide a more valuable item , or a less 
+Electronic storage 28 may comprise non - transitory stor 
+valuable item . 
+age media that electronically stores information . The elec 
+A distribution determination module 24 may be config - 25 tronic storage media of electronic storage 28 may include 
+ured to receive activation requests from users for container 
+one or both of system storage that is provided integrally ( i . e . , 
+instances purchased by the users . The distribution determi - 
+substantially non - removable ) with game server ( s ) 12 and / or 
+nation module 24 responsive to the activation requests may 
+removable storage that is removably connectable to game 
+determine which potential items should be distributed to the 
+server ( s ) 12 via , for example , a port ( e . g . , a USB port , a 
+users within the game space through the container instances . 30 firewire port , etc . ) or a drive ( e . g . , a disk drive , etc . ) . 
+The determination may be made based on the probabilities 
+Electronic storage 28 may include one or more of optically 
+obtained by the probability module such that the distribution 
+readable storage media ( e . g . , optical disks , etc . ) , magneti 
+determination module 24 determines which potential item in 
+cally readable storage media ( e . g . , magnetic tape , magnetic 
+the first set of potential items may be distributed to the first 
+hard drive , floppy drive , etc . ) , electrical charge - based stor 
+user through the first container instance in response to an 35 age media ( e . g . , EEPROM , RAM , etc . ) , solid - state storage 
+activation request from the first user for the first container 
+media ( e . g . , flash drive , etc . ) , and / or other electronically 
+instance and / or any other container instance . The determi - 
+readable storage media . Electronic storage 28 may include 
+nation of which potential item 
+in the first set of potential 
+one or more virtual storage resources ( e . g . , cloud storage , a 
+items may be based on the probabilities for the potential 
+virtual private network , and / or other virtual storage 
+items in the first set of potential items for the first container 40 resources ) . Electronic storage 28 may store software algo 
+instance obtained by the probability module and / or any other 
+rithms , information determined by processor 16 , informa 
+module . 
+tion received from game server ( s ) 12 , information received 
+Network module 26 of the game server ( s ) 12 may be 
+from client computing platform ( s ) 14 , and / or other infor 
+configured to maintain a connection to the one or more client 
+mation that enables game server ( s ) 12 to function as 
+computing platforms 14 . For example , the network module 45 described herein . 
+26 may maintain one or more communication lines or ports 
+Processor ( s ) 16 is configured to provide information 
+to enable connection and / or exchange of information with a 
+processing capabilities in game server ( s ) 12 . As such , pro 
+network 30 and / or other computing platforms 14 . Informa 
+cessor ( s ) 16 may include one or more of a digital processor , 
+tion such as state information , game state and game logic 
+an analog processor , a digital circuit designed to process 
+may be communicated via network module . The network 50 information , an analog circuit designed to process informa 
+module 26 may be configured to receive information from 
+tion , a state machine , and / or other mechanisms for electroni 
+the client computing platform ( s ) 14 as well . 
+cally processing information . Although processor ( s ) 16 is 
+These and other features , and characteristics of the present 
+shown in FIG . 1 as a single entity , this is for illustrative 
+technology , as well as the methods of operation and func 
+purposes only . In some implementations , processor ( s ) 16 
+tions of the related elements of structure and the combina - 55 may include a plurality of processing units . These process 
+tion of parts and economies of manufacture , will become 
+ing units may be physically located within the same device , 
+more apparent upon consideration of the following descrip - 
+or processor ( s ) 16 may represent processing functionality of 
+tion and the appended claims with reference to the accom - 
+a plurality of devices operating in coordination . The pro 
+panying drawings , all of which form a part of this specifi - 
+cessor ( s ) 16 may be configured to execute modules 18 , 20 , 
+cation , wherein 
+like reference numerals designate 60 22 , 24 and / or 26 . Processor ( s ) 16 may be configured to 
+corresponding parts in the various figures . It is to be 
+execute modules 18 , 20 , 22 , 24 and / or 26 by software ; 
+expressly understood , however , that the drawings are for the 
+hardware ; firmware ; some combination of software , hard 
+purpose of illustration and description only and are not 
+ware , and / or firmware ; and / or other mechanisms for con 
+intended as a definition of the limits of the invention . As 
+figuring processing capabilities on processor ( s ) 16 . As used 
+used in the specification and in the claims , the singular form 65 herein , the term “ module ” may refer to any component or set 
+of “ a ” , “ an ” , and “ the ” include plural referents unless the 
+of components that perform the functionality attributed to 
+context clearly dictates otherwise . 
+the module . This may include one or more physical proces 
+US 9 , 737 , 819 B2 
+13 
+14 
+sors during execution of processor readable instructions , the 
+At an operation 54 , the executed instance of the game 
+processor readable instructions , circuitry , hardware , storage 
+space may be implemented to present offers . A store inter 
+media , or any other components . 
+face may present offers to sell container instances of virtual 
+It should be appreciated that although modules 18 , 20 , 22 , 
+containers , the offers including a first offer to sell an instance 
+24 and / or 26 are illustrated in FIG . 1 as being implemented 5 of a first virtual container at a first price . The virtual 
+within a single processing unit , in implementations in which 
+containers may be associated with sets of potential items . 
+processor includes multiple processing units , one or more of 
+The first virtual container may be associated with a first set 
+modules 18 , 20 , 22 , 24 and / or 26 may be implemented 
+of potential items and / or any other items . In some imple 
+remotely from the other modules . The description of the 
+mentations , operation 54 may be performed by a store 
+functionality provided by the different modules 18 , 20 , 22 , 10 module the same as or similar to store module 20 ( shown in 
+24 and / or 26 described below is for illustrative purposes , and 
+FIG . 1 and described above ) . 
+At an operation 56 , probabilities may be obtained . Prob 
+is not intended to be limiting , as any of modules 18 , 20 , 22 , 
+abilities associated with the individual potential virtual items 
+24 and / or 26 may provide more or less functionality than is 
+for container instances of the virtual containers purchased by 
+described . For example , one or more of modules 18 , 20 , 22 , 
+18 , 20 , 22 , 15 the users may be obtained . In some implementations , opera 
+24 and / or 26 may be eliminated , and some or all of its 
+tion 56 may be performed by a probability module the same 
+functionality may be provided by other ones of modules 18 , 
+as or similar to the probability module 22 ( shown in FIG . 1 
+20 , 22 , 24 and / or 26 . As another example , processor 16 may 
+and described above ) . 
+be configured to execute one or more additional modules 
+At an operation 58 , the distributions may be determined . 
+that may perform some or all of the functionality attributed 20 Activation requests from users for container instances pur 
+below to one of modules 18 , 20 , 22 , 24 and / or 26 . 
+chased by the users may be determined . In some implemen 
+A given client computing platform ( s ) 14 may include one 
+tations , operation 58 may be performed by a distribution 
+or more processors configured to execute computer program 
+determination module the same as or similar to the distri 
+modules . The computer program modules may be config - 
+bution determination module 24 ( shown in FIG . 1 and 
+ured to enable an expert or user associated with the given 25 described above ) . 
+client computing platform ( s ) 14 to interface with system 10 , 
+FIGS . 3A - 3G illustrates an exemplary diagram of a user 
+game server ( s ) 12 , and / or external resource ( s ) 42 , and / or 
+interface 70 which implements a multi - prize mystery box 
+provide other functionality attributed herein to client com - 
+that dynamically changes probabilities to ensure payout 
+puting platform ( s ) 14 . By way of non - limiting example , the 
+value in an online game 
+, according to an aspect of the 
+given client computing platform ( s ) 14 may include one or 30 invention . 
+more of a desktop computer , a laptop computer , a handheld 
+FIG . 3A illustrates an exemplary implementation of a user 
+computer , a tablet computing platform , a NetBook , a Smart - 
+interface 70 allowing a user to input selection of a container 
+phone , a gaming console , and / or other computing platforms . 
+instance of a virtual container . In some implementations , 
+External resource ( s ) 42 may include sources of informa 
+with respect to FIG . 3B , a container instance of virtual 
+tion , hosts and / or providers of game space s outside of 35 container 92 may be associated by price module 72 with a 
+system 10 , external entities participating with system 10 , 
+price of 180 Gems 
+. The price of 180 Gems to purchase a 
+and / or other resources . In some implementations , some or 
+container instance of virtual container 92 may be based the 
+all of the functionality attributed herein 
+to external 
+probability of obtaining items greater than or equal to the 
+resource ( s ) 42 may be provided by resources included in 
+value of virtual items within the container . FIG . 3C illus 
+system 10 . 
+40 trates an exemplary implementation of a user interface 70 
+FIG . 2 illustrates an exemplary method of implementing 
+allowing a user to input selection of a container instance of 
+a multi - prize mystery box that dynamically changes prob - 
+a virtual container . In this example , virtual container 98 may 
+abilities to ensure payout value in an online game , according 
+be selected 76 for a price of 250 gems 
+. 
+to an aspect of the invention . The operations of method 50 
+Gems may be considered a type of virtual currency in the 
+presented below are intended to be illustrative . In some 45 game . In various embodiments , players within the game can 
+embodiments , method 50 may be accomplished with one or 
+acquire virtual currency . In such games , the virtual currency 
+more additional operations not described , and / or without 
+might be represented by virtual coins , virtual cash , or by a 
+one or more of the operations discussed . Additionally , the 
+number or value stored by the server for that player ' s 
+order in which the operations of method 50 are illustrated in 
+benefit . Such virtual currency represents units of value for 
+FIG . 2 and described below is not intended to be limiting . 50 use in the online game system , and is analogous to legal 
+In some embodiments , method 50 may be implemented in 
+currency . Virtual currency can be purchased in one or more 
+one or more processing devices ( e . g . , a digital processor , an 
+actual cash or credit transactions by a player , where the legal 
+analog processor , a digital circuit designed to process infor - 
+currency is transferred using a credit / debit / charge card trans 
+mation , an analog circuit designed to process information , a 
+action conveyed over a financial network . In some embodi 
+state machine , and / or other mechanisms for electronically 55 ments , a player may earn virtual currency by taking action 
+processing information ) . The one or more processing 
+in the game 
+. For example , a player may be rewarded with 
+devices may include one or more devices executing some or 
+one or more units of virtual currency after completing a task , 
+all of the operations of method 50 in response to instructions 
+quest , challenge , or mission within the game . For example , 
+stored electronically on an electronic storage medium . The 
+a farming game might reward 10 gold coins each time a 
+one or more processing devices may include one or more 60 virtual crop is harvested . 
+devices configured through hardware , firmware , and / or soft - 
+In some implementations , virtual currency can be used to 
+ware to be specifically designed for execution of one or more 
+purchase one or more in - game assets or other benefits . For 
+of the operations of method 50 . 
+example , a player may be able to exchange virtual currency 
+At an operation 52 , an instance of a game space may be 
+for a desired level , access , right , or item 
+in an online game . 
+executed . In some implementations , operation 52 may be 65 In some implementations , legal currency can be used to 
+performed by a game module the same as or similar to game 
+directly purchase an in - game asset or other benefit . The 
+module 18 ( shown in FIG . 1 and described above ) . 
+player can select the desired in - game asset or other benefit . 
+15 
+US 9 , 737 , 819 B2 
+16 
+Once the necessary selections are made , the player can place 
+cook , hunt , find herbs , assemble herbs into portions , mine , 
+the order to purchase the in - game asset or other benefit . This 
+assemble objects into other objects , fly , and / or enchant other 
+order is received by the game system , which can then 
+player characters . 
+process the order . If the order is processed successfully , an 
+The user maintains an inventory for the user ' s character in 
+appropriate financial account associated with the player can 5 which virtual awards may be collected . The inventory may 
+be debited by the amount of virtual currency or legal 
+mount of virtual currency or legal 
+be accessed through an interface . As the character progresses 
+currency needed to buy the selected in - game asset or other 
+through the game it may receive access to higher - level gear . 
+benefit . 
+Higher - level gear may be more powerful and / or effective 
+within the game 
+. This may include having parameters ( e . g . , 
+In some implementations , multiple types of virtual cur 
+10 hit points , attack strength , defense points , speed , etc . ) that 
+rency may be available for purchase from the game system 
+operator . For example , an online game may have virtual gold 
+enhance the functionality of the gear in the game . The player 
+coins and virtual cash . The different types of virtual currency 
+may be able to review items within the player ' s inventory 
+and equip the character with an item appropriate to the 
+may have different exchange rates with respect to legal 
+current game situation . Items may be dragged from the 
+currency and each other . For example , a player may be able 15 inventory to a preview window . As items are selected , they 
+to exchange $ 1 in legal currency for either 100 virtual gold 
+may appear either on or next to the character . For example , 
+coins or $ 2 in virtual cash , but virtual gold coins may not be 
+if the character is currently not wearing any armor and / or 
+exchanged for virtual cash . Similarly , where in - game assets 
+accessories , armor and accessories such as a cape may be 
+and other benefits can be purchased with virtual currency , 
+added by accessing the character ' s inventory . Management 
+they may have different exchange rates with respect to the 20 of a character ' s inventory is a common game mechanic , and 
+different types of virtual currency . For example , a player 
+may lead to many hours of game play . Players may collect , 
+may be able to buy a virtual business object for $ 10 in virtual 
+trade , buy , fight over items , and / or perform other actions to 
+cash , but may not purchase the virtual business object for 
+add to their inventory . Games in different genres , such as 
+virtual gold coins alone . In some embodiments , certain types 
+science fiction , may incorporate items specific to that genre . 
+of virtual currency can be acquired by engaging in various 25 For example , laser guns may be substituted in place of 
+in - game actions while other types of virtual currency can 
+swords as the standard weapon used by characters within a 
+only be acquired by exchanging legal currency . For 
+science fiction - type game . The data describing clothing and 
+example , a player may be able to acquire virtual gold coins 
+other equipment or gear may be stored in the character 
+by selling virtual goods in a business , but can only acquire 
+record . 
+virtual cash by exchanging legal currency . In some imple 30 
+In FIG . 3F , a user may select an additional 2 items . In 
+some implementations , a user may select 82 Item 2 104 . In 
+mentations , virtual cash may also be awarded for leveling up 
+FIG . 3F , a user may select an additional 1 items . In some 
+in the game . 
+implementations , a user may select 84 Item 1 102 . In some 
+In some implementations , after a user has selected a 
+implementations , the probability of obtaining the food and 
+virtual container , the users may select virtual items within 25 
+35 the fire may have been based on the cost of the virtual 
+the virtual container . In some implementations , virtual items 
+container , which was 250 gems , and the value of the gold , 
+within the virtual container may be automatically selected 
+which was the first item selected . For example , if the user 
+In FIG . 3D , a user is allowed to select 3 of the 6 items 
+pays 250 gems for the mystery box and the first prize ( e . g . , 
+presented . In some implementations , a user may select 78 
+gold ) by chance is only worth 50 gems 
+, there may be a 
+Item 6 112 . 
+40 higher probability that the combined value of the subsequent 
+FIG . 3E illustrates the type of virtual item uncovered by 
+items ( e . g . , food , fire , etc . ) will be worth at least 200 gems . 
+the player . The virtual item may be any type of in - game 
+The items that arise subsequently may be either higher or 
+matter . Various matters may be collected in an inventory . 
+lower based on the cost of the box and the value of the first 
+These matters may include , but are not limited to , virtual 
+item . The values of the subsequent items may be dynami 
+items , virtual resources , character attributes , and / or charac - 45 cally changed based on the value of the first item . 
+ter skills . A virtual item may be an item that can be used in 
+FIG . 4 illustrates an exemplary diagram of a user interface 
+a virtual world to assist a player ' s character . Examples of 
+200 which implements a multi - prize mystery box that 
+virtual items include , but are not limited to , valuables 
+dynamically changes probabilities to ensure payout value in 
+( money , valuable metals or gems , etc . ) , weapons , spell 
+an online game 
+, according to an aspect of the invention . In 
+components , defense components , and / or armor . A virtual 50 some implementations , the user may select the " my items ” 
+resource may be a resource that can be used in the virtual 
+tab , and select from a category 202 of virtual in - game goods 
+world to create game attributes . Examples of virtual 
+to use in game 
+. In some implementations , the categories may 
+resources include wood , stone , herbs , water , ores , animals , 
+include one or more : miscellaneous , speed up , combat , 
+monsters , bosses , NPCs 
+, building materials , potions , etc . A 
+resources , chest , and / or any other category . Each category 
+character attribute may be any quality , trait , feature and / or 55 contains lists of items 204 that a user owns and / or may use 
+characteristic a particular character can have . Character 
+or purchase in game . The items won in the mystery box may 
+attributes may include , but are not be limited to : a character 
+be stored and displayed to the user so they have the option 
+score , a virtual object , the physical appearance of a charac - 
+of when they want to implement the use of the item in the 
+ter , an emblem or mark , a synthetic voice , virtual currency , 
+game . 
+virtual help points or credits , the ability to join groups of 60 
+FIG . 5 illustrates an exemplary diagram of a user interface 
+other players at a later time , a score for subsequent matching 
+300 which implements a multi - prize mystery box that 
+of later game parameters , a relationship with another char - 
+dynamically changes probabilities to ensure payout value in 
+acter , a genetic profile or makeup , a skill or skill level , 
+an online game 
+, according to an aspect of the invention . In 
+and / or a ranking . Character skills may be game attributes 
+some implementations , the user will select the chance 302 
+inherent in or acquired by a player character during game 65 icon in order to purchase the mystery box . The user may also 
+play such as , but not limited to : the ability to cast ( certain ) 
+purchase the mystery box through the items icon . In some 
+spells , foretell the future , read minds , use ( certain ) weapons , 
+implementations , the user may only be allowed to purchase 
+US 9 , 737 , 819 B2 
+17 
+18 
+a mystery box after certain in - game tasks are completed 
+of a character ' s inventory is a common game mechanic , and 
+Once the user completes the task , the user may be presented 
+may lead to many hours of game play . Players may collect , 
+an offer to purchase a mystery box . 
+trade , buy , fight over items 
+, and / or perform other actions to 
+Tasks shad include , but not be limited to : completing all 
+add to their inventory . Games in different genres , such as 
+or part of a mission ; playing for a certain period of time 
+; 
+5 
+science fiction , may incorporate items specific to that genre . 
+winning a match against another player character or com 
+For example , laser guns may be substituted in place of 
+puter generated character ; reaching a certain level or score ; 
+swords as the standard weapon used by characters within a 
+using or obtaining an ability or technology ; kill / death ratios ; 
+science fiction - type game . The data describing clothing and 
+obtaining , creating or modifying an object ; solving a puzzle ; 
+other equipment or gear may be stored in the character 
+accuracy with weapons , effective use of the proper weapon ; 
+10 record . 
+killing a certain character / creature ; getting through or to a 
+It would be understood by one of ordinary skill in the art 
+certain geographic area ; decreasing or increasing Karma 
+that the interfaces may not be limited to the embodiment 
+Points ; getting , buying , exchanging or learning a new skill 
+illustrated in FIGS . 3A - 3G , 4 , and 5 . The interfaces may be 
+or player attribute ; having a child ; getting married ; obtain 
+associated with any objective , activity , action , or a combi 
+ing , buying , trading , producing or developing raw materials ; 15 nation thereof . 
+producing goods or services ; earning income 
+: earning a 
+Although the present technology has been described in 
+higher rank in an army ; winning an election among two or 
+detail for the purpose of illustration based on what is 
+more player characters ; achieving deity or other status ; 
+currently considered to be the most practical and preferred 
+improving player character status or caste ; assisting other 
+implementations , it is to be understood that such detail is 
+player characters with any of the above ; speed of accom - 20 solely for that purpose and that the technology is not limited 
+plishing or changing the rate or trends of any or all of the 
+to the disclosed implementations , but , on the contrary , is 
+above . 
+intended to cover modifications and equivalent arrange 
+Accomplishments shall include acquiring various matters . 
+ments that are within the spirit and scope of the appended 
+Various matters may be collected in an inventory . These 
+claims 
+. For example , it is to be understood that the present 
+matters may include , but are not limited to , virtual items , 25 technology contemplates that , to the extent possible , one or 
+virtual resources , character attributes , end / or character 
+more features of any implementation can be combined with 
+skills . A virtual item may be an item that can be used in a 
+one or more features of any other implementation . 
+virtual world to assist a player ' s character . Examples of 
+What is claimed is : 
+virtual items include , but are not limited to , valuables 
+1 . A system for facilitating adjustments of probabilities 
+( money , valuable metals or gems , etc . ) , weapons , spell 30 associated with potential virtual items to be distributed to 
+components , defense components , and / or armor . A virtual 
+purchasers of virtual containers that are associated with the 
+resource may be a resource that can be used in the virtual 
+potential virtual items , the system comprising : 
+world to create game attributes . Examples of virtual 
+a server including one or more physical processors con 
+resources include wood , stone , herbs , water , ores , animals , 
+figured by machine - readable instructions to : 
+monsters , bosses , NPCs 
+, building materials , potions , etc . A 
+35 
+execute a game instance of a game space , and to use the 
+character attribute may be any quality , trait , feature and / or 
+game instance to generate game state information 
+characteristic a particular character can have . Character 
+that is transmitted to client computing platforms over 
+attributes may include , but are not be limited to : a character 
+a network , the game state information facilitating 
+score , a virtual object , the physical appearance of a charac 
+presentation of views of the game space to users via 
+ter , an emblem or mark , a synthetic voice , virtual currency , 40 
+the client computing platforms associated with the 
+virtual help points or credits , the ability to join groups of 
+users , wherein execution of the game instance fur 
+other players at a later time , a score for subsequent matching 
+ther enables interaction of the users with the game 
+of later game parameters , a relationship with another char 
+space and / or each other by performing operations in 
+acter , a genetic profile or makeup , a skill or skill level , 
+the game space in response to commands received 
+and / or a ranking , Character skills may be game attributes 45 
+over the network from the client computing plat 
+inherent in or acquired by a player character during game 
+forms associated with the users ; 
+play such as , but not limited to : the ability to cast ( certain ) 
+effectuate presentation , through a store interface , of 
+spells , foretell the future , read minds 
+, use ( certain ) weapons , 
+offers to sell container instances of virtual contain 
+cook , hunt , find herbs , assemble herbs into portions , mine , 
+ers , the offers including a first offer to sell an instance 
+assemble objects into other objects , fly , end / or enchant other 50 
+of a first virtual container at a first price , the virtual 
+player characters . 
+containers being associated with sets of potential 
+The user maintains an inventory for the users character in 
+items such that the first virtual container is associated 
+which virtual awards may be collected . The inventory may 
+with a first set of potential items , the first set of 
+be accessed through an interface . As the character progresses 
+potential items including a first potential item and a 
+through the game it may receive access to higher - level gear . 55 
+second potential item ; 
+Higher - level gear may be more powerful and / or effective 
+effectuate a purchase by a first user of a first container 
+within the game . This may include having parameters ( e . g . , 
+instance of the first virtual container ; 
+hit points , attack strength , defense points , speed , etc . ) that 
+obtain information regarding prior distributions to the 
+enhance the functionality of the gear in the game . The player 
+users of item 
+instances through the first virtual 
+may be able to review items within the player ' s inventory 60 
+container , wherein the prior distributions correspond 
+and equip the character with an item appropriate to the 
+to prior purchases by the users of container instances 
+current game situation . Items may be dragged from the 
+of the first virtual container , and wherein the 
+inventory to a preview window . As items are selected , they 
+obtained information includes values of the prior 
+may appear either on or next to the character . For example , 
+distributions ; 
+if the character is currently not wearing any armor and / or 65 
+obtain probabilities associated with the individual 
+accessories , armor and accessories such as a cape may be 
+potential virtual items for container instances of the 
+added by accessing the character ' s inventory . Management 
+virtual containers purchased by the users such that a 
+30 
+US 9 , 737 , 819 B2 
+19 
+20 
+first probability for the first potential item is obtained 
+aggregate value of the items distributed by the first container 
+for the first container instance of the first virtual 
+instance will not surpass a maximum aggregate value . 
+container purchased by the first user and a second 
+10 . The system of claim 
+9 , wherein the one or more 
+probability for the second potential item for the first 
+physical processors are configured by machine - readable 
+container instance purchased by the first user ; and 
+5 
+instructions such that the maximum aggregate value is 
+receive activation requests from users for container 
+determined based on the first price . 
+instances purchased by the users and , responsive to 
+11 . The system of claim 
+1 , wherein the one or more 
+receiving the activation requests , determine which 
+physical processors are configured by machine - readable 
+items in the sets of potential items should be distrib - 
+instructions to : 
+uted to the users within the game space through the 10 
+effectuate presentation to the first user , through the store 
+container instances such that which first item in the 
+interface , of an opportunity to swap at least one of the 
+first set of potential items should be distributed to the 
+distributed items subsequent to being determined ; and 
+first user through the first container instance is deter 
+responsive to the first user electing to take the opportunity , 
+mined in response to an activation request from the 
+replace the at least one of the distributed items with a 
+first user for the first container instance , the deter - 
+15 
+newly determined replacement item , wherein the newly 
+mination of which first item being based on the first 
+determined replacement item is selected from the first 
+probability ; 
+set of potential items . 
+adjust the second probability for the second potential 
+12 . A computer implemented method for facilitating 
+item for the first container instance based on 
+adjustments of probabilities associated with potential virtual 
+( i ) the first price , 
+20 items to be distributed to purchasers of virtual containers 
+( ii ) a value of the first item , and 
+that are associated with the potential virtual items , the 
+( iii ) the values of the prior distributions ; 
+method being implemented in 
+a computer system that 
+determine which second item in the first set of potential 
+includes a server including one or more physical processors 
+items should be distributed to the first user through 
+configured by machine - readable instructions , the method 
+the first container instance , the determination of 25 comprising : 
+which second item being based on the adjusted 
+executing an instance of a game space , and using the 
+second probability ; and 
+instance of the game space to generate game state 
+distribute the first item as determined to the first user 
+information that is transmitted to client computing 
+and distribute the second item as determined to the 
+platforms over a network , the game state information 
+first user . 
+facilitating presentation of views of the online game to 
+2 . The system of claim 1 , wherein the value of the second 
+users via the client computing platforms associated 
+item is determined based on a cost of the second item . 
+with the users , wherein execution of the instance fur 
+3 . The system of claim 1 , wherein the value of the second 
+ther enables interaction of the users with the game 
+item is determined based on a rareness of the second item . 
+space and / or each other by performing operations in the 
+4 . The system of claim 1 , wherein the value of the second 35 
+game space in response to commands received over the 
+item is determined based on a utility of the second item . 
+network from the client computing platforms associ 
+5 . The system of claim 
+1 , wherein the one or more 
+ated with the users ; 
+physical processors are configured by machine - readable 
+presenting , through a store interface , offers to sell con 
+instructions to adjust the probabilities for the items in the 
+tainer instances of virtual containers , the offers includ 
+first set of potential items to enhance the likelihood that an 40 
+ing a first offer to sell an instance of a first virtual 
+aggregate value of the items distributed by the first container 
+container at a first price , the virtual containers being 
+instance will surpass a minimum aggregate value . 
+associated with sets of potential items such that the first 
+6 . The system of claim 
+5 , wherein the one or more 
+virtual container is associated with a first set of poten 
+physical processors are configured by machine - readable 
+tial items , the first set of potential items including a first 
+instructions such that the minimum aggregate value is 45 
+potential item and a second potential item ; 
+determined based on the first price . 
+effectuating a purchase by a first user of a first container 
+7 . The system of claim 6 , wherein the one or more 
+instance of the first virtual container ; 
+physical processors are configured by machine - readable 
+obtaining information regarding prior distributions to the 
+instructions such that the minimum aggregate value is the 
+users of item instances through the first virtual con 
+first price . 
+tainer , wherein the prior distributions correspond to 
+8 . The system of claim 1 , wherein , responsive to the value 
+prior purchases by the users of container instances of 
+of the first potential item being high in relation to the values 
+the first virtual container , and wherein the obtained 
+of the other potential items in the first set of potential items , 
+information includes values of the prior distributions ; 
+further responsive to the value of the second potential item 
+obtaining probabilities associated with the individual 
+being low in relation to the values of the other potential 55 
+potential virtual items for container instances of the 
+items in the first set of potential items , and further still 
+virtual containers purchased by the users such that the 
+responsive to distribution of an item instance of the second 
+obtaining a first probability for the first potential item 
+potential item through the first container instance , the prob 
+for the first container instance of the first virtual con 
+ability for the first potential item 
+is adjusted higher to 
+tainer purchased by the first user and a second prob 
+enhance the likelihood that the first container instance will 60 
+ability for the second potential item for the first con 
+distribute an item instance of the first potential item 
+to 
+tainer instance purchased by the first user ; and 
+enhance an aggregate value of the items distributed by the 
+receiving activation requests from users for container 
+first container instance . 
+instances purchased by the users and , responsive to the 
+9 . The system of claim 
+1 , wherein the one or more 
+activation requests , determine which items in the sets 
+physical processors are configured by machine - readable 65 
+of potential items should be distributed to the users 
+instructions to adjust probabilities for the items in the first 
+within the game space through the container instances 
+set of potential items to enhance the likelihood that an 
+such that determining which first item in the first set of 
+50 
+US 9 , 737 , 819 B2 
+21 
+potential items should be distributed to the first user 
+items to enhance the likelihood that an aggregate value of 
+through the first container instance in response to an 
+the items distributed by the first container instance will 
+activation request from the first user for the first con 
+surpass a minimum aggregate value . 
+tainer instance , the determination of which first item 
+17 . The method of claim 16 , wherein the minimum 
+being based on the first probability ; 
+5 aggregate value is determined based on the first price . 
+adjusting the second probability for the second potential 
+18 . The method of claim 
+17 , wherein the minimum 
+item for the first container instance based on 
+aggregate value is the first price . 
+( i ) the first price , 
+19 . The method of claim 12 , wherein , responsive to the 
+( ii ) a value of the first item , and 
+value of the first potential item being high in relation to the 
+( iii ) the values of the prior distributions ; 
+determining which second item in the first set of potential 
+values of the other potential items in the first set of potential 
+items should be distributed to the first user through the 
+items , further responsive to the value of the second potential 
+first container instance , the determination of which 
+item being low in relation to the values of the other potential 
+second item being based on the adjusted second prob 
+items in the first set of potential items 
+, and further still 
+ability ; and 
+responsive to distribution of an item instance of the second 
+potential item through the first container instance , the prob 
+distributing the first item as determined to the first user 
+ability for the first potential item 
+is adjusted higher to 
+and distributing the second item as determined to the 
+first user . 
+enhance the likelihood that the first container instance will 
+13 . The method of claim 12 , wherein the value of the 
+distribute an item instance of the first potential item 
+to 
+second item is determined based on a cost of the second 20 enhance an aggregate value of the items distributed by the 
+first container instance . 
+item . 
+14 . The method of claim 12 , wherein the value of the 
+20 . The method of claim 12 , wherein adjusting probabili 
+ties for the items in the first set of potential items to enhance 
+second item is determined based on a rareness of the second 
+the likelihood that an aggregate value of the items distrib 
+item . 
+15 . The method of claim 12 , wherein the value of the 25 
+of uted by the first container instance will not surpass a 
+maximum aggregate value . 
+second item is determined based on a utility of the second 
+21 . The method of claim 20 , wherein the maximum 
+item . 
+16 . The method of claim 12 , further comprising adjusting 
+aggregate value is determined based on the first price . 
+the probabilities for the items in the first set of potential 
+15 
+* 
+* 
+* 
+* 
+* 

@@ -11,7 +11,7 @@
 **P64 S4-2 追加（`TestCounterPresetsS42`）**：counter 驱动四类
 （`soft_interval` / `soft_additive` / `soft_step` / `hard`）的 preset 工厂本体，
 条目原子形态、五键全集、`flags` / `counters` 的**消费者断言**、`priority` 走构造形参、
-`_target_of` 的 `target=` 选择子、裁决 7B 的类型级硬拒、以及「工厂不是模块级常量实例」。
+`_target_of` 的 `target=` 选择子、裁决 7B 的消费面（2026-10-26 由硬拒改为 hard + soft_* 支持）、以及「工厂不是模块级常量实例」。
 
 **P64 S4-3 追加（`TestEventPresetsS43` / `TestRotatingCrTrackerOrder`）**：事件驱动六类
 （`rotating` / `rotating_soft` / `rotating_cr` / `rotating_cr_soft` / `targeted` /
@@ -27,9 +27,8 @@
 「无 `preset` 键的条目必抛」这一格由 `TestValidateRegistryPresetForm` 与
 `TestEventPresetsS43` 承接（消息与收口判据同源）。
 `TestValidateRegistryPresetForm` 与 `TestCreateBehaviorPresetBranch` 不受收口影响：
-后者里的 `test_no_preset_and_class_none_raises_value_error` / `test_legacy_branch_still_works`
-守的是 `create_behavior` 的**旧类兼容分支**（保留到发布前，见 GATE-5），与
-`_validate_registry()` 的过渡判据不是同一条代码路径，故不随收口删除。
+后者里的 `test_no_preset_and_class_none_raises_value_error` 仍守「无 `preset` 且无 `class` 必抛」；
+`test_legacy_branch_still_works` 已随 GATE-5 末条删除旧类兼容分支一并移除（2026-10-26）。
 """
 import hashlib
 import inspect
@@ -39,9 +38,15 @@ from pathlib import Path
 
 import pytest
 
+def _soft_inc(btype):
+    """soft_additive 需要正的 increment（2026-11-03 直构硬拒）。"""
+    return {'soft_increment': 0.01} if btype == 'soft_additive' else {}
+
+
+
 from gacha_simulator.core.config_store import ConfigError, PityDef
 from gacha_simulator.core.pity import (
-    BEHAVIOR_REGISTRY, HardPityBehavior, Pity, PityEngine, _preset_hard,
+    BEHAVIOR_REGISTRY, Pity, PityEngine, _preset_hard,
     _preset_soft_step, _preset_targeted, _preset_targeted_soft, _target_of,
     _validate_registry, create_behavior,
 )
@@ -74,9 +79,8 @@ _SIM = _SimView(_GachaState())
 # `_format` 段）。断言一律用**严格 `==`**、不用 `approx`：golden 存的是 JSON
 # 原生数，CPython 的 json 写侧用 `float.__repr__`、读侧用正确舍入的 `float()`。
 #
-# 本文件其余的 `HardPityBehavior` 引用（`_LegacyKwargsProbe` 子类、legacy 分支的
-# 注入条目）是**旧类兼容分支的守卫**（`create_behavior` 的 legacy 分支），随该分支
-# 一并删除，**不属等价性装置**，故不做 golden。
+# 本文件其余旧类引用（`_LegacyKwargsProbe` 子类、legacy 分支注入条目）曾是旧类兼容
+# 分支的守卫，已随 GATE-5 末条（2026-10-26）连同该分支一并删除，不属等价性装置。
 _GOLDEN_PATH = Path(__file__).resolve().parents[1] / 'fixtures' / 'p64_s7e_golden.json'
 _GOLDEN = json.loads(_GOLDEN_PATH.read_text(encoding='utf-8'))['cases']
 
@@ -123,15 +127,6 @@ _FAKE_UNKNOWN_KEY = '_s4_1_fake_unknown_key'
 _FAKE_NO_LIFECYCLE = '_s4_1_fake_no_lifecycle'
 _FAKE_BAD_PRESET = '_s4_1_fake_bad_preset'
 _FAKE_LEGACY_NONE = '_s4_1_fake_legacy_none'
-_FAKE_LEGACY_PROBE = '_s4_4_fake_legacy_probe'
-
-
-class _LegacyKwargsProbe(HardPityBehavior):
-    """记录 `create_behavior` 传给旧类分支的构造实参名（S4-4 的 `lifecycle` 键防线）。"""
-
-    def __init__(self, **kw):
-        self.received_kwargs = set(kw)
-        super().__init__(**kw)
 
 
 @pytest.fixture
@@ -215,7 +210,7 @@ class TestValidateRegistryPresetForm:
         子类判据（`class` 为子类即通过），收口后 `class` 已不再是判据输入，
         缺 `preset` 键与 `preset: None` 报同一条消息。
         """
-        registry_entries(_FAKE_LEGACY_NONE, _entry(**{'class': HardPityBehavior}))
+        registry_entries(_FAKE_LEGACY_NONE, _entry(**{'class': Pity}))
         with pytest.raises(TypeError, match='必须为可调用的 preset 工厂函数'):
             _validate_registry()
 
@@ -270,7 +265,7 @@ class TestCreateBehaviorPresetBranch:
     def test_missing_lifecycle_raises_config_error(self, registry_entries):
         """查漏：preset 返回 dict 缺必需键 `lifecycle` 则抛 `ConfigError`（ISSUE-301）。
 
-        不得静默取骨架默认值（`AlwaysActive()`）：那会让 `deactivate_on_early_hit`
+        不得静默取骨架默认值（`AlwaysActive()`）：那会让 `retire_on_scope_draw`
         / `depends_on` 两类配置静默失效。
         """
         registry_entries(_FAKE_NO_LIFECYCLE, _entry(preset=_preset_no_lifecycle))
@@ -282,51 +277,6 @@ class TestCreateBehaviorPresetBranch:
         registry_entries(_FAKE_LEGACY_NONE, _entry(**{'class': None}))
         with pytest.raises(ValueError, match='尚未实现'):
             create_behavior(PityDef(name='s41n', btype=_FAKE_LEGACY_NONE), PityState())
-
-    def test_legacy_branch_still_works(self, registry_entries):
-        """旧类兼容分支未被 preset 分支改坏（保留到发布前，见 GATE-5）。
-
-        **用注入的合成旧条目，不写死真实条目**（S4-1 审查 minor）：写死 `hard` 的版本
-        在 S4-2 把 `hard` preset 化后必红，而那时旧分支本身仍应可用。S4-3 收口删除
-        旧分支时，本用例随旧分支一并删除。
-        """
-        registry_entries(_FAKE_LEGACY_NONE, _entry(**{'class': HardPityBehavior}))
-        bh = create_behavior(PityDef(name='s41l', btype=_FAKE_LEGACY_NONE),
-                             PityState())
-        assert not isinstance(bh, Pity), '旧分支不得返回骨架 Pity'
-        assert isinstance(bh, HardPityBehavior)
-        assert bh._btype == _FAKE_LEGACY_NONE
-
-    def test_legacy_branch_no_longer_injects_lifecycle(self, registry_entries):
-        """S4-4：旧 `lifecycle_kwargs` 段已删除，旧类分支不再注入 `LifecycleConfig`。
-
-        `deactivate_on_early_hit` / `depends_on`（连同退役维的 `max_triggers`）到
-        Lifecycle 对象的转换**只有一处**：模块级 `build_lifecycle(pdef)`，经 preset
-        分支的 `lifecycle=` 键消费（§3.1.3 / ISSUE-301）。旧类分支若仍注入，即构成
-        第二个转换点，而两处各留一半时的失效模式（两类配置静默失效）没有对照实现
-        可发现。
-
-        **必须走真实构造路径**：只断言 `build_lifecycle` 的产出测不出这段代码是否
-        仍然存在。探测类记录 `create_behavior` 传给旧类的构造实参名。
-        """
-        registry_entries(_FAKE_LEGACY_PROBE, _entry(**{'class': _LegacyKwargsProbe}))
-        # ① 不配生命周期字段：正常构造，且实参里不含 lifecycle
-        bh = create_behavior(PityDef(name='s44l', btype=_FAKE_LEGACY_PROBE),
-                             PityState())
-        # 反向断言在前：分支未执行时下面的「不含」可因 `received_kwargs` 为空而假绿
-        assert {'name', 'state', 'scope', 'btype'} <= bh.received_kwargs, (
-            bh.received_kwargs)
-        assert 'lifecycle' not in bh.received_kwargs, (
-            '旧类分支仍在注入 LifecycleConfig，与 preset 分支的 build_lifecycle '
-            '构成第二转换点（§3.1.3：同一转换不得留两处）')
-        # ② 配任一生命周期字段：显式拒绝。此前是**静默丢弃**（删掉 lifecycle_kwargs
-        # 段后这三个字段不再被转换、也不报错）。分支在生产上结构性不可达，但「不可达」
-        # 是易失前提，此处把它变成硬约束（S4-4 审查 minor）。
-        for kw in ({'deactivate_on_early_hit': True}, {'depends_on': 'other'},
-                   {'max_triggers': 2}):
-            with pytest.raises(ConfigError, match='生命周期字段'):
-                create_behavior(
-                    PityDef(name='s44m', btype=_FAKE_LEGACY_PROBE, **kw), PityState())
 
     def test_preset_branch_passes_priority_and_pools(self, registry_entries):
         """preset 分支透传 `priority` / `pools`（S4-1 审查 low：原无断言覆盖）。
@@ -393,7 +343,7 @@ class TestCounterPresetsS42:
         「`flags` / `counters` 成了死键」在其下不可见（AUDIT-BREAK-3）。
         """
         for t in _C42_TYPES:
-            built = BEHAVIOR_REGISTRY[t]['preset'](PityDef(name=t, btype=t))
+            built = BEHAVIOR_REGISTRY[t]['preset'](PityDef(name=t, btype=t, **_soft_inc(t)))
             assert isinstance(built, dict), t
             assert _REQUIRED_KEYS <= set(built) <= _KEY_UNIVERSE, (t, sorted(built))
 
@@ -404,7 +354,7 @@ class TestCounterPresetsS42:
         `_rebind_state` 把它们重绑到最后调度的保底，串扰既跨保底又跨模拟。
         """
         for factory, t in ((_preset_soft_step, 'soft_step'), (_preset_hard, 'hard')):
-            pd = PityDef(name=t, btype=t)
+            pd = PityDef(name=t, btype=t, **_soft_inc(t))
             a, b = factory(pd), factory(pd)
             assert a['trackers'][0] is not b['trackers'][0], t
             assert a['modifiers'][0] is not b['modifiers'][0], t
@@ -475,7 +425,7 @@ class TestCounterPresetsS42:
 
 
 class TestTargetFeaturedS42:
-    """`_target_of(pdef)` + `hard` 的 `target=` 键（ISSUE-403）+ 裁决 7B 的类型级硬拒。"""
+    """`_target_of(pdef)` + `hard`/`soft_*` 的 `target=` 键（ISSUE-403；2026-10-26 前 soft 侧被硬拒）。"""
 
     def test_target_of_selector(self):
         """`target_featured=True → 'featured'`，否则 `'scope'`；缺省同 False。"""
@@ -494,31 +444,36 @@ class TestTargetFeaturedS42:
         assert mod._target == 'featured'
         assert _preset_hard(PityDef(name='h', btype='hard'))['modifiers'][0]._target == 'scope'
 
-    def test_preset_soft_does_not_write_target_key(self):
-        """`_preset_soft_step` **不写** `target=`（裁决 7B：soft 无该消费路径）。
+    def test_preset_soft_writes_target_key(self):
+        """`_preset_soft_step` 写 `target=_target_of(pdef)`（2026-10-26「7B 恢复支」）。
 
-        `SoftModifier` 的构造形参只有 `(scope, deltas)`，若有人给它加 `target=`
-        即与 7B 的硬拒面互斥（照计划验收必红、按 7B 施工则验收不可执行）。
+        `SoftModifier` 的构造形参含 `target`（默认 `'scope'`）；`target_featured=True`
+        时目标集为 featured 卡集，空 featured 集回退 scope 全集。
         """
         for t in ('soft_interval', 'soft_additive', 'soft_step'):
             mod = _preset_soft_step(PityDef(name='s', btype=t))['modifiers'][0]
             assert isinstance(mod, SoftModifier)
             assert set(inspect.signature(SoftModifier.__init__).parameters) == {
-                'self', 'scope', 'deltas'}
-            assert not hasattr(mod, '_target')
+                'self', 'scope', 'deltas', 'target'}
+            assert mod._target == 'scope'
+            tf = _preset_soft_step(
+                PityDef(name='s', btype=t, target_featured=True))['modifiers'][0]
+            assert tf._target == 'featured'
 
     @pytest.mark.parametrize('btype', ['soft_interval', 'soft_additive', 'soft_step'])
-    def test_ruling_7b_soft_target_featured_rejected(self, btype):
-        """裁决 7B 类型级硬拒：`soft_*` + `target_featured=true` 经 `create_behavior` 抛 `ConfigError`。
+    def test_ruling_7b_soft_target_featured_supported(self, btype):
+        """2026-10-26「7B 恢复支」：`soft_*` + `target_featured=true` 正常构造。
 
-        校验点在 `create_behavior`（preset 构造前）而非 `_build_pity`：等价性 harness
-        与直构 `PityDef` 的路径绕过 TOML 层，防线须盖住构造入口。
+        硬拒（2026-10-05 裁决）已删除；构造出的 `SoftModifier.target` 为 `'featured'`，
+        即软保底的概率提升只作用在 UP 卡上。
         """
-        with pytest.raises(ConfigError, match='不支持 target_featured=true'):
-            create_behavior(PityDef(name='s', btype=btype, target_featured=True), PityState())
+        bh = create_behavior(
+            PityDef(name='s', btype=btype, target_featured=True, **_soft_inc(btype)), PityState())
+        assert isinstance(bh, Pity)
+        assert bh._modifiers[0]._target == 'featured'
 
     def test_ruling_7b_hard_still_accepts_target_featured(self):
-        """`hard` 族不受 7B 影响：手册 10 处 `target_featured = true` 全在 `type = "hard"`。"""
+        """`hard` 族同样消费 `target_featured`（手册 10 处该键大多落在 `type = "hard"`）。"""
         bh = create_behavior(PityDef(name='h', btype='hard', target_featured=True), PityState())
         assert isinstance(bh, Pity)
         assert bh._modifiers[0]._target == 'featured'
@@ -555,35 +510,23 @@ _SOFT_FAMILY = ('rotating_soft', 'rotating_cr_soft', 'targeted_soft')
 # ── 夹具：ssr（含 featured）/ sr / r 三稀有度池（与 S1b 起的 tracker 单测同形）──
 _FX_SCOPE_CARDS = {'ssr': ('up', 'std'), 'sr': ('sr1',), 'r': ('r1',)}
 _FX_FEATURED_CARDS = {'ssr': ('up',)}
-_FX_SCOPE_SLOTS = {'ssr': ('ssr', 'ssr_featured'), 'sr': ('sr',), 'r': ('r',)}
-_FX_FEATURED_SLOTS = {'ssr': ('ssr_featured',), 'sr': ('sr',), 'r': ('r',)}
-_FX_CARD_TO_SLOT = {'up': 'ssr_featured', 'std': 'ssr', 'sr1': 'sr', 'r1': 'r'}
 #: 基础分布是**卡级**（S8 起管道为卡级，D20 / §3.9.1）：键即卡 id，取值与池内声明
-#: 概率同值。槽位三字段仍留在 `DrawInfo` 里（ISSUE-901：旧保底类与等价性装置仍读
-#: 它们，删除点推迟到「发布前一次性移除旧保底类」的 commit），但它们**不是**卡级
-#: 管道的键空间：用槽位名做 `current` 会让 `transfer_linear` 在 `dist[c]` 处
-#: `KeyError`（这是键空间错位的显形面，不是静默恒等）。
+#: 概率同值。P64 GATE-5（2026-10-26）：槽位三字段随旧保底类族删除，`DrawInfo` 现只带
+#: 卡集合。
 _FX_BASE = {'up': 0.006, 'std': 0.004, 'sr1': 0.05, 'r1': 0.94}
 
 
 def _fx_draw(rarity='ssr', featured=False):
-    """**双用途夹具**：同一个 `draw` 同时喂新骨架与旧 `RotatingCRBehavior`。
+    """卡级 draw 夹具（单一用途：喂新骨架）。
 
-    槽位三字段**必须保留**：旧类的 `before_draw` 经 `_featured_slots(ctx)` /
-    `_scope_total_prob(ctx)` 读它们，空表即早退（`if not featured_slots: return
-    ctx.current.copy()`），「新旧逐位对照」的含义随之被静默削弱。故本夹具**不在
-    S8-7 的槽位剥离面内**（ISSUE-901：槽位字段保留至「发布前一次性移除旧保底类」
-    的 commit）。
-
-    **该保留是语义性的、不是断言承重的（S8-7 实测）**：删掉三个实参后本文件仍
-    全绿（205 passed），因为对照断言读的是 `cr_counter` 轨迹而非分布。
+    P64 GATE-5（2026-10-26）：旧 `RotatingCRBehavior` 已删除，原双用途夹具不再需要
+    槽位三字段。
     """
     return DrawInfo(
         pool_id='p', pool_instance_id='p_0', reward_id='std',
         reward_rarity=rarity, is_featured=featured,
         scope_cards=_FX_SCOPE_CARDS, featured_cards=_FX_FEATURED_CARDS,
-        scope_slots=_FX_SCOPE_SLOTS, featured_slots=_FX_FEATURED_SLOTS,
-        card_to_slot=_FX_CARD_TO_SLOT, base_probabilities=_FX_BASE,
+        base_probabilities=_FX_BASE,
         rarity_rank={'ssr': 0, 'sr': 1, 'r': 2},
     )
 
@@ -633,7 +576,7 @@ class TestEventPresetsS43:
         """
         for t in _ALL_TYPES:
             engine = PityEngine(pool_specs={}, pity_defs=[
-                PityDef(name=f'n_{t}', btype=t, scope='ssr')],
+                PityDef(name=f'n_{t}', btype=t, scope='ssr', **_soft_inc(t))],
                 state=PityState(), rarity_rank={'ssr': 0, 'sr': 1, 'r': 2})
             assert len(engine.behaviors) == 1, f'{t}: preset 构造失败被静默跳过'
             assert isinstance(engine.behaviors[f'n_{t}'], Pity)
@@ -656,7 +599,7 @@ class TestEventPresetsS43:
     def test_preset_key_sets_within_five_key_universe(self):
         """六类 preset 返回 dict ⊆ 五键全集且含三必需键（AUDIT-BREAK-3 的上界口径）。"""
         for t in _C43_TYPES:
-            built = BEHAVIOR_REGISTRY[t]['preset'](PityDef(name=t, btype=t))
+            built = BEHAVIOR_REGISTRY[t]['preset'](PityDef(name=t, btype=t, **_soft_inc(t)))
             assert isinstance(built, dict), t
             assert _REQUIRED_KEYS <= set(built) <= _KEY_UNIVERSE, (t, sorted(built))
 
@@ -676,7 +619,7 @@ class TestEventPresetsS43:
         assert a['lifecycle'] is not b['lifecycle']
         # 六类逐一确认 trackers / modifiers 非空（空列表下的身份断言恒真、无信息量）
         for t in _C43_TYPES:
-            built = BEHAVIOR_REGISTRY[t]['preset'](PityDef(name=t, btype=t))
+            built = BEHAVIOR_REGISTRY[t]['preset'](PityDef(name=t, btype=t, **_soft_inc(t)))
             assert built['trackers'] and built['modifiers'], t
 
     @pytest.mark.parametrize('btype', _C43_TYPES)
@@ -684,23 +627,23 @@ class TestEventPresetsS43:
         """六类一律不写 `target=`（ISSUE-403）：`target_featured=True` 不改变零件构成。
 
         旧实现忽略事件驱动族的 `target_featured`（`RotatingBehavior.__init__` 收进
-        `**kwargs` 后丢弃，三个 `_soft` 变体内层也未传该值），故把 `_preset_hard`
-        的 `_target_of(pdef)` 照抄到本族即为语义漂移。`HardModifier` 是 `target` 的
-        **唯一消费者**，故「modifiers 里无 `HardModifier`」+「无零件带 `_target`」
+        `**kwargs` 后丢弃，三个 `_soft` 变体内层也未传该值），故把 `_target_of(pdef)`
+        照抄到本族即为语义漂移。消费 `target` 的是 `HardModifier` 与 `SoftModifier`
+        （后者只由 `soft_*` 三式的 preset 传 `target=`；事件驱动族的 SoftModifier 恒为 `'scope'`）。
         两条共同钉住该契约（漏写不报错，`target` 默认 `'scope'`）。
         """
         built = BEHAVIOR_REGISTRY[btype]['preset'](
             PityDef(name='tf', btype=btype, target_featured=True))
         for mod in built['modifiers']:
-            # 实质守卫有两条（S4-3 审查 low 订正：原先还断言 `not hasattr(mod,
+            # 实质守卫一条（S4-3 审查 low 订正：原先还断言 `not hasattr(mod,
             # '_target')`，而本族三个 Modifier 类都不定义该属性，任何现状变异都不会
-            # 让它变红，属无判别力的冗余）。
-            # ① `HardModifier` 是 `target` 的**唯一**消费者，本族出现它即语义漂移；
-            # ② 本族三个 Modifier 的构造签名都不收 `target`，故「preset 在
-            # `target_featured=True` 下能构造成功」本身即排除漏传（漏传会
+            # 让它变红，属无判别力的冗余）：本族的 Modifier 都不消费 `target`，出现
+            # `HardModifier`、或 `SoftModifier` 带 `target='featured'`，都是语义漂移；
+            # 「preset 在 `target_featured=True` 下能构造成功」本身即排除漏传（漏传会
             # `TypeError`，上面的构造即用例本体）。
             assert not isinstance(mod, HardModifier), btype
-        # 本族不是 7B 的硬拒面（7B 只拒 `soft_*` 前缀三型），构造不得抛
+            assert not isinstance(mod, SoftModifier) or mod._target == 'scope', btype
+        # 本族仍不消费 target_featured（旧实现忽略该字段），构造不得抛
         bh = create_behavior(
             PityDef(name='tf', btype=btype, target_featured=True), PityState())
         assert isinstance(bh, Pity)
@@ -750,10 +693,10 @@ class TestEventPresetsS43:
         _, st = _fx_build('rotating', guaranteed_init=True)
         assert st.get('fx', 'guaranteed') is True
 
-        _, st = _fx_build('targeted', guaranteed_init=True, fate_points_init=3)
-        assert st.get('fx', 'guaranteed') is True
+        # 2026-10-27：targeted 族不再消费 guaranteed（官方定轨只有命定值），
+        # 配置 `guaranteed_init` 会被 create_behavior 硬拒；此处只验证 fate_points 初值。
+        _, st = _fx_build('targeted', fate_points_init=3)
         assert st.get('fx', 'fate_points') == 3
-
         _, st = _fx_build('targeted_soft', counter_init=7, fate_points_init=2)
         assert st.get('fx', 'counter') == 7
         assert st.get('fx', 'fate_points') == 2
@@ -788,8 +731,7 @@ class TestEventPresetsS43:
             tr = factory(PityDef(name='t', btype=t))['trackers'][0]
             assert isinstance(tr, FateTracker)
             assert tr._judge == 'selected'
-            assert tr.state_keys() == ('fate_points', 'losses',
-                                       'guaranteed', 'lost_rotating')
+            assert tr.state_keys() == ('fate_points', 'losses', 'lost_rotating')
 
     def test_cr_params_reach_streak_tracker(self):
         """`cr_counter_threshold` / `cr_base_rate` / `cr_state_probs` 逐条取自 `pdef`。
@@ -842,7 +784,6 @@ class TestRotatingCrTrackerOrder:
         S7e：对照结果同时固化在 golden（生产侧与旧类侧都必须等于它），旧类下线后
         只删「构造旧类并对照」的那一段，golden 断言保留。
         """
-        from gacha_simulator.core.pity import RotatingCRBehavior
 
         golden = _golden('registry.order_contract.cr_counter_trajectory')
         assert [list(s) for s in self._CR_SEQ] == golden['input']['seq'], \
@@ -850,29 +791,17 @@ class TestRotatingCrTrackerOrder:
 
         bh, state = _fx_build('rotating_cr', cr_counter_threshold=3,
                               cr_state_probs=[0.0, 0.0, 0.0, 1.0])
-        old_state = PityState()
-        old = RotatingCRBehavior('fx', old_state, scope='ssr',
-                                 cr_counter_threshold=3,
-                                 cr_state_probs=[0.0, 0.0, 0.0, 1.0])
-        old._rebind_state(old_state)
 
-        traj_new, traj_old = [], []
+        traj_new = []
         for rarity, featured in self._CR_SEQ:
             draw = _fx_draw(rarity, featured)
             bh.before_draw(PityContext(draw=draw, current=dict(_FX_BASE), state=state, sim=_SIM))
-            old.before_draw(PityContext(draw=draw, current=dict(_FX_BASE),
-                                        state=old_state, sim=_SIM))
             bh.after_draw(PityContext(draw=draw, current=dict(_FX_BASE), state=state, sim=_SIM))
-            old.after_draw(PityContext(draw=draw, current=dict(_FX_BASE),
-                                       state=old_state, sim=_SIM))
             traj_new.append(state.get('fx', 'cr_counter', 0))
-            traj_old.append(old_state.get('fx', 'cr_counter', 0))
 
         # 行内字面量（S7e 前本文件唯一的期望值载体）与 golden 同值，保留不动
         assert traj_new == [1, 1, 2, 2, 3, 3, 4, 4]
         assert traj_new == golden['expected'], '生产侧轨迹与 golden 不等'
-        assert traj_old == golden['expected'], '旧类侧轨迹与 golden 不等'
-        assert traj_new == traj_old, '与旧类的 cr_counter 轨迹必须逐位相同（M1 口径）'
 
 
 # ══════════════════════════════════════════════════════════════════
@@ -947,7 +876,7 @@ class TestRotatingInverseS6a:
         mods = built['modifiers']
         assert len(mods) == 1 and isinstance(mods[0], NonFeaturedModifier)
         assert mods[0].state_keys() == ('forced_loss',)
-        # 裁决 7B / ISSUE-403：本族不消费 target_featured，故无 HardModifier
+        # ISSUE-403：本族不消费 target_featured，故无 HardModifier
         assert not any(isinstance(m, HardModifier) for m in mods)
         # 非 `_soft` 后缀型，不声明 X_soft 命名空间载体
         assert not any(isinstance(t, NamespaceTracker) for t in tr)
@@ -1068,10 +997,8 @@ class TestS8DeletionFaceRetiredFromPackageFace:
     **三个符号的形态不同、必须分别钉**：
     - `aggregate_probs_by_rarity` / `infer_rarity_from_spec`：**函数本体已删**
       （S8-4 / S8-2，ISSUE-504），故 `gacha_simulator.core.pool` 里也不得再有它们；
-    - `_redistribute_scope`：**只是从本包公共面退役**，函数本体仍在 `pity.py`
-      （ISSUE-502：4 处旧类调用点仍要用它，随 GATE-5 末条「发布前一次性移除旧保底类」
-      一并删），故 `gacha_simulator.core.pity._redistribute_scope` 必须仍可调用。
-      这一正一反两条，正是「删导出」与「删本体」的分界。
+    - `_redistribute_scope`：**本体已删**（GATE-5 末条，2026-10-26；S8-4 当时只删导出），
+      故 `gacha_simulator.core.pity` 里也不得再有它（见下方 GATE-5 断言）。
     """
 
     def test_s8_deleted_symbols_retired_from_package_face(self):
@@ -1087,10 +1014,15 @@ class TestS8DeletionFaceRetiredFromPackageFace:
         assert not hasattr(pool_mod, 'aggregate_probs_by_rarity')
         assert not hasattr(pool_mod, 'infer_rarity_from_spec')
 
-    def test_redistribute_scope_body_survives_until_release(self):
-        """`_redistribute_scope` 只是从公共面退役：本体仍在 `core.pity`（ISSUE-502）。"""
-        from gacha_simulator.core.pity import _redistribute_scope
-        assert callable(_redistribute_scope)
+    def test_redistribute_scope_body_removed_at_gate5(self):
+        """GATE-5 末条（2026-10-26）：`_redistribute_scope` 本体已随旧保底类族删除。
+
+        S8-4 删的是**导出面**（此时本体仍在，服务 4 处旧类调用点）；GATE-5 末条
+        删的是**本体**，本条即「本体已消失」的机器判据。
+        """
+        import gacha_simulator.core.pity as pity_mod
+        assert not hasattr(pity_mod, '_redistribute_scope')
+
 
 
 # ══════════════════════════════════════════════════════════════════
@@ -1126,15 +1058,15 @@ class TestAuditBreak8ExportRetirement:
             assert not hasattr(core_pkg, name), \
                 f'{name} 仍是 core 的属性（只删 __all__ 的残留）'
 
-    def test_old_class_bodies_survive_until_release(self):
-        """旧类**本体**保留到发布前（GATE-5）：`core.pity` 的导入路径不受影响。
+    def test_old_class_bodies_removed_at_gate5(self):
+        """GATE-5 末条（2026-10-26）：旧类**本体**已随该 commit 一次性删除。
 
-        S5a 的等价性 harness 直接 import 旧类构造对照物，故本体删除的时点是
-        「发布前一次性移除旧保底类」，不是本步。
+        S4-3 删的是公共导出面（此时本体仍在，服务等价性装置）；本步删的是本体，
+        两者时点不同、判据方向相反。
         """
         from gacha_simulator.core import pity as pity_mod
         for name in _RETIRED_EXPORTS:
-            assert hasattr(pity_mod, name), f'{name} 的本体不该在本步删除（GATE-5）'
+            assert not hasattr(pity_mod, name), f'{name} 的本体仍在（GATE-5 未收口）'
 
     def test_all_exports_resolvable(self):
         """`__all__` 的每个名字都必须是本包可解析属性（re-export 不得悬空）。
@@ -1171,7 +1103,7 @@ def test_preset_lifecycle_matches_four_combination_table(
         btype, depends_on, max_triggers, want):
     """`Pity._lifecycle` 按 §3.1.3 的四组合表产出（逐 btype × 逐组合）。"""
     pdef = PityDef(name='s44_lc', btype=btype, depends_on=depends_on,
-                   max_triggers=max_triggers)
+                   max_triggers=max_triggers, **_soft_inc(btype))
     bh = create_behavior(pdef, PityState())
 
     assert isinstance(bh, Pity), f'{btype} 未走 preset 分支'
@@ -1185,16 +1117,251 @@ def test_preset_lifecycle_matches_four_combination_table(
 
 
 @pytest.mark.parametrize('btype', sorted(BEHAVIOR_REGISTRY))
-def test_preset_lifecycle_carries_deactivate_on_early_hit(btype):
-    """§六 ISSUE-301 ②：`deactivate_on_early_hit` 一路带入，**不得恒 False**。
+def test_preset_lifecycle_carries_retire_on_scope_draw(btype):
+    """§六 ISSUE-301 ②：`retire_on_scope_draw` 一路带入，**不得恒 False**。
 
     `create_behavior` 是配置面唯一的装配入口，故逐 btype 走真实构造；只在
     `build_lifecycle` 层断言时，「preset 返回的 dict 里该对象被换成别的实例」
     这一失效模式不可见。
     """
-    off = create_behavior(PityDef(name='s44_off', btype=btype), PityState())
+    off = create_behavior(PityDef(name='s44_off', btype=btype, **_soft_inc(btype)), PityState())
     on = create_behavior(
-        PityDef(name='s44_on', btype=btype, deactivate_on_early_hit=True),
+        PityDef(name='s44_on', btype=btype, retire_on_scope_draw=True, **_soft_inc(btype)),
         PityState())
-    assert off._lifecycle.deactivate_on_early_hit is False
-    assert on._lifecycle.deactivate_on_early_hit is True
+    assert off._lifecycle.retire_on_scope_draw is False
+    assert on._lifecycle.retire_on_scope_draw is True
+
+
+def test_targeted_accepts_guaranteed_init_without_effect():
+    """2026-11-02（用户裁定）：撤销 `targeted + guaranteed_init` 的硬拒，只做文档说明。
+
+    该组合不应配置，但程序不硬拒、不静默改写用户配置；`guaranteed` 对本族无消费者
+    （preset 的 `flags` 不含 guaranteed 键），配置了也不生效。
+    """
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.pity import _preset_targeted, _preset_targeted_soft
+    from gacha_simulator.core.pity import create_behavior
+
+    for btype, preset in (('targeted', _preset_targeted),
+                          ('targeted_soft', _preset_targeted_soft)):
+        pdef = PityDef(name='p', btype=btype, guaranteed_init=True)
+        behavior = create_behavior(pdef, PityState())      # 不再抛 ConfigError
+        assert behavior is not None
+        built = preset(PityDef(name='p', btype=btype))
+        # guaranteed 键不是本族 preset 声明的 flags 之一
+        assert 'guaranteed_init' not in (built.get('flags') or {})
+        assert 'guaranteed' not in (built.get('flags') or {})
+
+
+def test_rotating_family_all_four_inject_initial_guaranteed():
+    """rotating 族 4 个成员都要在直构路径注入 guaranteed_init（2026-10-27 A1 回归）。
+
+    该用例的缺失正是 A1（rotating_soft / rotating_cr_soft 的 flags 被误删）漏网的原因。
+    """
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.pity import create_behavior
+    from gacha_simulator.core.pity_primitives import PityState
+
+    for btype in ('rotating', 'rotating_soft', 'rotating_cr', 'rotating_cr_soft'):
+        st = PityState()
+        create_behavior(PityDef(name='p', btype=btype, guaranteed_init=True), st)
+        assert st.get('p', 'guaranteed') is True, f'{btype} 未注入 guaranteed_init'
+
+
+def test_build_pity_state_init_normalizes_falsy_selected_card():
+    """空串 selected_card_init 必须归一为 None（否则被当成已定轨、命定值空转）。"""
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.pity import _build_pity_state_init
+
+    st = _build_pity_state_init([PityDef(name='p', btype='targeted',
+                                       selected_card_init='')])
+    assert st.get('p', 'selected_card') is None, repr(st.get('p', 'selected_card'))
+
+
+def test_engine_rejects_selected_card_not_featured():
+    """直构 PityDef 路径：定轨目标不在绑定池 featured 内 → 引擎构造期 ConfigError。"""
+    from gacha_simulator.core.config_store import ConfigError, PityDef
+    from gacha_simulator.core.pity import PityEngine, PoolPitySpec
+
+    # 2026-10-27（D 面复核）：必须同时给 scope_cards——只给 featured_cards 时空集让
+    # 「任何目标都被拒」，用例退化为「抛了 ConfigError 就算过」的假阳性。
+    spec = PoolPitySpec(pity_names=['p'], featured_cards={'ssr': ('up1',)},
+                        scope_cards={'ssr': ('up1', 'std1')})
+    pdef = PityDef(name='p', btype='targeted', scope='ssr', selected_card_init='ghost')
+    with pytest.raises(ConfigError):
+        PityEngine({'k.main': spec}, [pdef])
+
+
+def test_engine_accepts_scope_card_not_featured():
+    """正例：scope 内非 featured 卡可以作定轨目标（自选类机制，D 面发现 1）。"""
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.pity import PityEngine, PoolPitySpec
+
+    spec = PoolPitySpec(pity_names=['p'], featured_cards={'ssr': ('up1',)},
+                        scope_cards={'ssr': ('up1', 'std1')})
+    pdef = PityDef(name='p', btype='targeted', scope='ssr', selected_card_init='std1')
+    PityEngine({'k.main': spec}, [pdef], state=PityState())   # 不抛即通过
+
+
+def test_soft_suffix_presets_honor_reset_config():
+    """2026-10-27（A 面）：三个 _soft 后缀 preset 的 reset 不得被 scope 写死覆盖。"""
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.pity import create_behavior
+    from gacha_simulator.core.pity_primitives import PityState
+
+    for btype in ('rotating_soft', 'rotating_cr_soft', 'targeted_soft'):
+        st = PityState()
+        create_behavior(PityDef(name='p', btype=btype, scope='ssr', reset='never'), st)
+        # 直接断言 CounterTracker 的 reset_on 已按配置取 'never'
+        pity = create_behavior(PityDef(name='p', btype=btype, scope='ssr', reset='never'), st)
+        trackers = [tr for tr in pity._trackers if tr.__class__.__name__ == 'CounterTracker']
+        assert trackers, f'{btype} 无 CounterTracker'
+        assert trackers[0]._reset_on == 'never', (btype, trackers[0]._reset_on)
+
+
+def test_init_skips_counter_for_types_that_do_not_declare_it():
+    """2026-10-27（A 面 A5）：targeted + counter_init 不得写出未声明的 counter 键。"""
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.pity import _build_pity_state_init
+
+    st = _build_pity_state_init([PityDef(name='t', btype='targeted', scope='ssr',
+                                         counter_init=5)])
+    assert st.get('t', 'counter') is None, 'targeted 不消费 counter，不应注入'
+    st2 = _build_pity_state_init([PityDef(name='h', btype='hard', scope='ssr',
+                                          counter_init=5)])
+    assert st2.get('h', 'counter') == 5, 'hard 消费 counter，应注入'
+
+
+def test_engine_accepts_target_when_spec_lacks_scope_cards():
+    """2026-10-27（debug 第四批）：直构 spec 缺 scope_cards 时回退 featured_cards，不得恒拒。"""
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.pity import PityEngine, PoolPitySpec
+    from gacha_simulator.core.pity_primitives import PityState
+
+    spec = PoolPitySpec(pity_names=['p'], featured_cards={'ssr': ('up1',)})
+    pdef = PityDef(name='p', btype='targeted', scope='ssr', selected_card_init='up1')
+    PityEngine({'k.main': spec}, [pdef], state=PityState())   # 不抛即通过
+
+
+def test_engine_direct_construction_initializes_selected_card():
+    """2026-10-28（B3）：直构 PityEngine(state=PityState()) 也要注入 selected_card_init。"""
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.pity import PityEngine, PoolPitySpec, compute_scope_mappings
+    from gacha_simulator.core.pity_primitives import PityState
+    from gacha_simulator.core.pool import Pool, Reward
+    from gacha_simulator.core.state import GachaState
+
+    pool = Pool(id='p', name='池', cost={'gem': 1}, rewards=[
+        (Reward(id='up', name='UP', extra_info={'rarity': 'ssr', 'featured': True}), 0.5),
+        (Reward(id='std', name='STD', extra_info={'rarity': 'ssr', 'featured': False}), 0.5),
+    ])
+    scope_cards, featured_cards = compute_scope_mappings(pool)
+    spec = PoolPitySpec(scope_cards=scope_cards, featured_cards=featured_cards,
+                        pity_names=('p',), ssr_ids={'up', 'std'}, featured_ids={'up'})
+    st = PityState()
+    eng = PityEngine({'k.main': spec},
+                     [PityDef(name='p', btype='targeted', scope='ssr',
+                              fate_threshold=0, selected_card_init='up')],
+                     state=st, rarity_rank={'ssr': 3, 'sr': 2, 'r': 1})
+    assert st.get('p', 'selected_card') == 'up', '直构路径未注入 selected_card'
+    base = {'up': 0.5, 'std': 0.5}
+    probs = eng.before_draw('k.main', st, base, sim=GachaState().sim_view())
+    assert probs['up'] == pytest.approx(1.0), probs
+
+
+def test_engine_rejects_target_missing_in_some_bound_pool():
+    """2026-10-28（B4）：目标必须属于每个绑定池（与 TOML 层 every 口径一致）。"""
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.pity import PityEngine, PoolPitySpec
+    from gacha_simulator.core.pity_primitives import PityState
+
+    spec_a = PoolPitySpec(pity_names=['p'], scope_cards={'ssr': ('up_a',)},
+                          featured_cards={'ssr': ('up_a',)})
+    spec_b = PoolPitySpec(pity_names=['p'], scope_cards={'ssr': ('up_b',)},
+                          featured_cards={'ssr': ('up_b',)})
+    pdef = PityDef(name='p', btype='targeted', scope='ssr', selected_card_init='up_a')
+    with pytest.raises(ConfigError):
+        PityEngine({'a.main': spec_a, 'b.main': spec_b}, [pdef], state=PityState())
+
+
+def test_engine_rejects_namespace_collision_with_pity_name():
+    """2026-10-28（A 面行为3）：生成命名空间不得与另一保底名碰撞。"""
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.pity import PityEngine, PoolPitySpec
+    from gacha_simulator.core.pity_primitives import PityState
+
+    spec = PoolPitySpec(pity_names=['x', 'x_soft'], scope_cards={'ssr': ('up',)})
+    pdefs = [PityDef(name='x', btype='rotating_soft', scope='ssr'),
+             PityDef(name='x_soft', btype='hard', scope='ssr', threshold=90,
+                     depends_on='x')]
+    with pytest.raises(ValueError):
+        PityEngine({'k.main': spec}, pdefs, state=PityState())
+
+
+def _ineffective_pool(cards):
+    from gacha_simulator.core.pity import compute_scope_mappings
+    from gacha_simulator.core.pool import Pool, Reward
+    pool = Pool(id='p', name='池', cost={'gem': 1}, rewards=[
+        (Reward(id=cid, name=cid, extra_info={'rarity': rar, 'featured': feat}), p)
+        for cid, rar, feat, p in cards])
+    sc, fc = compute_scope_mappings(pool)
+    return pool, sc, fc
+
+
+def test_ineffective_scope_raises_when_all_bound_pools_are_noop():
+    """F2①：多稀有度池 + scope 最低 + target=scope 且 scope 仅 1 张 → ConfigError。"""
+    from gacha_simulator.core.config_store import ConfigError, PityDef
+    from gacha_simulator.core.pity import PityEngine, PoolPitySpec
+    from gacha_simulator.core.pity_primitives import PityState
+
+    pool, sc, fc = _ineffective_pool([
+        ('up', 'ssr', True, 0.5), ('low', 'r', False, 0.5)])
+    # scope='r' 是池内最低，且 r 只有 1 张卡、target=scope -> Q 恒空
+    spec = PoolPitySpec(scope_cards=sc, featured_cards=fc, pity_names=('h',),
+                        ssr_ids={'up'}, featured_ids={'up'})
+    with pytest.raises(ConfigError):
+        PityEngine({'p': spec}, [PityDef(name='h', btype='hard', scope='r', threshold=1)],
+                   state=PityState(), rarity_rank={'ssr': 0, 'sr': 1, 'r': 2})
+
+
+def test_ineffective_scope_warns_when_some_bound_pools_are_valid(caplog):
+    """F2②：同一定义绑两个池（一个有效一个无效）→ 只 warning，不抛错。"""
+    import logging
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.pity import PityEngine, PoolPitySpec
+    from gacha_simulator.core.pity_primitives import PityState
+
+    # 池 1：ssr + sr + r（scope='sr' 有更低稀有度 r -> 有效）
+    _p1, sc1, fc1 = _ineffective_pool([
+        ('up1', 'ssr', True, 0.4), ('mid1', 'sr', False, 0.3), ('low1', 'r', False, 0.3)])
+    # 池 2：只有 ssr + sr（scope='sr' 已是池内最低 -> 无效）
+    _p2, sc2, fc2 = _ineffective_pool([
+        ('up2', 'ssr', True, 0.6), ('mid2', 'sr', False, 0.4)])
+    spec1 = PoolPitySpec(scope_cards=sc1, featured_cards=fc1, pity_names=('h',),
+                         ssr_ids={'up'}, featured_ids={'up'})
+    spec2 = PoolPitySpec(scope_cards=sc2, featured_cards=fc2, pity_names=('h',),
+                         ssr_ids={'up2'}, featured_ids={'up2'})
+    with caplog.at_level(logging.WARNING):
+        PityEngine({'p1': spec1, 'p2': spec2},
+                   [PityDef(name='h', btype='hard', scope='sr', threshold=1)],
+                   state=PityState(), rarity_rank={'ssr': 0, 'sr': 1, 'r': 2})
+    assert any('no-op' in r.getMessage() for r in caplog.records), caplog.text
+
+
+def test_target_featured_lowest_scope_is_valid():
+    """F2③：target_featured=true 在最低稀有度仍有 Q（scope 内 >=2 张）→ 不报错。"""
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.pity import PityEngine, PoolPitySpec
+    from gacha_simulator.core.pity_primitives import PityState
+
+    pool, sc, fc = _ineffective_pool([
+        ('up', 'ssr', True, 0.3), ('std', 'ssr', False, 0.2),
+        ('low_a', 'r', False, 0.3), ('low_b', 'r', False, 0.2)])
+    spec = PoolPitySpec(scope_cards=sc, featured_cards=fc, pity_names=('h',),
+                        ssr_ids={'up', 'std'}, featured_ids={'up'})
+    # scope='r'（池内最低）但 r 有 2 张卡 + target_featured -> Q = scope - A 非空
+    eng = PityEngine({'p': spec},
+                     [PityDef(name='h', btype='hard', scope='r', threshold=1,
+                              target_featured=True)],
+                     state=PityState(), rarity_rank={'ssr': 0, 'sr': 1, 'r': 2})
+    assert eng.behaviors['h'] is not None

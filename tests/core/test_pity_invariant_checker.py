@@ -147,8 +147,8 @@ _HIGHER_CARDS = ('ssr_up', 'ssr_std')
 
 
 def _spec(pity_names=('p_hard',)) -> PoolPitySpec:
-    """标准池形。**S8-7 起不构造槽位三字段**：它们只服务保留到发布前的旧保底类与
-    等价性装置（ISSUE-901），本文件经 `PityEngine` 走的是卡级管道。
+    """标准池形。**S8-7 起不构造槽位三字段**（GATE-5 末条后字段本身已删除），
+    本文件经 `PityEngine` 走的是卡级管道。
     """
     return PoolPitySpec(
         pity_names=list(pity_names),
@@ -437,7 +437,7 @@ class TestDistributionLayer:
     def test_multiple_f_parts_partial_fire_no_alarm(self):
         """池内**多个** F 型零件、只有其中一个触发时不得假警报。
 
-        `hard(scope='sr')`（阈值 1，触发）与 `hard(scope='r')`（阈值 99，不触发）
+        `hard(scope='sr')`（阈值 1，触发）与 `hard(scope='ssr')`（阈值 99，不触发）
         同池：前者把 r 卡搬进 sr 卡，后者不动作，输出 Σ = 1.0。M1 期本用例守的是
         「取值集逐零件分列、不取并集」；S8 起判据无取值集，本用例守的是**同一条
         事实的恒等形态**：多个 F 零件并存时输出仍精确归一（F 零件若退回「造质量」
@@ -445,7 +445,7 @@ class TestDistributionLayer:
         """
         checker = InvariantChecker(enabled=True)
         defs = [PityDef(name='h_sr', btype='hard', scope='sr', threshold=1),
-                PityDef(name='h_r', btype='hard', scope='r', threshold=99)]
+                PityDef(name='h_ssr', btype='hard', scope='ssr', threshold=99)]
         engine, state = _engine(invariants=checker, pities=defs)
         probs = engine.before_draw(_POOL, state, dict(_BASE), sim=_SIM)
         assert sum(probs.values()) == pytest.approx(1.0, abs=invariants_mod.TOL)
@@ -850,8 +850,8 @@ class TestDeltaLayer:
 
 #: 每个 registry 类型一份最小合法 `PityDef` 的公共取值。
 _PRESET_COMMON = dict(soft_start=1, soft_end=3, soft_increment=10.0, threshold=2,
-                      counter_init=1, guaranteed_init=True, fate_points_init=1,
-                      selected_card_init='sr_up', fate_threshold=2,
+                      counter_init=1, guaranteed_init=False, fate_points_init=1,
+                      selected_card_init='ssr_up', fate_threshold=2,
                       cr_counter_threshold=3, cr_base_rate=0.0, max_triggers=0)
 
 def _preset_btype_list():
@@ -872,7 +872,8 @@ def test_every_registry_type_runs_without_false_alarm(btype):
     """
     kw = dict(_PRESET_COMMON)
     # `targeted` / `rotating_inverse` 的 scope 取 ssr（前者靠 UP 卡触发，后者方向相反）
-    kw['scope'] = 'ssr' if btype in ('targeted', 'rotating_inverse') else 'sr'
+    kw['scope'] = ('ssr' if btype in ('targeted', 'targeted_soft', 'rotating_inverse')
+                  else 'sr')
     defs = [PityDef(name='p', btype=btype, **kw)]
     engine, state = _engine(invariants=InvariantChecker(enabled=True), pities=defs,
                             spec=_wide_spec(['p']))

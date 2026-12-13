@@ -298,7 +298,7 @@ _PITY_FIELD_CASES = [
     ('fate_points_init', 0, 1),
     ('switch_allowed', True, False),
     ('switch_resets_progress', True, False),
-    ('deactivate_on_early_hit', False, True),
+    ('retire_on_scope_draw', False, True),
 ]
 
 

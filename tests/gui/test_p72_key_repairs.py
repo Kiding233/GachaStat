@@ -8,6 +8,8 @@
 - banner 键（b1）：时间域表（pool_end_times / cumulative_snapshots / banner_end_resources / 脆弱性结果）
 - 全限定键（b1.main）：归属域表（pool_card_counts / pool_draw_counts / infer_events 产出）
 """
+import pytest
+
 from types import SimpleNamespace
 
 from gacha_simulator.core.per_pool_analysis import compute_transition_flags_from_gdr
@@ -37,6 +39,49 @@ def _make_vuln_result(pool_ids):
         n_simulations=100,
         overall_failure_rate=0.2,
     )
+
+
+class _FakeGdrCombo:
+    def __init__(self, keys):
+        self._keys = list(keys)
+        self._index = 0
+
+    def count(self):
+        return len(self._keys)
+
+    def itemData(self, i):
+        return self._keys[i]
+
+    def findData(self, key):
+        try:
+            return self._keys.index(key)
+        except ValueError:
+            return -1
+
+    def currentData(self):
+        return self._keys[self._index]
+
+
+class TestJointGdrComboKeyResolution:
+    """资源类 GDR 展开后，联合 GDR 的裸键仍应解析到 draw_resource 项。"""
+
+    def test_bare_resource_key_resolves_to_draw_resource(self):
+        combo = _FakeGdrCombo([
+            'target_achievement',
+            'resource_consumed:draw_resource',
+            'resource_consumed:exchange_currency',
+        ])
+        idx = AnalysisPanel._resolve_joint_combo_index(combo, 'resource_consumed')
+        assert idx == 1
+
+    def test_alternative_skips_forbidden_base(self):
+        combo = _FakeGdrCombo([
+            'target_achievement',
+            'resource_consumed:draw_resource',
+            'target_card_draws',
+        ])
+        idx = AnalysisPanel._pick_alternative_joint_index(combo, 'target_achievement')
+        assert idx == 1
 
 
 class TestFindVulnerabilityPoolRouteA:
@@ -145,17 +190,14 @@ class TestProcessAnalysisCumulativeKey:
 
 
 class TestEmptySnapshotToNone:
-    """项 2c（D4 路线 a 落点 1）：per_pool_analysis 累积分支空快照 → None。
-
-    修复前空快照经 compute_gdr_from_cumulative({}) 算出 0.0，对 lower_is_better 类
-    指标（resource_consumed 越少越好）误判成功（0.0 <= 1.0）；修复后短路 None → 计失败。
-    """
+    """空快照不再被算成 0.0 或失败，而是整批标记未定义。"""
 
     def test_lower_is_better_no_false_success(self):
-        flags = compute_transition_flags_from_gdr(
-            {'b1': [{}]}, ['b1'], {'c1': 1},
-            gdr_key='resource_consumed', threshold=1.0, scope='cumulative')
-        assert flags == [[False]]
+        from gacha_simulator.core.gdr import GDRUndefinedError
+        with pytest.raises(GDRUndefinedError):
+            compute_transition_flags_from_gdr(
+                {'b1': [{}]}, ['b1'], {'c1': 1},
+                gdr_key='resource_consumed', threshold=1.0, scope='cumulative')
 
     def test_non_empty_snapshot_contract_unchanged(self):
         """非空快照走正常计算（落点 1 不触碰 compute_pool_gdr_cumulative 导出契约）。"""

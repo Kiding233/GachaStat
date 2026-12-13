@@ -16,6 +16,7 @@ from .chart_spec import (
     HistogramData,
     RidgeData,
     ScatterData,
+    Scatter3DData,
     SubplotGridData,
     TableData,
     Waterfall3DData,
@@ -354,6 +355,40 @@ class PlotlyRenderer:
             ))
         return fig
 
+    def _build_scatter3d(self, s: ChartSpec) -> go.Figure:
+        d: Scatter3DData = s.data
+        zlabel = s.layout_hints.get("zlabel", "Z")
+        fig = go.Figure()
+        marker = dict(size=d.marker_size, opacity=d.opacity)
+        hover = (
+            f"{s.xlabel or 'x'}: %{{x:.4f}}<br>"
+            f"{s.ylabel or 'y'}: %{{y:.4f}}<br>"
+            f"{zlabel}: %{{z:.4f}}"
+        )
+        if d.color_values is not None:
+            marker.update(
+                color=d.color_values,
+                colorscale=d.colorscale,
+                showscale=True,
+            )
+            if d.colorbar_title:
+                marker['colorbar'] = dict(title=d.colorbar_title)
+                hover += f"<br>{d.colorbar_title}: %{{marker.color:.0f}}"
+        hover += "<extra></extra>"
+        fig.add_trace(go.Scatter3d(
+            x=d.x, y=d.y, z=d.z, mode=d.mode,
+            marker=marker,
+            hovertemplate=hover,
+        ))
+        fig.update_layout(
+            scene=dict(
+                xaxis_title=s.xlabel,
+                yaxis_title=s.ylabel,
+                zaxis_title=zlabel,
+            ),
+        )
+        return fig
+
     def _build_bar(self, s: ChartSpec) -> go.Figure:
         d: BarData = s.data
         color = s.layout_hints.get("color", "#1f77b4")
@@ -542,8 +577,8 @@ class PlotlyRenderer:
             dragmode="pan",
         )
         # ridge 图表自行管理 x/y 轴标题：_build_ridge 为每行设置独立 y 轴标签，
-        # x 轴标题设在底部行，此处不覆盖
-        if spec.chart_type != "ridge":
+        # x 轴标题设在底部行，此处不覆盖。scatter3d 用 scene 三轴，也不写 xaxis/yaxis。
+        if spec.chart_type not in ("ridge", "scatter3d"):
             layout_updates["xaxis_title"] = spec.xlabel
             layout_updates["yaxis_title"] = spec.ylabel
         fig.update_layout(**layout_updates)

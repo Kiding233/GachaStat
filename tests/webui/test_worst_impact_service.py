@@ -119,3 +119,20 @@ class TestTraceTextSingleImplementation:
         """缺项即略（不臆造未观测到的值）：只给 α 时输出只有 α 一段。"""
         assert coverage_trace_text(alpha=0.05) == 'α=0.05'
         assert coverage_trace_text() == ''
+
+
+def test_build_pool_config_text_uses_analysis_resource_and_cost():
+    """2026-10-27（B 面 F6）：派生配置的资源 id 与成本串必须来自分析配置，不硬编码 draw_resource:160。"""
+    from gacha_simulator.core.banner import Banner
+    from gacha_simulator.core.pool import Pool, Reward
+    from gacha_simulator.webui.worst_impact_service import _build_pool_config_text
+
+    pool = Pool(id='main', name='m', cost=[{'orundum': 600}],
+                rewards=[(Reward(id='up', name='up', resources_gained={}), 1.0)])
+    banner = Banner(id='b1', name='b1', available_from=0.0, available_until=1.0,
+                    pools={'main': pool})
+    sim_config = {'initial_resources': {'orundum': 20000},
+                  'pools': [banner], 'target_specs': {}}
+    text = _build_pool_config_text(sim_config, 20000)
+    assert 'orundum:600' in text, text
+    assert 'draw_resource:160' not in text, '成本串仍是硬编码'

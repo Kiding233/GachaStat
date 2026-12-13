@@ -1,0 +1,121 @@
+Academic Editors: Gabriele Gianini
+and Vincenzo Moscato
+Received: 13 August 2025
+Revised: 24 September 2025
+Accepted: 8 October 2025
+Published: 13 October 2025
+Citation:
+Thavamuni, S.; Khalid,
+M.N.A.; Iida, H. Inherent Addiction
+Mechanisms in Video Games’ Gacha.
+Information 2025, 16, 890. https://
+doi.org/10.3390/info16100890
+Copyright: © 2025 by the authors.
+Licensee MDPI, Basel, Switzerland.
+This article is an open access article
+distributed under the terms and
+conditions of the Creative Commons
+Attribution (CC BY) license
+(https://creativecommons.org/
+licenses/by/4.0/).
+Article
+Inherent Addiction Mechanisms in Video Games’ Gacha
+Sagguneswaraan Thavamuni 1,†, Mohd Nor Akmal Khalid 2,*,†
+and Hiroyuki Iida 1
+1
+School of Information Science, Japan Advanced Institute of Science and Technology (JAIST), 1-1 Asahidai,
+Nomi 923-1211, Japan; saggu@jaist.ac.jp (S.T.); iida@jaist.ac.jp (H.I.)
+2
+Faculty of Information Science and Technology, Universiti Kebangsaan Malaysia, Bangi 43000, Malaysia
+*
+Correspondence: akmal@ukm.edu.my
+†
+These authors contributed equally to this work.
+Abstract
+Gacha games, particularly those using Free-to-Play (F2P) models, have become increasingly
+popular yet controversial due to their addictive mechanics, often likened to gambling.
+This study investigates the inherent addictive mechanisms of Gacha games, focusing on
+Genshin Impact, a leading title in the genre. We analyze the interplay between reward
+frequency, game attractiveness, and player addiction using the Game Refinement theory
+and the Motion in Mind framework. Our analysis identifies a critical threshold at ap-
+proximately 55 pulls per rare item (N ≈55), with a corresponding gravity-in-mind value
+of 7.4. Beyond this point, the system exhibits gambling-like dynamics, as indicated by
+Game Refinement and Motion in Mind metrics. This threshold was measured using empiri-
+cal gacha data collected from Genshin Impact players and analyzed through theoretical
+models. While not claiming direct causal evidence of player behavior change, the results
+highlight a measurable boundary where structural design risks fostering addiction-like
+compulsion. The study contributes theoretical insights with ethical implications for game
+design, by identifying critical thresholds in reward frequency and game dynamics that
+mark the shift toward gambling-like reinforcement. The methodologies, including quanti-
+tative analysis and empirical data, ensure robust results contributing to responsible digital
+entertainment discourse.
+Keywords: addiction; gacha; motion in mind; reward frequency; video games
+1. Introduction
+Video games have become a mainstream form of entertainment thanks to digital
+platforms. Over the years, game monetization and marketing have evolved from traditional
+Pay-to-Play (P2P) to Free-to-Play (F2P) models. As such, developers need to adapt to meet
+the demands of the growing player base while looking for new sources of income to sustain
+their development operations. Micro-transactions and subscriptions were the primary
+sources of income. Recently, live service games monetize by periodically adding new
+content to maintain player retention [1].
+Developers increasingly use randomized or stochastic monetization methods, such as
+loot boxes and Gacha systems [2], to generate revenue across various video game genres.
+Interestingly, over half of mobile games and around 30% of desktop games employ these
+methods instead of traditional static pricing [3]. In Japan, “Gachapon” machines are
+widely used to dispense random small capsule toys and collectibles [4]. These machines
+are commonly found in convenience stores, toy stores, and arcades and typically cost
+JPY 200–300 per attempt. They offer exclusive or limited-edition items, making them
+Information 2025, 16, 890
+https://doi.org/10.3390/info16100890
+Information 2025, 16, 890
+2 of 27
+popular for tourists seeking souvenirs. The Gachapon industry in Japan generates over JPY
+100 billion in revenue [5].
+Gacha games (also known as loot boxes in Western games) [6] is a popular and prof-
+itable gaming feature that randomly distributes virtual items such as characters, weapons,
+and equipment. Players can enhance their gaming experience by using in-game currency or
+real money to make micro-transactions for these items. Early digital Gacha games lacked
+proper documentation. The first mobile Gacha games, Dragon Collection, appeared in 2010
+with randomized virtual items [6]. They were less advanced than current versions. The
+Gacha mechanism was applied to F2P games where players could earn in-game currency or
+points. This condition tempted players to spend real money to obtain items more quickly.
+Games with Gacha systems are like gambling and can lead to overspending due to the
+uncertainty of item rewards [7]. Addiction, financial struggles, and strained relationships
+are commonly associated with gambling and lotteries [8,9]. In addition, these activities can
+fuel organized crime and money laundering [10,11]. Despite government efforts to regulate
+them, the allure of a big win remains, creating a complex issue [12]. Gacha rewards have
+no real-world value, but addiction to these games is still a noteworthy issue. Recent news
+reported a teenager who spent over USD 20,000 in six weeks on Genshin Impact [13,14].
+Genshin Impact is a widely enjoyed F2P game that has generated an impressive $4
+billion in revenue since its launch in September of 2020 [15]. Players can obtain items of
+varying rarity (1 to 5 stars) through in-game accomplishments or purchasing gems. Regular
+updates are provided to players every six weeks, ensuring that the live service game always
+has fresh content [16]. Revenue for the game is generated through microtransactions and
+battle passes.
+A central feature of Gacha systems is the “pity system.” This mechanism ensures that
+after a fixed number of unsuccessful attempts (pulls), the player is guaranteed to receive a
+high-rarity reward (e.g., a 5-star character or weapon). In Genshin Impact, for example,
+if a player does not obtain a 5-star item within 89 pulls, the 90th pull is guaranteed to
+produce one. The “pity system” is designed to balance frustration by limiting the maximum
+streak of failures. However, while it provides certainty in the long run, it also extends
+the average number of required pulls, thereby reinforcing prolonged engagement and
+sustaining spending behaviors.
+Many popular Gacha games employ a “pity system” that ensures players receive
+rewards after several attempts [2]. This feature allowed players to exchange in-game
+resources for the highest-rarity character [17] or guarantee high-quality character after
+some number of attempts [18]. However, relying solely on the pity system in Gacha
+games is risky as players often save up their pity to increase their chances, and could
+also backfire as it does not always work out and can result in wasted resources (i.e., pity
+farming). Research suggests that pathological gamblers may commit offenses to fund their
+addiction [19]. Gacha games have a “pity system” that curbs excessive losses. Compared to
+F2P games, Gacha games offer more significant initial rewards but slow game progression
+later on. Addiction to gambling and Gacha games differs from psychological addictions
+posed by drug addiction [20]. Gamblers are motivated by the prospect of winning money,
+while Gacha rewards hold no value beyond the game.
+In this study, the term addiction is used in a behavioral sense rather than as a clinical
+diagnosis. Specifically, we define it as a compulsive engagement with Gacha mechanics that
+manifests in excessive play time, overspending, or a persistent inability to disengage despite
+negative consequences. This framing is consistent with prior work that links gambling-like
+systems, lotteries, and loot boxes to problematic play behaviors [8,9,20]. While not equated
+with clinical gambling disorder, such behaviors raise important concerns for ethical game
+design and regulation.

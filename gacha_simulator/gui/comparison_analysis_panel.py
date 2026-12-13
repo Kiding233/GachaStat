@@ -27,9 +27,10 @@ class ComparisonWorker(QThread):
     def __init__(self, datasets, gdr_key, threshold, test_method, correction,
                  target_specs_list,
                  desire_weights=None, miss_cost_weights=None,
-                 card_value_weights=None, rng_seed=42, parent=None):
+                 card_value_weights=None, rng_seed=42, store=None, parent=None):
         super().__init__(parent)
         self._datasets = datasets
+        self._store = store
         self._gdr_key = gdr_key
         self._threshold = threshold
         self._test_method = test_method
@@ -48,6 +49,7 @@ class ComparisonWorker(QThread):
                 desire_weights=self._desire_weights,
                 miss_cost_weights=self._miss_cost_weights,
                 card_value_weights=self._card_value_weights,
+                store=self._store,
             )
             if not values_list or len(values_list) < 2:
                 self.error.emit("无法计算 GDR 值或数据集不足")
@@ -418,6 +420,7 @@ class ComparisonAnalysisPanel(QWidget):
             desire_weights=self._config_store.desire_weights if self._config_store else None,
             miss_cost_weights=self._config_store.miss_cost_weights if self._config_store else None,
             card_value_weights=self._config_store.card_value_weights if self._config_store else None,
+            store=self._config_store,
         )
         self._worker.progress.connect(self._on_worker_progress)
         self._worker.finished.connect(self._on_analysis_finished)
@@ -944,12 +947,14 @@ class ComparisonAnalysisPanel(QWidget):
             desire_weights=self._config_store.desire_weights if self._config_store else None,
             miss_cost_weights=self._config_store.miss_cost_weights if self._config_store else None,
             card_value_weights=self._config_store.card_value_weights if self._config_store else None,
+            store=self._config_store,
         )
         y_vals, y_names, y_lib = compute_gdr_values_for_datasets(
             datasets, y_key, target_specs_list, self._current_threshold,
             desire_weights=self._config_store.desire_weights if self._config_store else None,
             miss_cost_weights=self._config_store.miss_cost_weights if self._config_store else None,
             card_value_weights=self._config_store.card_value_weights if self._config_store else None,
+            store=self._config_store,
         )
 
         if not x_vals or not y_vals:

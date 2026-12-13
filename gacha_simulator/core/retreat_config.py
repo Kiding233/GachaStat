@@ -1,3 +1,4 @@
+import copy
 import dataclasses
 import datetime as _dt
 from typing import Dict
@@ -41,10 +42,11 @@ class RetreatConfigBuilder:
         if from_pool is None:
             raise ValueError(f"Pool '{from_pool_id}' not found in config")
 
-        # P61（ISSUE-333）：end_day=None（永久 Banner）时不能做 `end_day > 0` 比较——
-        # None 比较抛 TypeError，按永久池语义回退 start_day + 21
+        # P61（ISSUE-333）：end_day=None（永久 Banner）时按永久池语义回退 start_day + 21。
+        # 2026-11-02（复核 5.29-4 #7）：此前用 `end_day > 0` 判永久，把 0 当成「未设置」，
+        # 但 0 是合法时刻（第 0 天结束）；改为只认 None。
         offset_day = (from_pool.end_day
-                      if from_pool.end_day is not None and from_pool.end_day > 0
+                      if from_pool.end_day is not None
                       else (from_pool.start_day + 21))
 
         truncated = ConfigStore()
@@ -66,9 +68,16 @@ class RetreatConfigBuilder:
         # 后者覆盖前者、丢池）；同时复制原 banner 的 lifecycle 规则（D4）。
         truncated.banner.banners = []
         for b in original_store.banner.banners:
-            b_from_day = b.available_from // DAY if b.available_from is not None else 0
-            if b_from_day < offset_day:
-                continue  # 该 banner 在退避点之前，截断
+            # 2026-11-02（复核 5.29-4 #9）：按秒精确平移，不做整日 floor。
+            # 此前 `available_from // DAY` 丢精度（如 63.5 天被平移成 63.0，窗口提前 0.5 天）。
+            _from = b.available_from if b.available_from is not None else 0.0
+            # 2026-11-02（用户裁决 3A）：只丢弃「在截断点之前就已结束」的 banner。
+            # 跨截断点仍开放的长驻池保留（起始日夹到截断点 = 相对 0），否则退路分析会把
+            # 「目标卡只能在长驻池抽到」的场景误判不可达。P91 重构后本截断逻辑可能整体重做。
+            if b.available_until is not None and b.available_until <= offset_day * DAY:
+                continue
+            if _from < offset_day * DAY:
+                _from = offset_day * DAY
             pools = [
                 BannerPoolEntry(
                     id=p.id,
@@ -108,8 +117,8 @@ class RetreatConfigBuilder:
                 name=b.name,
                 enabled=b.enabled,
                 max_draws=b.max_draws,  # 复审查发现：banner 级抽数上限（新手池自动 exhaust）不丢失
-                available_from=(b_from_day - offset_day) * DAY,
-                available_until=((b.available_until // DAY - offset_day) * DAY
+                available_from=_from - offset_day * DAY,
+                available_until=(b.available_until - offset_day * DAY
                                  if b.available_until is not None else None),
                 pools=pools,
                 lifecycle=lifecycle,
@@ -127,6 +136,39 @@ class RetreatConfigBuilder:
             fields_kwargs['counter_init'] = (
                 custom_init if custom_init is not None else pd.counter_init)
             pities.append(PityDef(**fields_kwargs))
+
+        # 2026-10-27：per-banner 定轨（pools=["b1.main"]）在 b1 被截掉后会绑定不到任何剩余池，
+        # 而 PityEngine 对未绑定保底抛 ConfigError；退避配置里这些保底确实不会执行，故裁掉。
+        import fnmatch
+        _remaining_keys = [f"{b.id}.{bp.id}"
+                           for b in truncated.banner.banners for bp in b.pools]
+        _kept = []
+        for pd in pities:
+            _pats = getattr(pd, 'pools', ('*',)) or ('*',)
+            if tuple(_pats) == ('*',) or any(
+                    fnmatch.fnmatch(k, p) for k in _remaining_keys for p in _pats):
+                _kept.append(pd)
+        pities = _kept
+
+        # 2026-10-27（B 面 F3）：级联裁掉 depends_on 指向已裁保底的条目——否则 PityEngine
+        # 的激活图构造会因「引用了不存在的 behavior」直接 ConfigError，退路搜索不可用。
+        # 只对「原本存在但被裁掉」的依赖级联裁剪；指向从未存在的名字保持原样（由引擎报错，
+        # 与原行为一致，避免把非法配置静默修好）。
+        _original_names = {pd.name for pd in original_store.pity.pities}
+        _names = {pd.name for pd in pities}
+        _changed = True
+        while _changed:
+            _changed = False
+            _keep2 = []
+            for pd in pities:
+                _dep = getattr(pd, 'depends_on', None)
+                if _dep and _dep in _original_names and _dep not in _names:
+                    _changed = True
+                    continue
+                _keep2.append(pd)
+            pities = _keep2
+            _names = {p.name for p in pities}
+
         truncated.pity = PityConfig(
             enabled=original_store.pity.enabled,
             pities=pities,
@@ -177,6 +219,11 @@ class RetreatConfigBuilder:
 
         truncated.resource_defs = dict(original_store.resource_defs)
         truncated.strategy_key = original_store.strategy_key
+        # 2026-10-28（排查 B5/B2）：策略参数与停止条件也要复制——此前截断 store 恒为空，
+        # 方案搜索 st=run_batch_parallel 时会被空 dict 覆盖，fixed_count 的 count 回落 100。
+        truncated.strategy_params = dict(original_store.strategy_params)
+        truncated.stop_condition = (copy.deepcopy(original_store.stop_condition)
+                                    if original_store.stop_condition is not None else None)
         truncated.auto_wait = original_store.auto_wait
 
         # P58（REVIEW-R1-FIX: ISSUE-005 + ISSUE-306）：截断模式透传 milestone + 溢出数据——
@@ -214,5 +261,24 @@ class RetreatConfigBuilder:
         # 搜索会低估保底效果、高估资源需求，且不报错）。实测 `from_pool_id='pool_c1'`
         # 端到端：修复前 `before_draw` 分布等于原始分布，修复后与旧类逐字段一致。
         truncated.rarity_rank = dict(original_store.rarity_rank)
+
+        # 2026-10-28（全系统排查 B2）：`resource_lifecycle` 也必须复制——P77 字段晚于本
+        # 构造器加入，此前截断 store 恒为空表，退路搜索/脆弱性生成配置里所有到期转换/清零
+        # 静默失效。`expire_at` 是绝对秒，截断后按 offset_day 平移；`expire_with_banner`
+        # 跟随保留 banner 的 available_until（已同批平移），不重复平移。
+        from .resource_lifecycle import ResourceLifecycle, ResourceLifecycleConfig
+        truncated.resource_lifecycle = ResourceLifecycleConfig(
+            enabled=original_store.resource_lifecycle.enabled,
+            rules=[
+                ResourceLifecycle(
+                    resource_id=r.resource_id,
+                    expire_at=((r.expire_at - offset_day * DAY)
+                               if r.expire_at is not None else None),
+                    expire_with_banner=r.expire_with_banner,
+                    on_expire=dict(r.on_expire) if r.on_expire else None,
+                )
+                for r in original_store.resource_lifecycle.rules
+            ],
+        )
 
         return truncated

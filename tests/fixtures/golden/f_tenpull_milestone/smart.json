@@ -1,0 +1,354 @@
+{
+  "meta": {
+    "config": "f_tenpull_milestone",
+    "strategy_key": "smart",
+    "strategy_params": {},
+    "seed": 42,
+    "sim_start_date": "2026-09-12",
+    "covers": "十连+里程碑+保底",
+    "generated_at": 1793601659.955493
+  },
+  "compact": {
+    "draw_card_ids": [
+      "r_4",
+      "sr_1",
+      "r_1",
+      "r_1",
+      "r_5",
+      "r_4",
+      "r_6",
+      "sr_4",
+      "r_2",
+      "sr_1",
+      "r_1",
+      "r_3",
+      "sr_1",
+      "r_1",
+      "r_4",
+      "r_3",
+      "r_1",
+      "r_4",
+      "r_5",
+      "up_ten"
+    ],
+    "draw_pool_ids": [
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main"
+    ],
+    "draw_times": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "draw_pity": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+    ],
+    "draw_pity_names": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      "p_hard"
+    ],
+    "draw_pity_counter_max": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20
+    ],
+    "draw_resources_consumed": [
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      }
+    ],
+    "draw_resources_gained": [
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        "draw_resource": 100
+      },
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {
+        "draw_resource": 100
+      }
+    ],
+    "wait_durations": [
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0
+    ],
+    "total_consumed": {
+      "draw_resource": 3200.0
+    },
+    "total_gained": {
+      "draw_resource": 1460.0
+    },
+    "card_counts": {
+      "r_4": 4,
+      "sr_1": 3,
+      "r_1": 5,
+      "r_5": 2,
+      "r_6": 1,
+      "sr_4": 1,
+      "r_2": 1,
+      "r_3": 2,
+      "up_ten": 1
+    },
+    "initial_counts": {},
+    "pool_draw_counts": {
+      "b1.main": 20
+    },
+    "pool_card_counts": {
+      "b1.main": {
+        "r_4": 4,
+        "sr_1": 3,
+        "r_1": 5,
+        "r_5": 2,
+        "r_6": 1,
+        "sr_4": 1,
+        "r_2": 1,
+        "r_3": 2,
+        "up_ten": 1
+      }
+    },
+    "pool_pity_counts": {
+      "b1.main": 1
+    },
+    "total_draws": 20,
+    "total_waits": 21,
+    "pity_triggers": 1,
+    "iterations": 23,
+    "warnings": [],
+    "final_resources": {
+      "draw_resource": 28260.0
+    },
+    "final_time": 1814400.0,
+    "final_pity_state": {
+      "data": {
+        "p_hard": {
+          "_active": true,
+          "counter": 0
+        }
+      }
+    },
+    "banner_end_resources": {
+      "b1": {
+        "draw_resource": 28260.0
+      }
+    },
+    "banner_end_pity_states": {
+      "b1": {
+        "data": {
+          "p_hard": {
+            "_active": true,
+            "counter": 0
+          }
+        }
+      }
+    },
+    "bonus_events": [
+      {
+        "milestone_name": "every10",
+        "card_ids": [],
+        "resources": {
+          "draw_resource": 100
+        },
+        "pool_id": "b1.main",
+        "real_time": 0.0,
+        "draw_index": 9
+      },
+      {
+        "milestone_name": "every10",
+        "card_ids": [],
+        "resources": {
+          "draw_resource": 100
+        },
+        "pool_id": "b1.main",
+        "real_time": 0.0,
+        "draw_index": 19
+      }
+    ],
+    "pool_types": {
+      "b1.main": "角色"
+    },
+    "strategy_name": "SmartStrategy",
+    "strategy_key": "smart",
+    "result_version": 3,
+    "generated_at": 1793601659.955493
+  }
+}

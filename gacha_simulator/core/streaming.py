@@ -106,14 +106,21 @@ class StreamingSuccessCounter(StreamingAnalyzer):
         )
         self.total = 0
         self.success = 0
+        self.undefined = 0
 
     def on_result(self, compact):
         self.total += 1
-        if self._checker.is_success(compact):
+        verdict = self._checker.is_success(compact)
+        if verdict is None:
+            self.undefined += 1
+        elif verdict:
             self.success += 1
 
     def get_probability(self) -> float:
-        return self.success / self.total if self.total > 0 else 0.0
+        # 未定义样本既不成功也不失败；存在时整批成功率未定义。
+        if self.total == 0 or self.undefined > 0:
+            return float('nan')
+        return self.success / self.total
 
     def get_result(self):
         return self.get_probability()
@@ -183,6 +190,11 @@ def extract_aggregate(compact):
 
     return {
         'card_counts': dict(compact.get('card_counts', {})),
+        # 2026-11-02（用户裁决 4A / O25 G1-G2）：聚合投影补两个键，否则「先投影再算 GDR」
+        # 与「直接算」给出不同数值——`initial_counts` 缺失使初始已持有的目标判 0%、
+        # `pool_types` 缺失使转化效率在资源池上算 1.0 而正确值 0.5。
+        'initial_counts': dict(compact.get('initial_counts', {})),
+        'pool_types': dict(compact.get('pool_types', {})),
         'pool_draw_counts': dict(compact.get('pool_draw_counts', {})),
         'pool_card_counts': dict(compact.get('pool_card_counts', {})),
         'pool_pity_counts': dict(compact.get('pool_pity_counts', {})),
@@ -219,6 +231,7 @@ def extract_process(compact, target_ids, target_specs, gdr_key,
         ssr_ids, weapon_character_map,
     )
     val = checker.compute_gdr(compact)
+    verdict = checker.is_success(compact)
 
     pool_events = infer_events(compact, target_ids)
 
@@ -233,7 +246,8 @@ def extract_process(compact, target_ids, target_specs, gdr_key,
             }
             for pid, ev in pool_events.items()
         },
-        'success': (val <= checker.gdr_threshold) if checker.lower_is_better else (val >= checker.gdr_threshold),
+        'success': verdict,
+        'success_defined': verdict is not None,
         'gdr_value': val,
     }
 
@@ -354,6 +368,8 @@ class WorkerLocalExtractor:
                 cumulative_snapshots.append({
                     'pool_id': pid,
                     'cumulative_card_counts': dict(cum_cards),
+                    # 2026-10-28（审查 F4）：累积快照带初始持有，流式 GDR 与 compact 路径同口径。
+                    'cumulative_initial_counts': dict(compact.get('initial_counts', {})),
                     'cumulative_draws': cum_draws,
                     'cumulative_pity_draws': cum_pity,
                     'cumulative_consumed': dict(cum_consumed),
@@ -368,13 +384,19 @@ class WorkerLocalExtractor:
                 pool_idx += 1
 
         # 处理剩余池（所有抽卡在最后池结束前完成）
+        # 2026-11-02（O25 G6）：这些池**在模拟结束时尚未越过**，没有「池结束时刻」。
+        # 此前写计划结束时刻（未来时刻），可达过滤据此把模拟结束时尚未开放的池算作可达，
+        # 分母虚增、达成率被压低。这里写实际模拟结束时刻（与 compact.final_time 同源）。
+        _sim_end_time = compact.get('final_time', 0.0)
         while pool_idx < self._n_pools:
             pid = self._sorted_pools[pool_idx][0]
-            pool_end_time = self._sorted_pools[pool_idx][1]
+            pool_end_time = _sim_end_time
             pool_end_res = compact.get('banner_end_resources', {}).get(pid, {})
             cumulative_snapshots.append({
                 'pool_id': pid,
                 'cumulative_card_counts': dict(cum_cards),
+                    # 2026-10-28（审查 F4）：累积快照带初始持有，流式 GDR 与 compact 路径同口径。
+                    'cumulative_initial_counts': dict(compact.get('initial_counts', {})),
                 'cumulative_draws': cum_draws,
                 'cumulative_pity_draws': cum_pity,
                 'cumulative_consumed': dict(cum_consumed),
@@ -645,6 +667,7 @@ class DrawSequenceExtractor(StreamingAnalyzer):
             pool_end_res = compact.get('banner_end_resources', {}).get(pool_id, {})
             self._cumulative_snapshots[pool_id].append({
                 'cumulative_card_counts': cumulative_card_counts,
+        'cumulative_initial_counts': dict(compact.get('initial_counts', {})),
                 'cumulative_draws': cumulative_draws,
                 'cumulative_pity_draws': cumulative_pity,
                 'cumulative_consumed': cumulative_consumed,

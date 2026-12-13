@@ -7,6 +7,7 @@ from gacha_simulator.visualization.chart_spec import (
     RidgeData,
     BoxplotData,
     ScatterData,
+    Scatter3DData,
     BarData,
     HeatmapData,
     Waterfall3DData,
@@ -17,6 +18,7 @@ from gacha_simulator.visualization.chart_spec import (
     ridge,
     boxplot,
     scatter,
+    scatter3d,
     bar,
     heatmap,
     waterfall_3d,
@@ -119,6 +121,7 @@ class TestChartSpec:
             ChartSpec("ridge", RidgeData({"a": np.array([1])}), "r"),
             ChartSpec("boxplot", BoxplotData({"a": np.array([1])}), "b"),
             ChartSpec("scatter", ScatterData(np.array([1]), np.array([2])), "s"),
+            ChartSpec("scatter3d", Scatter3DData(np.array([1]), np.array([2]), np.array([3])), "s3"),
             ChartSpec("bar", BarData(["x"], np.array([1])), "bar"),
             ChartSpec("heatmap", HeatmapData(np.zeros((2, 2)), ["a", "b"], ["c", "d"]), "hm"),
             ChartSpec("waterfall_3d", Waterfall3DData(np.array([1]), np.array([2]), np.array([3])), "w3"),
@@ -126,7 +129,7 @@ class TestChartSpec:
         for spec in specs:
             assert isinstance(spec.data, (
                 HistogramData, CDFData, RidgeData, BoxplotData,
-                ScatterData, BarData, HeatmapData, Waterfall3DData,
+                ScatterData, Scatter3DData, BarData, HeatmapData, Waterfall3DData,
             ))
 
 
@@ -171,6 +174,15 @@ class TestConvenienceFunctions:
         spec = heatmap(np.zeros((2, 2)), ["a", "b"], ["c", "d"], colorscale="Plasma")
         assert spec.chart_type == "heatmap"
         assert spec.data.colorscale == "Plasma"
+
+    def test_scatter3d_fn(self):
+        spec = scatter3d(
+            np.array([1]), np.array([2]), np.array([3]),
+            xlabel="X", ylabel="Y", zlabel="Z",
+        )
+        assert spec.chart_type == "scatter3d"
+        assert isinstance(spec.data, Scatter3DData)
+        assert spec.layout_hints["zlabel"] == "Z"
 
     def test_waterfall_3d_fn(self):
         spec = waterfall_3d(np.array([1]), np.array([2]), np.array([3]), zlabel="Z")

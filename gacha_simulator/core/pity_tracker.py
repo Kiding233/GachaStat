@@ -97,14 +97,14 @@ class Tracker:
                skip_reset: bool = False) -> None:
         """N1 末段——`Pity.after_draw` 调用。
 
-        `skip_reset=True` 是 `deactivate_on_early_hit` 的例外通道：Lifecycle 判定
+        `skip_reset=True` 是 `retire_on_scope_draw` 的例外通道：Lifecycle 判定
         本次退役时，重置动作**同序判定、退役则跳过重置**（旧
         `CounterBasedBehavior.after_draw` 在 `_on_reset()` 返回 True 时提前 return
         即此语义，实测第 5 抽命中后 counter 仍为 5）。
 
         **适用范围（S6a 审查收口，2026-10-12）**：该例外是 **counter 家族专享**。
         依据即上句的出处（旧 `CounterBasedBehavior` 的提前 return），且旧事件驱动族
-        **无**跳过分支、其 `deactivate_on_early_hit` 由 `_build_pity` 硬拒（拒绝分支
+        **无**跳过分支、其 `retire_on_scope_draw` 由 `_build_pity` 硬拒（拒绝分支
         已随 S6a 删除）。S6a 起事件驱动型可配该开关、退役路径**可达**，但
         `FlagTracker` / `StreakTracker` / `FateTracker` 仍一律不消费本形参（与旧实现
         逐行同构）。**形参在本协议上统一，语义按族分化。**
@@ -164,7 +164,7 @@ class CounterTracker(Tracker):
       允许集由声明集派生，不声明即被判为未声明键）。
     - **`state_keys()` 只在 `reset_on='on_effective'` 时含它**：其它取值的保底
       不写该键，声明面与写入面逐项对应。
-    - **不消费 `skip_reset` 之外的例外**：`skip_reset=True`（`deactivate_on_early_hit`
+    - **不消费 `skip_reset` 之外的例外**：`skip_reset=True`（`retire_on_scope_draw`
       的例外通道）对本取值同形生效，判定顺序不变。
     """
 
@@ -271,10 +271,10 @@ class FlagTracker(Tracker):
     的提前 return），事件驱动族不参与该特例。旧 `RotatingBehavior.after_draw` 亦无
     跳过分支，故此处**不写**跳过分支，以与旧实现逐行同构。
 
-    **S6a 审查收口（F1/F2，2026-10-12）**：本段原写「`deactivate_on_early_hit` 对
+    **S6a 审查收口（F1/F2，2026-10-12）**：本段原写「`retire_on_scope_draw` 对
     事件驱动型由 `_build_pity` 硬拒（H3），故该路径不可达」。该前提已随 S6a 删除该
     拒绝分支而**作废**：退役路径自此**可达**，而本 Tracker 仍不消费 `skip_reset`
-    （审查实测：`rotating` + `deactivate_on_early_hit` 出 UP 后 `_active` 转 False，
+    （审查实测：`rotating` + `retire_on_scope_draw` 出 UP 后 `_active` 转 False，
     标志照翻）。取「不消费」一支的依据是上段的家族划线（§七 S1b/S1c 的分块理由同此：
     CounterTracker 含「双段 N1 相位 + `skip_reset` 例外」，本类为「翻转语义 + 事件驱动
     `did_reset`」），故属**设计内口径**而非缺口。差别仅在于该路径此前不可达、语义未被
@@ -374,7 +374,7 @@ class StreakTracker(Tracker):
 
     **`skip_reset` 无影响**：同 `FlagTracker`（counter 家族专享的例外通道，事件驱动
     族一律不消费；旧实现亦无跳过分支）。**S6a 审查收口**：原括号里的理由「事件驱动型
-    不可配 `deactivate_on_early_hit`」已随 H3 删除而作废，行为不变（仍不消费该形参）。
+    不可配 `retire_on_scope_draw`」已随 H3 删除而作废，行为不变（仍不消费该形参）。
     """
 
     def __init__(self, scope: str, judge: str, threshold=None, base_rate=None,
@@ -470,19 +470,19 @@ class FateTracker(Tracker):
     | `scope` | 触发稀有度（同 `FlagTracker`） | `_norm_scope(pdef)` |
     | `judge` | 命中判据（`'selected'`，即 `reward_id == selected_card`） | 机制语义固定 |
     | `hit` / `miss` | 命中 / 未命中时的动作，取值 `'clear'`（计数器归零、标记清位）/ `'accumulate'`（计数器 +1、标记置位） | 机制语义固定 |
-    | `keys` | 被写的键名元组（**只含「写」的键**） | `('fate_points', 'losses', 'guaranteed', 'lost_rotating')` |
+    | `keys` | 被写的键名元组（**只含「写」的键**） | `('fate_points', 'losses', 'lost_rotating')`（2026-10-27 起无 `guaranteed`） |
 
     **`hit` / `miss` 的取值由 S1 定稿（§3.1.1 该行明写）**：本步取 `'clear'` /
     `'accumulate'` 两值，逐行对齐旧 `TargetedBehavior.after_draw` 的命中 / 未命中
-    两分支（命中：`fate_points.reset()` + `guaranteed.clear()` +
-    `lost_rotating.clear()` + `losses.reset()`；未命中：四个键分别 incr / set）。
+    两分支（命中：`fate_points.reset()` + `lost_rotating.clear()` + `losses.reset()`；
+    未命中：`fate_points` incr / `lost_rotating` set / `losses` incr）。
     其余取值一律抛 `ValueError`，不静默退化。
 
     **N1 相位**：非计数型，`advance` / `prepare` 均 no-op；状态变更全在 `commit`。
 
     **两处早退（逐行对齐旧实现）**：① 出非 scope 不动；② `selected_card` 为
     `None` 时**整段不动**（旧 `after_draw` 的 `if selected is None: return`）——
-    缺这一条则「未定轨」会被当成「未命中」而累积 `losses` / 置位 `guaranteed`。
+    缺这一条则「未定轨」会被当成「未命中」而累积 `losses` / 置位 `lost_rotating`。
 
     **M4 `did_reset`** = 出 scope ∧ 命中定轨（§3.1.1 M4 表行）。`selected_card`
     为 `None` 时 `reward_id == None` 恒假，故自然为 False——与旧
@@ -585,11 +585,11 @@ class Lifecycle:
     |------|------|
     | `initialize(state, name, namespaces=())` | **构造期**写入初始 `_active`（`Always` 维对 `name` 与每个 `namespaces` 成员各写 `True`；`Dependent` 维空实现） |
     | `is_active(state, name)` | `before_draw` / `after_draw` 首行早退的判据 |
-    | `should_deactivate(ctx, state, name, fired)` | 退役判定，**先于** `commit`（§3.1.4 的 ISSUE-018）。第四实参 `fired` 由 `Pity` 用 `any(tr.did_reset(...))` 算好后传入——Lifecycle 自身拿不到该判据 |
+    | `should_deactivate(ctx, state, name, fired, dropped)` | 退役判定，**先于** `commit`（§3.1.4 的 ISSUE-018）。第四实参 `fired` 由 `Pity` 用 `any(tr.did_reset(...))` 算好后传入——Lifecycle 自身拿不到该判据 |
     | `deactivate(state, name)` | 清 `_active`（**只清 `name` 的**，退役只作用于本保底） |
     | `rebind(state, name, namespaces=())` | 把本生命周期为 `name` 与 `namespaces` 中**每个**命名空间持有的 `_active` Flag 重绑到 per-call `state`（纯重定向）。**实参面与 `initialize` 严格对称**（ISSUE-917） |
 
-    两个只读属性 `deactivate_on_early_hit` 与 `depends_on` **一律由基类对 `self._cfg`
+    两个只读属性 `retire_on_scope_draw` 与 `depends_on` **一律由基类对 `self._cfg`
     统一代理**（ISSUE-406）——`PityEngine._build_activation_graph` 对**每一条**
     behavior 无条件读 `lc.depends_on`，未代理即每次 `PityEngine(...)` 构造
     `AttributeError`；「`depends_on` 由 `DependentActive` 从同一 `cfg` 读出」的写法
@@ -617,8 +617,8 @@ class Lifecycle:
     # ── 两个只读属性（ISSUE-406：统一代理，不得只代理前者）──
 
     @property
-    def deactivate_on_early_hit(self) -> bool:
-        return bool(self._cfg.deactivate_on_early_hit)
+    def retire_on_scope_draw(self) -> bool:
+        return bool(self._cfg.retire_on_scope_draw)
 
     @property
     def depends_on(self) -> Optional[str]:
@@ -637,17 +637,26 @@ class Lifecycle:
         return bool(state.get(name, '_active', False))
 
     def should_deactivate(self, ctx: PityContext, state: PityState, name: str,
-                          fired: bool) -> bool:
-        """退役判定——触发次数用尽（`_count_triggers`）或 `deactivate_on_early_hit`。"""
+                          fired: bool, dropped: bool = False) -> bool:
+        """退役判定——触发次数用尽（`_count_triggers`）或 `retire_on_scope_draw`。
+
+        2026-10-26（2.15）：`dropped` 是独立的「本抽是否出了 scope 稀有度卡」判据，
+        与 `fired`（重置判据，随 `reset` 取值漂移）分开。`max_triggers` 仍用
+        `fired`；`retire_on_scope_draw` 改用 `dropped`，不再被 `on_effective`
+        或 `never` 等取值改变语义。默认 `dropped=False` 仅为直调兼容，骨架
+        一律显式传入。
+        """
         if self._count_triggers(state, name, fired):
             return True
-        return bool(fired and self.deactivate_on_early_hit)
+        return bool(dropped and self.retire_on_scope_draw)
 
     def deactivate(self, state: PityState, name: str) -> None:
-        """清 `_active`——**只清 `name` 的**（命名空间的 `_active` 与旧实现内层
-        `SoftStepBehavior._active` 同形：构造期写一次、此后不再被触碰）。"""
+        """清 `_active` 并写持久退役标记 `_retired`（2026-10-28 语义审查 B2 / C 面 S2）：
+        仅清 `_active` 时，源的激活传播会把已退役的依赖方重新置 True——`max_triggers`
+        与 `retire_on_scope_draw` 两条退役路径都会失效（后者没有任何配额可反查）。"""
         flag = self._ns_active.get(name) or Flag(state, name, '_active')
         flag.clear()
+        state.set(name, '_retired', True)
 
     def rebind(self, state: PityState, name: str, namespaces=()) -> None:
         """纯重定向——实参面与 `initialize` 严格对称（ISSUE-917）。"""
@@ -666,6 +675,10 @@ class Lifecycle:
             ns: Flag(state, ns, '_active')
             for ns in (name,) + tuple(ns for ns in (namespaces or ()) if ns != name)
         }
+
+    def is_retired(self, state: PityState, name: str) -> bool:
+        """是否已退役（2026-10-28 语义审查 B2 / C 面 S2）：持久标记优先。"""
+        return bool(state.get(name, '_retired', False))
 
     def _count_triggers(self, state: PityState, name: str, fired: bool) -> bool:
         """触发次数累计与上限判定——基类不计数，由 `Finite*` 覆写。"""
@@ -691,6 +704,12 @@ class FiniteActive(Lifecycle):
 
     def state_keys(self) -> tuple:
         return ('triggers',) if self._max_triggers > 0 else ()
+
+    def is_retired(self, state: PityState, name: str) -> bool:
+        # 持久标记（deactivate 写入）或触发次数用尽，任一成立即退役。
+        return bool(state.get(name, '_retired', False)) or (
+            self._max_triggers > 0
+            and state.get(name, 'triggers', 0) >= self._max_triggers)
 
     def _count_triggers(self, state: PityState, name: str, fired: bool) -> bool:
         if not fired or self._max_triggers <= 0:

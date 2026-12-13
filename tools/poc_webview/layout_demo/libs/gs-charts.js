@@ -794,6 +794,13 @@
           symbolSize: t.marker_size || 8,
           lineStyle: t.mode === 'markers' ? { width: 0 }
             : { width: t.line_width || 2, color: col, cap: 'round' },
+          /* 阶梯：累积/计数类数据只在事件点跳变，画成连续斜线会暗示「匀速增长」 */
+          step: t.mode === 'markers' ? false : ((spec.layout_hints || {}).step || false),
+          /* 面积填充。注意：areaStyle 不要与 step + stack 同时用，
+             ECharts 在该组合下会把后一条的填充基线算错（表现为斜三角）。 */
+          areaStyle: t.mode === 'area' && !(spec.layout_hints || {}).stacked_area
+            ? { opacity: 0.22, color: col } : undefined,
+          stack: (spec.layout_hints || {}).stacked_area ? 'total' : undefined,
           itemStyle: { color: col, opacity: t.opacity == null ? 1 : t.opacity,
             borderWidth: 2, borderColor: TOK.surface },
           emphasis: { focus: 'series' },
@@ -845,6 +852,78 @@
   function optBar(spec) {
     var d = spec.data || {};
     var labels = d.labels || [];
+    /* 数值 x 轴的分组柱：柱按天的数值位置摆（不是类别），
+       用于和上面的累积线共享同一段 x 轴、刻度能逐格对齐。 */
+    if ((spec.layout_hints || {}).value_x) {
+      var catsVx = arr(d.labels);
+      var stackedVx = !!(spec.layout_hints || {}).stacked;
+      var seriesVx = (d.traces || []).map(function (t, i) {
+        var col = t.marker_color || t.color || cat(i);
+        var lastSeg = i === (d.traces || []).length - 1;
+        return {
+          type: 'bar', name: t.name || ('序列 ' + (i + 1)),
+          data: arr(t.y).map(function (v, j) { return [j, v]; }),
+          stack: stackedVx ? 'total' : undefined,
+          itemStyle: { color: col,
+            borderRadius: stackedVx ? (lastSeg ? [2, 2, 0, 0] : 0) : [2, 2, 0, 0] },
+        };
+      });
+      /* 上边界线：各资源当天发放量之和，压在柱顶上读「当天总量」。
+         它不参与堆叠，是独立的一条阶梯线。 */
+      var overlayLine = null;
+      if ((spec.layout_hints || {}).overlay_line) {
+        var totals = catsVx.map(function (_, j) {
+          var sum = 0;
+          (d.traces || []).forEach(function (t) { sum += Number(arr(t.y)[j]) || 0; });
+          return [j, sum];
+        });
+        overlayLine = {
+          type: 'line', name: '合计', data: totals, step: 'end', showSymbol: false,
+          lineStyle: { width: 2, color: STATUS.warn }, itemStyle: { color: STATUS.warn },
+          z: 5,
+        };
+      }
+      return {
+        tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+        legend: { show: seriesVx.length >= 2, top: 0, left: 0 },
+        grid: gridOf({ top: seriesVx.length >= 2 ? 26 : 22 }),
+        xAxis: Object.assign({ type: 'value', min: 0,
+          max: (spec.layout_hints || {}).x_range
+            ? (spec.layout_hints || {}).x_range[1] : Math.max(1, catsVx.length - 1),
+          axisLabel: { color: TOK.ink3, fontSize: 11 }, splitLine: { show: false } }, xName(spec)),
+        yAxis: Object.assign({ type: 'value', axisLabel: { formatter: axisNum } }, yName(spec)),
+        series: overlayLine ? seriesVx.concat([overlayLine]) : seriesVx,
+      };
+    }
+    /* 多系列分组柱：data.traces = [{ name, x, y, marker_color }]
+       同一批类别上并排几根柱，用于「多个资源/多个口径各自的发放量」。 */
+    var tracesB = d.traces;
+    if (tracesB && tracesB.length) {
+      var catsB = (labels && labels.length) ? labels : arr(tracesB[0].x).map(String);
+      var stackedB = !!(spec.layout_hints || {}).stacked;
+      var multiSeries = tracesB.map(function (t, i) {
+        var col = t.marker_color || t.color || cat(i);
+        var lastSeg = i === tracesB.length - 1;
+        return {
+          type: 'bar', name: t.name || ('序列 ' + (i + 1)), data: arr(t.y),
+          stack: stackedB ? 'total' : undefined,
+          itemStyle: { color: col,
+            borderRadius: stackedB ? (lastSeg ? [2, 2, 0, 0] : 0) : [2, 2, 0, 0] },
+          barMaxWidth: 16,
+        };
+      });
+      var zoomB = catsB.length > 30;
+      return {
+        tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+        legend: { show: tracesB.length >= 2, top: 0, left: 0 },
+        grid: gridOf({ top: tracesB.length >= 2 ? 26 : 22 }),
+        xAxis: Object.assign({ type: 'category', data: catsB,
+          axisLabel: { color: TOK.ink3, fontSize: 11, hideOverlap: true } }, xName(spec)),
+        yAxis: Object.assign({ type: 'value', axisLabel: { formatter: axisNum } }, yName(spec)),
+        dataZoom: zoomB ? [{ type: 'inside', xAxisIndex: 0, zoomOnMouseWheel: 'shift' }] : undefined,
+        series: multiSeries,
+      };
+    }
     var values = arr(d.values);
     var horiz = d.orientation === 'h';
     /* 分类色只给一条柱：柱长已经编码了量级，再按大小深浅涂一遍是浪费通道。
@@ -1085,12 +1164,16 @@
        TOP 给工具箱，BOTTOM 给末面板的 x 轴，LABEL_H 是每个面板上方的标签带
        （第 i 个面板的标签若没有自己的带，会压在 i-1 个面板的图上）。 */
     var H = (ctx && ctx.h) || 240;
-    var TOP = 22, BOTTOM = 26, LABEL_H = 15;
+    var zoomOn = !!(spec.layout_hints || {}).zoom;
+    var TOP = 22, BOTTOM = zoomOn ? 48 : 26, LABEL_H = 15;
     var body = Math.max(30, H - TOP - BOTTOM - LABEL_H * n);
     var top = TOP + LABEL_H;
     panels.forEach(function (p, i) {
       var h = heights[i] * body;
-      grid.push({ left: 6, right: 18, top: top, height: h, containLabel: true });
+      /* 各面板的 y 轴标签宽度不同（上图是 8,000，下图是 250），
+         containLabel 会让每个面板的绘图区左边界各自内缩，零点就对不齐。
+         组合图固定左边界，刻度才逐格对齐。 */
+      grid.push({ left: 62, right: 18, top: top, height: h, containLabel: false });
       var last = i === n - 1;
       var built = buildPanel(p);
       (built.series || []).forEach(function (s) {
@@ -1120,6 +1203,18 @@
       grid: grid, xAxis: xAxis, yAxis: yAxis, series: series,
       axisPointer: { link: [{ xAxisIndex: 'all' }] },
     };
+    /* 统一横向缩放：dataZoom 同时作用于所有面板的 x 轴，
+       拖一个子图的缩放条，所有子图一起缩放，台阶宽度保持一致。 */
+    if ((spec.layout_hints || {}).zoom) {
+      var zIdx = panels.map(function (_, i) { return i; });
+      out.dataZoom = [
+        { type: 'inside', xAxisIndex: zIdx, zoomOnMouseWheel: 'shift' },
+        { type: 'slider', xAxisIndex: zIdx, height: 14, bottom: 2,
+          borderColor: TOK.grid, fillerColor: 'rgba(25,118,210,.08)',
+          handleStyle: { color: TOK.surface, borderColor: TOK.axis },
+          textStyle: { color: TOK.ink3, fontSize: 10 } },
+      ];
+    }
     if (titles.length) out.title = titles;
     return out;
   }
@@ -1133,9 +1228,18 @@
     var o = specToOption(fake) || {};
     /* 面板标签一律走 title，不走 yAxis.name：两处都画的话标签会叠一遍，
        而且 yAxis.name 的位置在面板内部，会压住自己的 y 轴刻度。 */
+    /* 数值 x 轴要把值域带出来：组合图各面板只有值域一致，刻度才对得齐。 */
+    var xa = o.xAxis || {};
+    var xOut = {};
+    if (xa.type === 'value') {
+      xOut.type = 'value';
+      var xr = (p.layout_hints || {}).x_range;
+      if (xr) { xOut.min = xr[0]; xOut.max = xr[1]; }
+      else if (xa.min != null && xa.max != null) { xOut.min = xa.min; xOut.max = xa.max; }
+    }
     return {
       series: o.series || [],
-      xAxis: o.xAxis && o.xAxis.type === 'value' ? { type: 'value' } : {},
+      xAxis: xOut,
       yAxis: o.yAxis ? { type: o.yAxis.type || 'value' } : {},
     };
   }

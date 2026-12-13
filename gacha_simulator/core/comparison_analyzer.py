@@ -101,6 +101,7 @@ def compute_gdr_values_for_datasets(
     card_value_weights: Dict[str, float] = None,
     ssr_ids: set = None,
     weapon_character_map: Dict[str, str] = None,
+    store=None,
 ) -> Tuple[List[np.ndarray], List[str], bool]:
     """从多个数据集提取指定 GDR 的逐次模拟值。
 
@@ -110,11 +111,15 @@ def compute_gdr_values_for_datasets(
 
     返回: (values_list, names_list, lower_is_better)
     """
-    from gacha_simulator.core.gdr import resolve_gdr_definition, compute_gdr_from_compact
+    from gacha_simulator.core.gdr import (
+        GDRUndefinedError, ReachabilityIndex, compute_gdr_result_from_compact,
+        resolve_gdr_definition,
+    )
 
     defn = resolve_gdr_definition(gdr_key)
     if defn is None:
         return [], [], False
+    reachability_index = ReachabilityIndex.from_store(store)
 
     lower_is_better = defn.lower_is_better
     names = []
@@ -122,19 +127,30 @@ def compute_gdr_values_for_datasets(
 
     for ds, specs in zip(datasets, target_specs_list):
         vals = []
+        undefined = []
         for compact in ds.aggregate_data:
             if compact is None:
+                undefined.append('missing sample (None)')
                 continue
-            v = compute_gdr_from_compact(
+            result = compute_gdr_result_from_compact(
                 compact, target_specs=specs, gdr_key=gdr_key,
                 desire_weights=desire_weights,
                 miss_cost_weights=miss_cost_weights,
                 card_value_weights=card_value_weights,
                 ssr_ids=ssr_ids,
                 weapon_character_map=weapon_character_map,
+                store=store,
+                reachability_index=reachability_index,
             )
-            if not np.isnan(v):
-                vals.append(v)
+            if not result.defined:
+                undefined.append(result.reason)
+                continue
+            vals.append(result.value)
+        if undefined:
+            raise GDRUndefinedError(
+                f'dataset {ds.name!r}: GDR {gdr_key} has {len(undefined)} undefined '
+                f'samples; scalar comparison is unavailable ({undefined[0]})'
+            )
         names.append(ds.name)
         values_list.append(np.array(vals, dtype=float))
 
@@ -606,6 +622,7 @@ def _compute_dominance_matrix_v1(
     order: int = 1,
     n_bootstrap: int = 2000,
     rng_seed: int = 42,
+    lower_is_better: bool = False,
 ) -> Dict[str, Any]:
     """v1 路径——等式中心化 Bootstrap (DD 2000) 原始实现。
 
@@ -615,13 +632,17 @@ def _compute_dominance_matrix_v1(
     n = len(names)
     matrix = [[None] * n for _ in range(n)]
     dominates = [[False] * n for _ in range(n)]
+    series = [
+        -np.asarray(v, dtype=float) if lower_is_better else np.asarray(v, dtype=float)
+        for v in values_list
+    ]
 
     for i in range(n):
         for j in range(n):
             if i == j:
                 continue
             result = dd_bootstrap_test(
-                values_list[i], values_list[j],
+                series[i], series[j],
                 order=order, n_bootstrap=n_bootstrap, rng_seed=rng_seed,
             )
             matrix[i][j] = result['p_value']
@@ -675,11 +696,10 @@ def compute_dominance_matrix(
             rng_seed=rng_seed, lower_is_better=lower_is_better, **kwargs,
         )
     else:
-        # v1 回退——仅传入其签名中的五个参数（AUDIT-BREAK-1：
-        # lower_is_better 和 **kwargs 不可透传至 v1，避免 TypeError）
         return _compute_dominance_matrix_v1(
             values_list, names, order=order,
             n_bootstrap=n_bootstrap, rng_seed=rng_seed,
+            lower_is_better=lower_is_better,
         )
 
 

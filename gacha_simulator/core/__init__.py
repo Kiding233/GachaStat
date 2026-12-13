@@ -13,12 +13,9 @@ from .pity import (
     DrawInfo, PityContext, Counter, Flag, LifecycleConfig,
     BEHAVIOR_REGISTRY, create_behavior,
     compute_scope_mappings,
-    # P64 S4-3（AUDIT-BREAK-8）：10 个旧行为类 + `SoftPityMixin` 的 re-export 已随
-    # preset 化在本包公共面上退役（本包内已无 registry 入口，留着只会诱惑新代码
-    # 继续用旧类）。**旧类本体保留到发布前**（GATE-5），故
-    # `from gacha_simulator.core.pity import HardPityBehavior` 不受影响；
-    # `_redistribute_scope` 的导出已随 S8-4 删（其替换对象是 S8 的卡级管道），
-    # **函数本体保留在 `pity.py`**（ISSUE-502）：4 处旧类调用点仍在用它。
+    # P64 S4-3（AUDIT-BREAK-8）：10 个旧符号的 re-export 已随 preset 化在本包公共面
+    # 退役（本包内已无 registry 入口，留着只会诱惑新代码继续用旧类）。旧类本体、
+    # `_redistribute_scope` 与槽位三字段已于 GATE-5 末条（2026-10-26）一次性删除。
 )
 from .milestone import MilestoneEngine, MilestoneDef, MilestoneConfig, register_milestone_engine  # P58
 from .config_store import SelectVoucherDef  # P78
@@ -53,7 +50,8 @@ from .schedule import PoolSchedule, PoolScheduleManager
 from .target_card import TargetCard, TargetCardSet
 from .config_toml import load_toml, save_toml
 from .distribution import EmpiricalDistribution, JointSamples
-from .gdr import GDRContext, UNIFIED_GDR_REGISTRY, register_gdr, GDRCalculator, make_gdr_calculator, GDRDefinition, populate_gdr_combo, get_default_threshold, compute_gdr_from_compact, compute_gdr_from_cumulative, compute_success_probability, parse_gdr_key, get_expanded_gdr_entries, resolve_gdr_definition, is_resource_gdr
+from .gdr import GDRContext, GDRResult, GDRBatchResult, GDRSuccessResult, GDRUndefinedError, UNIFIED_GDR_REGISTRY, register_gdr, GDRCalculator, make_gdr_calculator, GDRDefinition, populate_gdr_combo, get_default_threshold, compute_gdr_from_compact, compute_gdr_result_from_compact, compute_gdr_batch, compute_gdr_from_cumulative, compute_gdr_result_from_cumulative, compute_success_probability, parse_gdr_key, get_expanded_gdr_entries, resolve_gdr_definition, is_resource_gdr, ReachabilityIndex
+from .joint_gdr import JointGDRSpec, JointGDRBatch, compute_joint_gdr_sample, compute_joint_gdr_batch, estimate_joint_density
 from .per_pool_analysis import (
     PoolSnapshot,
     per_pool_summary_stats,
@@ -116,8 +114,7 @@ __all__ = [
     'compute_scope_mappings',
     # 10 个旧行为类 + `SoftPityMixin` + `_redistribute_scope` 的条目随 import 同批删除
     # （AUDIT-BREAK-8：只删 import 会留 `NameError`、只删 `__all__` 会留下指向已删符号的
-    # re-export）。**`_redistribute_scope` 只是从本包公共面退役**：函数本体仍在
-    # `pity.py`（ISSUE-502，随 GATE-5 末条「发布前一次性移除旧保底类」的 commit 才删）。
+    # re-export）。`_redistribute_scope` 的本体已随 GATE-5 末条（2026-10-26）删除。
     'MilestoneEngine', 'MilestoneDef', 'MilestoneConfig', 'register_milestone_engine',
     'SelectVoucherDef',
     'ResourceLifecycle', 'ResourceLifecycleConfig', 'resolve_expire_time',
@@ -142,7 +139,7 @@ __all__ = [
     'TargetCard', 'TargetCardSet',
     'load_toml', 'save_toml',
     'EmpiricalDistribution', 'JointSamples',
-    'GDRContext', 'UNIFIED_GDR_REGISTRY', 'register_gdr', 'GDRCalculator', 'make_gdr_calculator', 'GDRDefinition', 'populate_gdr_combo', 'get_default_threshold', 'compute_gdr_from_compact', 'compute_gdr_from_cumulative', 'compute_success_probability', 'parse_gdr_key', 'get_expanded_gdr_entries', 'resolve_gdr_definition', 'is_resource_gdr',
+    'GDRContext', 'GDRResult', 'GDRBatchResult', 'GDRSuccessResult', 'GDRUndefinedError', 'UNIFIED_GDR_REGISTRY', 'register_gdr', 'GDRCalculator', 'make_gdr_calculator', 'GDRDefinition', 'populate_gdr_combo', 'get_default_threshold', 'compute_gdr_from_compact', 'compute_gdr_result_from_compact', 'compute_gdr_batch', 'compute_gdr_from_cumulative', 'compute_gdr_result_from_cumulative', 'compute_success_probability', 'parse_gdr_key', 'get_expanded_gdr_entries', 'resolve_gdr_definition', 'is_resource_gdr', 'ReachabilityIndex', 'JointGDRSpec', 'JointGDRBatch', 'compute_joint_gdr_sample', 'compute_joint_gdr_batch', 'estimate_joint_density',
     'PoolSnapshot',
     'per_pool_summary_stats',
     'TransitionMatrix',

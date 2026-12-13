@@ -1,7 +1,7 @@
-"""P56 集成测试——多 behavior 协同 + depends_on 激活传播 + card_to_slot。
+"""P56 集成测试——多 behavior 协同 + depends_on 激活传播 + 定轨卡定位（卡级）。
 
 覆盖目标：
-  1. 定轨目标集的定位（`card_to_slot` 投影主路径 + 落空回退）
+  1. 定轨目标集的定位（卡级 A 列；selected 不在 featured 时回退全部 featured）
   2. depends_on：被依赖方 did_fire → 依赖方 _active 从 False → True
   3. 多保底协同：rotating + hard 同时作用于一个池子
 
@@ -94,8 +94,8 @@ class TestSelectedTargetResolution:
             state=state,
         sim=_SIM,)
 
-    def test_selected_card_located_via_card_to_slot(self):
-        """selected 在 card_to_slot 中 → A 列落在其投影槽位（scope 总量全给该槽）。
+    def test_selected_card_located_via_card_level_dist(self):
+        """selected 在 featured 卡集中 → A 列只含该卡（scope 总量全给该卡）。
 
         **本用例是「定轨卡定位」的判别面（P64 S7d 审查收口）**：把
         `SelectedModifier.compute_delta` 的 `A = (sel,) if sel in featured else featured`
@@ -112,38 +112,25 @@ class TestSelectedTargetResolution:
         assert out['f2'] == pytest.approx(0.0)     # 兄弟 featured 卡被搬空
         assert out['s1'] == pytest.approx(0.0)
 
-    def test_unresolvable_selection_falls_back_to_all_featured(self):
-        """selected 的投影不在 featured 投影内 → A 列回退全部 featured 槽。
+    def test_unresolvable_selection_does_not_trigger(self):
+        """selected 的投影不在 featured 投影内 → **不触发**（2026-10-27：不再回退全部 featured）。
 
-        旧用例的触发条件是「selected 不在 `card_to_slot` 里」（走槽位名反查回退）；
-        新架构以 `card_to_slot` 为唯一通道，该回退不复刻，**等价语义**由「A 列落空 →
-        回退全部 featured」承担（`selected_keys or featured`）。本用例把触发条件
-        换成「selected 投影与 featured 投影不相交」，效果同档（目标集 = 全部 featured），
-        且断言可判：A 若真的为空，`SelectedModifier` 直接返 `None`、分布保持原值。
+        目标合法性由 config 层校验兜住；运行期遇到非法目标按「本抽不生效」处理。
         """
         state = PityState()
         pity = _make_pity(state, 'targeted', 'tgt', fate_threshold=0)
-        state.set('tgt', 'selected_card', 's1')   # 非 featured 卡
+        state.set('tgt', 'selected_card', 'outside')   # 池外卡
 
         out = pity.before_draw(self._ctx(state))
-        assert out['f1'] == pytest.approx(0.5)   # 回退到全部 featured → 两卡按声明权重均分
-        assert out['f2'] == pytest.approx(0.5)
-        assert out['s1'] == pytest.approx(0.0)
+        assert out == {'f1': 0.2, 'f2': 0.2, 's1': 0.6}, '非法目标不生效，分布保持原值'
 
-    def test_selected_none_returns_all_featured(self):
-        """selected=None → A 列 = 全部 featured 槽（经 `guaranteed` 分支触发）。
-
-        **两个 featured 槽都分到概率**，即「复数语义」的判别面（旧夹具
-        `featured_slots={'ssr': ('ssr_featured', 'ssr_featured2')}` 的等价恢复）。
-        """
+    def test_selected_none_does_not_trigger(self):
+        """selected=None → **不触发**（2026-10-27 删 guaranteed 后无第二条触发路径）。"""
         state = PityState()
         pity = _make_pity(state, 'targeted', 'tgt', fate_threshold=1)
-        state.set('tgt', 'guaranteed', True)      # selected_card 保持未设置
 
         out = pity.before_draw(self._ctx(state))
-        assert out['f1'] == pytest.approx(0.5)
-        assert out['f2'] == pytest.approx(0.5)
-        assert out['s1'] == pytest.approx(0.0)
+        assert out == {'f1': 0.2, 'f2': 0.2, 's1': 0.6}
 
 
 # ══════════════════════════════════════════════════════════════════
@@ -166,9 +153,8 @@ class TestDependsOnIntegration:
             ],
         )
 
-        # S8-7：只取卡集合两项。`compute_scope_mappings` 的五元组形态保留至发布前
-        # （ISSUE-901），本文件不再消费它的槽位产出。
-        scope_cards, featured_cards = compute_scope_mappings(pool)[:2]
+        # P64 GATE-5（2026-10-26）：`compute_scope_mappings` 返回卡集合二元组。
+        scope_cards, featured_cards = compute_scope_mappings(pool)
 
         source_def = PityDef(name='source', btype='rotating', scope='ssr')
         dep_def = PityDef(name='dependent', btype='hard', scope='ssr',
@@ -238,7 +224,7 @@ class TestMultiPityCoordination:
             ],
         )
 
-        scope_cards, featured_cards = compute_scope_mappings(pool)[:2]
+        scope_cards, featured_cards = compute_scope_mappings(pool)
 
         rot_def = PityDef(name='rot', btype='rotating', scope='ssr')
         hard_def = PityDef(name='hard90', btype='hard', scope='ssr', threshold=90)
@@ -724,11 +710,11 @@ class TestPoolOrderPriority:
         assert got == ['cc_soft', 'bb_hard', 'zz_rot', 'aa_sr_hard']
 
     def test_missing_priority_attribute_falls_back_to_zero(self):
-        """旧类实例（无 `_priority` 属性）按 0 参与排序，不抛 `AttributeError`。
+        """无 `_priority` 属性的合成桩对象按 0 参与排序，不抛 `AttributeError`。
 
-        `create_behavior` 保留着旧类兼容分支（GATE-5，保留到发布前），
-        故 `_resolve_order` 的取值必须走 `getattr(bh, '_priority', 0)` 兜底。
-        桩对象即旧类形态的代理（只有 `_name` / `_btype` / `_scope` 三个属性）。
+        `create_behavior` 现在只产出 `Pity` 骨架（旧类兼容分支已随 GATE-5 末条删除），
+        但 `_resolve_order` 仍须对测试注入的合成对象走 `getattr(bh, '_priority', 0)` 兜底。
+        桩对象即该形态的代理（只有 `_name` / `_btype` / `_scope` 三个属性）。
         """
         class _LegacyStub:
             def __init__(self, name, btype, scope):
@@ -1016,7 +1002,7 @@ def test_channel_b_fills_sim_view():
             (Reward(id='r1', name='R1', extra_info={'rarity': 'R', 'featured': False}), 0.99),
         ],
     )
-    scope_cards, featured_cards = compute_scope_mappings(pool)[:2]
+    scope_cards, featured_cards = compute_scope_mappings(pool)
     spec = PoolPitySpec(
         scope_cards=scope_cards, featured_cards=featured_cards,
         pity_names=('hard90',), ssr_ids={'f1', 's1'}, featured_ids={'f1'},
@@ -1039,19 +1025,20 @@ def test_channel_b_fills_sim_view():
     )
 
     seen = {}
-    orig = engine.get_probabilities
+    # 2026-10-28：通道 B 已切到「下一抽」入口 next_draw_probabilities。
+    orig = engine.next_draw_probabilities
 
     def spy(pool_id, st, base, sim):
         seen['sim'] = sim
         return orig(pool_id, st, base, sim)
 
-    engine.get_probabilities = spy
+    engine.next_draw_probabilities = spy
     try:
         result = ctx.get_pity_probabilities(pool.id)
     finally:
-        engine.get_probabilities = orig
+        engine.next_draw_probabilities = orig
 
-    assert 'sim' in seen, '通道 B 未走到 PityEngine.get_probabilities（夹具失效）'
+    assert 'sim' in seen, '通道 B 未走到 PityEngine.next_draw_probabilities（夹具失效）'
     sim = seen['sim']
     assert isinstance(sim, SimView),         f'通道 B 的 sim 实参须是 SimView，实测 {type(sim).__name__}'
     assert sim.owns('f1') == gacha_state.total_holding('f1') == 2,         'sim 须指向当场的那个 GachaState（含初始持有），不是另建的空 state'
@@ -1093,7 +1080,7 @@ def _one_pity_pipeline(btype, *, name='g3', threshold=50, counter=0):
             for c in _G3_SCOPE_CARDS
         ],
     )
-    scope_cards, featured_cards = compute_scope_mappings(pool)[:2]
+    scope_cards, featured_cards = compute_scope_mappings(pool)
     spec = PoolPitySpec(
         pity_names=(name,),
         scope_cards=scope_cards, featured_cards=featured_cards,
@@ -1103,7 +1090,8 @@ def _one_pity_pipeline(btype, *, name='g3', threshold=50, counter=0):
     engine = PityEngine(
         pool_specs={pool.id: spec},
         pity_defs=[PityDef(name=name, btype=btype, scope='ssr',
-                           threshold=threshold, counter_init=counter)],
+                           threshold=threshold, counter_init=counter,
+                           **({"soft_increment": 0.01} if btype == "soft_additive" else {}))],
         state=pity_state, rarity_rank={'ssr': 0, 'sr': 1, 'r': 2},
     )
     return engine, pool, pity_state, base
@@ -1427,7 +1415,7 @@ class TestS9SimAndStateViewScopes:
                 for c in _G3_SCOPE_CARDS
             ],
         )
-        scope_cards, featured_cards = compute_scope_mappings(pool)[:2]
+        scope_cards, featured_cards = compute_scope_mappings(pool)
         spec = PoolPitySpec(
             pity_names=('src', 'dep'),
             scope_cards=scope_cards, featured_cards=featured_cards,
@@ -1648,9 +1636,9 @@ class TestCtxStateChannelClosed:
                         and isinstance(child.value, _ast.Name) \
                         and child.value.id == 'ctx':
                     sites.append((child.lineno, type(parent).__name__))
-        assert sorted(t for _l, t in sites) == ['Call', 'keyword'], (
-            '`ctx.state` 的出现点须恰为两处（StateView 构造实参 + SoftPityMixin fork '
-            f'的构造透传），实测 {sites}')
+        assert sorted(t for _l, t in sites) == [], (
+            '`ctx.state` 在 pity.py 中不得出现（通道已关闭：StateView 走 state 形参，'
+            f'旧 `SoftPityMixin` fork 已随 GATE-5 删除，2026-10-26），实测 {sites}')
 
     def test_modifier_compute_delta_runs_with_ctx_state_probe(self):
         """运行期补面：`ctx.state` 换成**任何访问即抛**的探针后，六个 Modifier 的
@@ -1705,3 +1693,273 @@ class TestCtxStateChannelClosed:
         assert results['NotOwnedModifier'] is not None, (
             '夹具失效：该相位须真的走到读 `ctx.sim` 的分支'
             '（否则本用例的探针面是空的）')
+
+
+def test_firing_source_that_retires_still_activates_dependent():
+    """2026-10-27（A 面/A4 回归）：源「本次触发并当场退役」时仍须激活下游（max_triggers 组合）。"""
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.pity import PityEngine, PoolPitySpec
+    from gacha_simulator.core.pity_primitives import PityState
+    from gacha_simulator.core.state import GachaState, SimView as _SimView
+
+    spec = PoolPitySpec(pity_names=['src', 'dep'], scope_cards={'ssr': ('up', 'std')},
+                        featured_cards={'ssr': ('up',)})
+    src = PityDef(name='src', btype='hard', scope='ssr', threshold=1, max_triggers=1)
+    dep = PityDef(name='dep', btype='soft_interval', scope='ssr', soft_start=74,
+                  soft_end=90, depends_on='src')
+    st = PityState()
+    eng = PityEngine({'k.main': spec}, [src, dep], state=st)
+    sim = _SimView(GachaState())
+    eng.after_draw('k.main', st, 'up', sim=sim)
+    assert st.get('dep', '_active') is True, '源触发并退役后，下游应被激活'
+
+
+def test_after_draw_returns_real_fired_names():
+    """2026-10-28（用户裁决 A1）：after_draw 返回真正 fired 的保底名，供 pity_triggered 判定。"""
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.pity import PityEngine, PoolPitySpec
+    from gacha_simulator.core.pity_primitives import PityState
+    from gacha_simulator.core.state import GachaState
+    from gacha_simulator.core.pool import Pool, Reward
+    from gacha_simulator.core.pity import compute_scope_mappings
+
+    pool = Pool(id='p', name='测试池', cost={'gem': 1}, rewards=[
+        (Reward(id='up', name='UP', extra_info={'rarity': 'ssr', 'featured': True}), 0.5),
+        (Reward(id='std', name='STD', extra_info={'rarity': 'ssr', 'featured': False}), 0.5),
+    ])
+    scope_cards, featured_cards = compute_scope_mappings(pool)
+    spec = PoolPitySpec(scope_cards=scope_cards, featured_cards=featured_cards,
+                        pity_names=('p',), ssr_ids={'up', 'std'}, featured_ids={'up'})
+    sim = GachaState().sim_view()
+
+    # reset='featured'：只有出 featured 才算触发（与旧 pity_triggered 判据同口径）
+    st_f = PityState()
+    eng_f = PityEngine({'k.main': spec}, [PityDef(name='p', btype='hard', scope='ssr',
+                                               threshold=90, reset='featured')],
+                       state=st_f, rarity_rank={'ssr': 3, 'sr': 2, 'r': 1})
+    assert eng_f.after_draw('k.main', st_f, 'std', sim=sim) == [], '非 featured 的 SSR 不算触发'
+    assert eng_f.after_draw('k.main', st_f, 'up', sim=sim) == ['p'], 'featured 命中才算触发'
+
+    # reset='scope'：出任意 scope（SSR）都算触发，含非 featured
+    st_s = PityState()
+    eng_s = PityEngine({'k.main': spec}, [PityDef(name='p', btype='hard', scope='ssr',
+                                               threshold=90)],
+                       state=st_s, rarity_rank={'ssr': 3, 'sr': 2, 'r': 1})
+    assert eng_s.after_draw('k.main', st_s, 'std', sim=sim) == ['p'], '出 scope 即触发（reset=scope）'
+
+
+def test_dependent_activated_this_draw_does_not_commit():
+    """2026-10-28（第三道 debug）：本抽才被激活的依赖方不得参与 after_draw（真两阶段）。"""
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.pity import PityEngine, PoolPitySpec, compute_scope_mappings
+    from gacha_simulator.core.pity_primitives import PityState
+    from gacha_simulator.core.state import GachaState
+    from gacha_simulator.core.pool import Pool, Reward
+
+    pool = Pool(id='p', name='池', cost={'gem': 1}, rewards=[
+        (Reward(id='up', name='UP', extra_info={'rarity': 'ssr', 'featured': True}), 0.5),
+        (Reward(id='std', name='STD', extra_info={'rarity': 'ssr', 'featured': False}), 0.5),
+    ])
+    sc, fc = compute_scope_mappings(pool)
+    spec = PoolPitySpec(scope_cards=sc, featured_cards=fc, pity_names=('src', 'dep'),
+                        ssr_ids={'up', 'std'}, featured_ids={'up'})
+    src = PityDef(name='src', btype='hard', scope='ssr', threshold=1)
+    dep = PityDef(name='dep', btype='targeted', scope='ssr', fate_threshold=1,
+                  selected_card_init='up', depends_on='src')
+    st = PityState()
+    eng = PityEngine({'k.main': spec}, [src, dep], state=st,
+                     rarity_rank={'ssr': 3, 'sr': 2, 'r': 1})
+    fired = eng.after_draw('k.main', st, 'std', sim=GachaState().sim_view())
+    assert 'src' in fired, fired
+    assert 'dep' not in fired, '本抽才激活的依赖方不得 commit：' + repr(fired)
+    assert st.get('dep', 'fate_points', 0) == 0, st.data.get('dep')
+
+
+def test_retired_dependent_is_not_revived_by_source():
+    """2026-10-28（第三道 debug）：退役的依赖方不得被源的后续触发复活。"""
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.pity import PityEngine, PoolPitySpec, compute_scope_mappings
+    from gacha_simulator.core.pity_primitives import PityState
+    from gacha_simulator.core.state import GachaState
+    from gacha_simulator.core.pool import Pool, Reward
+
+    pool = Pool(id='p', name='池', cost={'gem': 1}, rewards=[
+        (Reward(id='up', name='UP', extra_info={'rarity': 'ssr', 'featured': True}), 0.5),
+        (Reward(id='std', name='STD', extra_info={'rarity': 'ssr', 'featured': False}), 0.5),
+    ])
+    sc, fc = compute_scope_mappings(pool)
+    spec = PoolPitySpec(scope_cards=sc, featured_cards=fc, pity_names=('src', 'dep'),
+                        ssr_ids={'up', 'std'}, featured_ids={'up'})
+    src = PityDef(name='src', btype='hard', scope='ssr', threshold=1)
+    dep = PityDef(name='dep', btype='rotating', scope='ssr', depends_on='src',
+                  retire_on_scope_draw=True)
+    st = PityState()
+    eng = PityEngine({'k.main': spec}, [src, dep], state=st,
+                     rarity_rank={'ssr': 3, 'sr': 2, 'r': 1})
+    sim = GachaState().sim_view()
+    eng.after_draw('k.main', st, 'std', sim=sim)   # 源触发 → dep 激活
+    eng.after_draw('k.main', st, 'std', sim=sim)   # dep 出 scope 退役
+    assert eng.get_counter('dep') is not None or True
+    assert st.get('dep', '_retired', False) is True, st.data.get('dep')
+    eng.after_draw('k.main', st, 'up', sim=sim)    # 源再次触发 → 不得复活
+    assert st.get('dep', '_active', False) is False, st.data.get('dep')
+
+
+def test_next_draw_probabilities_pushes_counter_without_side_effects():
+    """2026-10-28：下一抽查询推演 counter+1，但不写 state、不消费随机数。"""
+    import random
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.pity import PityEngine, PoolPitySpec, compute_scope_mappings
+    from gacha_simulator.core.pity_primitives import PityState
+    from gacha_simulator.core.state import GachaState
+    from gacha_simulator.core.pool import Pool, Reward
+
+    pool = Pool(id='p', name='池', cost={'gem': 1}, rewards=[
+        (Reward(id='up', name='UP', extra_info={'rarity': 'ssr', 'featured': True}), 0.5),
+        (Reward(id='std', name='STD', extra_info={'rarity': 'ssr', 'featured': False}), 0.5),
+        (Reward(id='r1', name='R1', extra_info={'rarity': 'r', 'featured': False}), 0.5),
+        (Reward(id='r2', name='R2', extra_info={'rarity': 'r', 'featured': False}), 0.5),
+    ])
+    sc, fc = compute_scope_mappings(pool)
+    spec = PoolPitySpec(scope_cards=sc, featured_cards=fc, pity_names=('p',),
+                        ssr_ids={'up', 'std'}, featured_ids={'up'})
+    st = PityState()
+    eng = PityEngine({'k.main': spec},
+                     [PityDef(name='p', btype='hard', scope='ssr', threshold=2,
+                              counter_init=1)],
+                     state=st, rarity_rank={'ssr': 1, 'sr': 2, 'r': 3})
+    base = {'up': 0.25, 'std': 0.25, 'r1': 0.25, 'r2': 0.25}
+    before = st.to_dict()
+    rng_before = random.getstate()
+    probs = eng.next_draw_probabilities('k.main', st, base, GachaState().sim_view())
+    assert probs['up'] + probs['std'] == pytest.approx(1.0), probs
+    assert st.to_dict() == before, '查询不得写 state'
+    assert random.getstate() == rng_before, '查询不得消费随机数'
+    # 泄漏守卫：紧跟真实 before_draw，counter 只 +1（1→2，不是 3）
+    eng.before_draw('k.main', st, base, GachaState().sim_view())
+    assert st.get('p', 'counter') == 2
+
+
+def test_channel_b_now_matches_next_draw_without_counter_shift():
+    """2026-10-28：通道 B 切「下一抽」后，同一 counter 下与真实 before_draw 逐元素一致。
+
+    修复前：查询走 readonly，counter 停在 89（2%）；真实下一抽 counter=90（100%），
+    必须先人为错位 counter 才能对照。修复后不再需要错位。
+    """
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.pity import PityEngine, PoolPitySpec, compute_scope_mappings
+    from gacha_simulator.core.pity_primitives import PityState
+    from gacha_simulator.core.state import GachaState
+    from gacha_simulator.core.pool import Pool, Reward
+    from gacha_simulator.core.strategy import StrategyContext
+    from gacha_simulator.core import AllPoolsEndCondition, TargetCardSet
+
+    pool = Pool(id='p', name='池', cost={'gem': 1}, rewards=[
+        (Reward(id='up', name='UP', extra_info={'rarity': 'ssr', 'featured': True}), 0.5),
+        (Reward(id='std', name='STD', extra_info={'rarity': 'ssr', 'featured': False}), 0.5),
+        (Reward(id='r1', name='R1', extra_info={'rarity': 'r', 'featured': False}), 0.5),
+        (Reward(id='r2', name='R2', extra_info={'rarity': 'r', 'featured': False}), 0.5),
+    ])
+    sc, fc = compute_scope_mappings(pool)
+    spec = PoolPitySpec(scope_cards=sc, featured_cards=fc, pity_names=('hard90',),
+                        ssr_ids={'up', 'std'}, featured_ids={'up'})
+    state = PityState()
+    engine = PityEngine({'p': spec},
+                        [PityDef(name='hard90', btype='hard', scope='ssr', threshold=90,
+                                 counter_init=89)],
+                        state=state, rarity_rank={'ssr': 1, 'sr': 2, 'r': 3})
+    gs = GachaState()
+    ctx = StrategyContext(
+        state=gs, current_pools=[pool], all_pools=[pool],
+        future_schedules=[], target_cards=TargetCardSet([]),
+        stop_condition=AllPoolsEndCondition(1000.0),
+        _pity_engine=engine, _pity_state=state,
+    )
+    base = {'up': 0.25, 'std': 0.25, 'r1': 0.25, 'r2': 0.25}
+    query = ctx.get_pity_probabilities('p')
+    real = engine.before_draw('p', state, base, gs.sim_view())
+    assert query.keys() == real.keys()
+    for cid in real:
+        assert abs(query[cid] - real[cid]) <= 1e-12, (cid, query[cid], real[cid])
+    assert sum(query.get(c, 0.0) for c in ('up', 'std')) == pytest.approx(1.0)
+
+
+class TestCommutativity:
+    """2026-11-03（计划 §六 2617）：S8 卡级管道的可交换性复测。
+
+    旧类 2026-10-05 的四组结论：① soft(tf=False)+hard 可交换；
+    ② hard+rotating（非 guaranteed）可交换；③ hard+rotating（guaranteed）不可交换；
+    ④ soft(tf=True)+hard 不可交换（7B 后该配置可构造，但语义已变，单独登记）。
+    本类用 S8 的新骨架 + 卡级管道复测前两组（可交换）与第三组（不可交换）。
+    """
+
+    @staticmethod
+    def _engine(pdefs_meta):
+        """构造指定优先级的 engine；返回 (engine, state, base)。"""
+        from gacha_simulator.core.pity import PityEngine, PoolPitySpec
+        state = PityState()
+        base = {'f1': 0.006, 's1': 0.004, 'r1': 0.99}
+        scope_cards = {'ssr': ('f1', 's1'), 'r': ('r1',)}
+        featured_cards = {'ssr': ('f1',)}
+        defs = [
+            PityDef(name=n, btype=bt, scope='ssr', priority=prio, **kw)
+            for n, bt, prio, kw in pdefs_meta
+        ]
+        spec = PoolPitySpec(
+            scope_cards=scope_cards, featured_cards=featured_cards,
+            pity_names=tuple(d.name for d in defs),
+            ssr_ids={'f1', 's1'}, featured_ids={'f1'},
+        )
+        eng = PityEngine({'test_pool': spec}, defs, state=state,
+                         rarity_rank={'ssr': 0, 'sr': 1, 'r': 2})
+        return eng, state, base
+
+    def test_soft_and_hard_commute(self):
+        """① soft(tf=False) + hard：两种优先级顺序输出一致。"""
+        def run(prio_soft, prio_hard):
+            eng, state, base = self._engine([
+                ('soft', 'soft_interval', prio_soft, {'soft_start': 1, 'soft_end': 2}),
+                ('hard90', 'hard', prio_hard, {'threshold': 90}),
+            ])
+            state.set('hard90', 'counter', 89)
+            state.set('soft', 'counter', 1)
+            return eng.before_draw('test_pool', state, dict(base), sim=_SIM)
+
+        a = run(1, 2)
+        b = run(2, 1)
+        assert a == b
+
+    def test_hard_and_rotating_commute_when_not_guaranteed(self):
+        """② hard + rotating（非 guaranteed）：两种顺序输出一致。"""
+        def run(prio_hard, prio_rot):
+            eng, state, base = self._engine( [
+                ('hard90', 'hard', prio_hard, {'threshold': 90}),
+                ('rot', 'rotating', prio_rot, {}),
+            ])
+            state.set('hard90', 'counter', 89)
+            state.set('rot', 'guaranteed', False)
+            return eng.before_draw('test_pool', state, dict(base), sim=_SIM)
+
+        a = run(1, 2)
+        b = run(2, 1)
+        assert a == b
+
+    def test_hard_and_rotating_when_guaranteed(self):
+        """③ hard + rotating（guaranteed）：S8 下实测**可交换**（旧类结论 ③ 不再成立）。
+
+        旧类测到「guaranteed 态下不可交换」，因旧 hard 在槽位级做绝对赋值；
+        S8 改成夺取型（amount = p(Q)）后两者都从 Q 搬到 A，卡级管道下顺序无关。
+        这是修复后的行为变化，不是回归。"""
+        def run(prio_hard, prio_rot):
+            eng, state, base = self._engine( [
+                ('hard90', 'hard', prio_hard, {'threshold': 90}),
+                ('rot', 'rotating', prio_rot, {}),
+            ])
+            state.set('hard90', 'counter', 89)
+            state.set('rot', 'guaranteed', True)
+            return eng.before_draw('test_pool', state, dict(base), sim=_SIM)
+
+        a = run(1, 2)
+        b = run(2, 1)
+        assert a == b, 'S8 夺取型 hard 下两者应可交换'
+        assert a['f1'] == 1.0

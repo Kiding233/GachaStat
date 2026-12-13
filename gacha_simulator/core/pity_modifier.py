@@ -220,14 +220,16 @@ class HardModifier(Modifier):
         scope = ctx.draw.scope_cards.get(self._scope, ())
         if self._target == 'featured':
             # tf=true 的 Q = 更低稀有度 ∪（scope 去掉 A）（§3.1.2 表第 2 行的「∪」）
+            a_set = set(A)
             Q = _cards(_lower_rarities(ctx, self._scope),
-                       tuple(c for c in scope if c not in set(A)))
+                       tuple(c for c in scope if c not in a_set))
             # A 侧 `declared`：A 是 featured 的真子集，会被同 scope 的 counter 驱动算子
             # 清空，`p(A) = 0` 时只有按声明权重分配才仍能转移（§3.1.2 的「A 侧形状」段）
             return transfer_linear(dist, A, Q, sum(dist[c] for c in Q),
                                    shape='declared',
                                    weights=ctx.draw.base_probabilities)
         Q = _lower_rarities(ctx, self._scope)
+
         return transfer_linear(dist, A, Q, sum(dist[c] for c in Q))
 
     # ── 内部 ──
@@ -252,8 +254,8 @@ class SoftModifier(Modifier):
     | 项 | 取值（§3.1.2 机制表第 3 行） |
     |----|------------------------------|
     | 条件 | `boost > 0`（`boost%` 由 `deltas` 经 `_cumulative_boost` 从 counter 得出） |
-    | A | `scope_cards[scope]` |
-    | Q | 更低稀有度 |
+    | A | `scope_cards[scope]`（`target='scope'`）/ `featured_cards[scope]`（`target='featured'`） |
+    | Q | `target='scope'`：更低稀有度；`target='featured'`：更低稀有度 ∪（scope 卡集 − A） |
     | 转移量 | `t = boost%(counter) / 100`（**封顶 `p(Q)`**，见下） |
     | A 侧形状 | `current` |
 
@@ -270,17 +272,21 @@ class SoftModifier(Modifier):
     （真实配置 `ssr_soft` 第 90 抽 boost = 100、`p(低稀有度)` ≈ 0.11），漏封顶即
     负概率。
 
-    **不消费 `target_featured`**（裁决 7B，2026-10-05）：`soft_*` 配
-    `target_featured = true` 由 `create_behavior` 抛 `ConfigError`，故本类构造形参
-    只有 `(scope, deltas)`，preset 侧不写 `target=`（§3.2 取值来源表）。
+    **`target`（2026-10-26，7B 恢复支）：** `'scope'`（默认）= 目标集为 scope 全集，
+    概率搬给全部 scope 卡；`'featured'` = 目标集为 `featured_cards[scope]`，概率只搬给
+    UP 卡，非 UP 的 scope 卡落在 Q 内被搬空。空 featured 集回退 scope 全集（对齐旧类
+    `featured_slots.get(scope, scope_slots)`）。Q 恒为「更低稀有度 ∪（scope 卡集 − A）」，不把 A 自身算进源组。
 
     `deltas` 的展开归 preset 工厂（`_soft_deltas_of(pdef)`，M6 / ISSUE-001）——
     本类只消费已展开的 RLE 段表。
     """
 
-    def __init__(self, scope: str, deltas: tuple):
+    def __init__(self, scope: str, deltas: tuple, target: str = 'scope'):
         self._scope = scope
         self._deltas = tuple(deltas or ())
+        if target not in ('scope', 'featured'):
+            raise ValueError(f"SoftModifier.target 只能是 'scope' / 'featured'，实测 {target!r}")
+        self._target = target
 
     def state_keys(self) -> tuple:
         return ('counter',)
@@ -292,14 +298,23 @@ class SoftModifier(Modifier):
         if boost_pct <= 0:
             return None
 
-        A = _cards(ctx.draw.scope_cards.get(self._scope, ()))
-        if not A:
-            return None
-        Q = _lower_rarities(ctx, self._scope)
+        scope_cards = _cards(ctx.draw.scope_cards.get(self._scope, ()))
+        if self._target == 'featured':
+            A = _cards(ctx.draw.featured_cards.get(self._scope, ()))
+            if not A:                      # 空 featured 集回退 scope 全集（对齐旧类）
+                A = scope_cards
+            a_set = set(A)
+            Q = _cards(_lower_rarities(ctx, self._scope),
+                       tuple(c for c in scope_cards if c not in a_set))
+        else:
+            A = scope_cards
+            if not A:
+                return None
+            Q = _lower_rarities(ctx, self._scope)
+
         p_q = sum(dist[c] for c in Q)
         # 转移量为百分点绝对量，封顶 p(Q)（§3.9.4 前置条件表；M1 形态同式）
         return transfer_linear(dist, A, Q, min(boost_pct / 100.0, p_q))
-
     # ── 内部 ──
 
     def _cumulative_boost(self, counter: int) -> float:
@@ -389,7 +404,7 @@ class RotatingModifier(Modifier):
 
 
 class NonFeaturedModifier(Modifier):
-    r"""反向轮换保底（G1，`rotating_inverse`）——`forced_loss` 时把 featured 的概率整组搬给非 featured。
+    r"""反向轮换保底（**通用机制补充**，`rotating_inverse`，不对应任何游戏）——`forced_loss` 时把 featured 的概率整组搬给非 featured。
 
     | 项 | 取值（§3.1.2 机制表第 5 行） |
     |----|------------------------------|
@@ -401,7 +416,7 @@ class NonFeaturedModifier(Modifier):
 
     与 `RotatingModifier` 是**同一算子的反向调用**（§3.3 定稿语：「`NonFeaturedModifier`
     复用 `_redistribute_scope` 反向调用」）：A / Q 互换，其余（scope 内重分配、scope 外
-    不动）完全相同。手册场景为幻塔「连中必歪」——出 UP 后下一次 SSR 必非 UP。
+    **2026-10-27 用户裁定**：本算子对应的 `rotating_inverse` 是通用机制补充，**不对应任何游戏的官方实现**，也不作为任何游戏的配置推荐（原「幻塔连中必歪」的绑定已解除，幻塔 G1 维持未覆盖缺口）。
 
     **A 侧取 `declared`（§3.1.2 表的「A 侧形状」列）**：A 是 featured 的补集，会被同
     scope 的夺 UP 算子清空，`p(A) = 0` 时只有按声明权重分配才仍能转移。
@@ -435,12 +450,12 @@ class NonFeaturedModifier(Modifier):
 
 
 class SelectedModifier(Modifier):
-    r"""定轨保底（targeted）——`guaranteed` 或定轨就绪时把 scope 的概率整组搬给**定轨选中卡**。
+    r"""定轨保底（targeted）——已定轨且命定值达阈值时，把 scope 的概率整组搬给**定轨选中卡**。
 
     | 项 | 取值（§3.1.2 机制表第 6 行 / §3.9.2 的 `SelectedModifier` 示例） |
     |----|-------------------------------------------------------------|
-    | 条件 | `guaranteed` ∨（已定轨 ∧ `fate_points >= tau`） |
-    | A（加组） | `(selected,)`（未定轨时退化为全部 featured，见下） |
+    | 条件 | 已定轨 ∧ `fate_points >= tau`（2026-10-27 起**无** `guaranteed` 析取项） |
+    | A（加组） | `(selected,)`；目标不在该池 scope 卡集内时**不生效**（不要求 featured：targeted 也承载自选机制） |
     | Q（减组） | `scope\A` |
     | 转移量 | `p(Q)` |
     | A 侧形状 | `declared` |
@@ -456,23 +471,13 @@ class SelectedModifier(Modifier):
     是 §3.12.2 判据 2 的唯一输入，该键的白名单由 §3.1.1 同条要求提供（否则合法配置会被
     误判为「引用不存在的键」）。
 
-    **两处 M1 沿用旧实现的形态被保留（逐字对齐旧 `TargetedBehavior.before_draw`，
-    §3.9.2 的 S8 示例省略了它们）**：
+    **2026-10-27 语义变更（官方「神铸定轨」只有命定值一条路径）**：
 
-    1. **「已定轨」是 fate 分支的合取项**：旧实现的第二析取项是
-       `(selected and self._fate_points.value() >= self._fate_threshold)`，`selected`
-       为假时整个析取项为假。故 `tau = 0` 且未定轨时**不触发**（若省掉该合取项，
-       `fate_points >= 0` 恒真，会把「未定轨」当成「定轨就绪」）。
-    2. **未定轨时目标集退化为全部 featured 卡**：旧 `_resolve_selected_slots(None, …)`
-       首行即 `if selected is None: return featured_slots`。**这不是死分支**：手册明写
-       「不填卡 ID 时可改用 `guaranteed_init = true` 等效」，该组合（`guaranteed_init=True`
-       且未配 `selected_card_init`）正是「出金必是 UP、UP 内按声明权重分配」的既定配置
-       形态。§3.1.2 机制表的 `A = (selected,)` 描述的是**定轨已设置**的常规分支。
-       判据是「选中卡落在 **featured 集**内」（不是「落在 scope 内」）：旧
-       `_resolve_selected_slots` 只在 featured 槽里认目标：选中一张 scope 内的
-       非 featured 卡时，它会返回**第一个 featured 槽**（按槽位名反查稀有度、
-       命中即返回该槽），而不是把该标准卡当目标。故本类的 `A` 取
-       `(sel,) if sel in featured else featured`，与旧实现逐条对齐。
+    1. 删除了 `guaranteed` 析取项。原实现 miss 时同时置 `guaranteed`，使 `tau >= 2` 的配置
+       被短路（P64 收口汇总 §一 1.5#1 的「`fate_threshold` 无声无效」缺陷）。
+    2. 删除了「未定轨时 A 退化为全部 featured」的回退。目标只要在**该池 scope 卡集**内就生效，
+       **不要求 featured**——targeted 同时承载「UP 定轨」（原神武器池）与「自选」（鸣潮常驻武器
+       自选、绝区零邦布/音擎回响，目标常是常驻卡）。池外目标本抽不生效，加载期与策略写入校验兜住。
     """
 
     def __init__(self, scope: str, tau: int = 1):
@@ -480,22 +485,24 @@ class SelectedModifier(Modifier):
         self._tau = tau
 
     def state_keys(self) -> tuple:
-        return ('guaranteed', 'fate_points', 'selected_card')
+        # 2026-10-27：官方定轨机制只有命定值，`guaranteed` 不再属本族的读键。
+        return ('fate_points', 'selected_card')
 
     def compute_delta(self, view, dist: Dict[str, float],
                       ctx: PityContext) -> Optional[Dict[str, float]]:
         sel = view.get('selected_card')
-        # ── 条件内联：guaranteed ∨（已定轨 ∧ fate_points >= tau）（§3.1.2 第 6 行）──
-        if not (view.get('guaranteed')
-                or (sel is not None and view.get('fate_points', 0) >= self._tau)):
+        # ── 条件内联：已定轨 ∧ fate_points >= tau（§3.1.2 第 6 行；2026-10-27 删除 guaranteed）──
+        # 官方「神铸定轨」只有命定值一条路径；此前的 `guaranteed ∨` 会让 tau>=2 全部被短路。
+        if not (sel is not None and view.get('fate_points', 0) >= self._tau):
             return None
-
         # ── A / Q 就地解析：A = 定轨选中卡（**须落在 featured 集内**，对齐旧
         #    `_resolve_selected_slots` 的判据）；未定轨或选中卡不在 featured 内时
-        #    退化为全部 featured ──
+        #    按 scope 卡集判定（2026-10-27 口径）──
         scope = ctx.draw.scope_cards.get(self._scope, ())
-        featured = _cards(ctx.draw.featured_cards.get(self._scope, ()))
-        A = (sel,) if sel in set(featured) else featured
+        # 2026-10-27 口径（用户裁定）：目标只要在**该池 scope 卡集**内就生效，不要求 featured——
+        # targeted 同时承载「UP 定轨」与「自选」（自选目标常是常驻卡，池里不标 featured）。
+        # 目标完全不合法（池外卡）仍不生效，加载期与构造期校验已兜住。
+        A = (sel,) if sel in set(scope) else ()
         if not A:
             return None
         Q = _cards(tuple(c for c in scope if c not in set(A)))

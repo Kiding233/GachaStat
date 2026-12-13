@@ -246,12 +246,12 @@ type = "soft_interval"   # @@PITY_TYPE_KEYS@@
 scope = "ssr"
 start = 80
 end = 90
-# target_featured = true  # 仅 hard 族可用（裁决 7B）；soft_* 配它会在加载期报错
+# target_featured = true  # hard（窄义）/ soft_* 可用（soft 自 2026-10-26 起）
 reset = "featured"        # featured | ssr | (scope 值)
 pools = ["pool_0.main"]   # 全限定键 {banner_id}.{pool_id}，支持 fnmatch 通配符
 counter_init = 0</pre>
         <p>绑定池用全限定键 <code>{banner_id}.{pool_id}</code>（如 <code>pool_0.main</code>），GUI 中经「绑定池」勾选表格生成。</p>
-        <p><code>target_featured</code> 只对 <code>hard</code> 族生效（裁决 7B，2026-10-05）：<code>soft_*</code> 配它会在加载期报 <code>ConfigError</code>，故示例中该行按注释给出。</p>
+<p><code>target_featured</code> 对 <code>hard</code>（窄义，不含 <code>hard_exclude_owned_*</code> 两条 G3）与 <code>soft_*</code> 三式生效（soft 侧自 2026-10-26「7B 恢复支」起支持，语义为「概率提升只作用于 UP 卡」）；<code>rotating</code> / <code>targeted</code> 族仍不消费该字段。</p>
 
         <h4>[[targets]] — 目标卡</h4>
         <pre>[[targets]]
@@ -417,8 +417,8 @@ card_value = 1.5</pre>
             <li>若上一步无匹配，找任意「未达配额上限 + 资源够」的池子（即使不含目标卡）→ 抽</li>
             <li>都不满足 → 等待</li>
         </ol>
-        <p><b>参数</b>：<code>pool_quotas</code>——字典，key=池ID，value=该池最多抽多少次。</p>
-        <p><b>适用场景</b>：用户想限制每个池子的投入上限（如「角色池最多 50 抽，武器池最多 30 抽」），在配额内优先追目标卡，配额用完后切到下一个池。</p>
+        <p><b>参数</b>：<code>pool_quotas</code>——字典，key=池ID，value=该池最多抽多少次；<code>prefer_target</code>（默认开）——是否优先抽还有目标的池，关闭后按池开放时间顺序抽到配额；<code>stop_when_target_met</code>（默认关）——全部目标满足后是否停止消耗剩余配额。</p>
+        <p><b>适用场景</b>：用户想限制每个池子的投入上限（如「角色池最多 50 抽，武器池最多 30 抽」）。默认在配额内优先追目标卡；关闭 <code>prefer_target</code> 即为纯配额制（不看目标）；打开 <code>stop_when_target_met</code> 则目标达成后不再抽。</p>
 
         <h4>3. 保底预留 (pity_reserve)</h4>
         <p><b>一句话</b>：保底快到了才抽，否则憋着。</p>

@@ -138,6 +138,18 @@ class Reward:
     extra_info: Dict[str, Any] = field(default_factory=dict)
 
 
+def probabilities_by_reward_id(
+    rewards: List[Tuple[Reward, float]],
+) -> Dict[str, float]:
+    """按 reward.id 聚合概率；同一 id 的多行相加，而不是后者覆盖前者。"""
+    probabilities: Dict[str, float] = {}
+    for reward, probability in rewards:
+        probabilities[reward.id] = (
+            probabilities.get(reward.id, 0.0) + probability
+        )
+    return probabilities
+
+
 @dataclass
 class Pool:
     """Banner 内部的独立抽取单元——自包含，不引用外部。
@@ -195,10 +207,31 @@ class Pool:
         self._use_adjusted = False
 
     def _apply_probabilities(self, probabilities: Dict[str, float]):
+        """把按 id 聚合的概率写回逐行权重。
+
+        **2026-10-28（B 面 B1）**：一个池内可能有多行共享同一 `reward.id`（资源池的
+        `_no_card` 必然如此，同卡多行权重亦然）。此前直接按 id 取值赋给每一行，会把
+        组内各行抹成同一概率（总权重变成 n×prob），使 `Banner.draw` 与 `Pool.draw`
+        的分布不一致。改为组内按**原概率比例**分配：总概率仍等于保底调整后的值，
+        行间比例不变。
+        """
+        rows = self.rewards
+        idx_by_id: Dict[str, list] = {}
+        for i, (r, _) in enumerate(rows):
+            idx_by_id.setdefault(r.id, []).append(i)
         self._adjusted_cum_weights = []
         total = 0.0
-        for reward in self._reward_list:
-            prob = probabilities.get(reward.id, 0.0)
+        for i, reward in enumerate(self._reward_list):
+            rid = reward.id
+            target = probabilities.get(rid, 0.0)
+            idxs = idx_by_id.get(rid) or [i]
+            if len(idxs) == 1:
+                prob = target
+            else:
+                base_weight = sum(rows[j][1] for j in idxs)
+                own = rows[i][1] if i < len(rows) else 0.0
+                prob = (target * (own / base_weight) if base_weight > 0
+                        else target / len(idxs))
             total += prob
             self._adjusted_cum_weights.append(total)
         self._adjusted_total_weight = total

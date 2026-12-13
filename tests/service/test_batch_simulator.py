@@ -97,7 +97,7 @@ def test_stop_condition_objects_are_picklable():
     restored = pickle.loads(pickle.dumps(env))
 
     assert isinstance(restored.stop_condition, CompositeStopCondition)
-    assert restored.stop_condition.conditions[0].max_actions == 200
+    assert restored.stop_condition.conditions[0].max_draws == 200
     assert isinstance(restored.stop_condition.conditions[1], CompositeStopCondition)
     assert restored.stop_condition.conditions[1].mode == 'all'
 
@@ -148,7 +148,7 @@ mode = "all"
 
 [[stop_condition.conditions]]
 type = "fixed_action_count"
-max_actions = 20
+max_draws = 20
 
 [[stop_condition.conditions]]
 mode = "not"
@@ -166,7 +166,7 @@ def test_from_config_store_wires_stop_condition_tree():
     store.stop_condition = {
         'mode': 'any',
         'conditions': [
-            {'type': 'fixed_action_count', 'max_actions': 20},
+            {'type': 'fixed_action_count', 'max_draws': 20},
             {'mode': 'not', 'conditions': [
                 {'type': 'target_acquired', 'target_id': 'x', 'quantity': 1}]},
         ],
@@ -177,7 +177,7 @@ def test_from_config_store_wires_stop_condition_tree():
     assert isinstance(cond, CompositeStopCondition)
     assert cond.mode == 'any'
     assert isinstance(cond.conditions[0], FixedActionCountCondition)
-    assert cond.conditions[0].max_actions == 20
+    assert cond.conditions[0].max_draws == 20
     assert isinstance(cond.conditions[1], NotCondition)
 
 
@@ -275,7 +275,7 @@ def _all_fields_non_default() -> dict:
         'switch_allowed': False,
         'switch_resets_progress': False,
         'pools': ('b1.main',),
-        'deactivate_on_early_hit': True,
+        'retire_on_scope_draw': True,
         'depends_on': 'other',
         'max_triggers': 2,
         'reset': 'featured',
@@ -441,12 +441,14 @@ _FAMILY_PITY_DEFS = (
     # counter 驱动型 + FiniteActive（`max_triggers` > 0）+ target_featured
     dict(name='p_hard', btype='hard', scope='sr', threshold=10, counter_init=3,
          max_triggers=2, target_featured=True),
-    # 事件驱动型（FlagTracker）+ deactivate_on_early_hit
+    # 事件驱动型（FlagTracker）+ retire_on_scope_draw
     dict(name='p_rot', btype='rotating', scope='ssr', guaranteed_init=True,
-         deactivate_on_early_hit=True),
+         retire_on_scope_draw=True),
     # 事件驱动型（FateTracker）+ 初始定轨目标
+    # 2026-10-27：定轨目标必须 ∈ 绑定池 scope featured；随包 config 无 sr featured 卡，
+    # 故不设初始目标（SelectedModifier 仍由 preset 产出，四族覆盖不变）。
     dict(name='p_tgt', btype='targeted', scope='sr', fate_threshold=2,
-         selected_card_init='up_a', fate_points_init=1),
+         fate_points_init=1),
     # `_soft` 复合型：NamespaceTracker（独立命名空间）+ 双 Modifier + DependentActive
     dict(name='p_rotsoft', btype='rotating_soft', scope='r', soft_start=4,
          soft_end=6, soft_increment=3.0, counter_init=1, depends_on='p_soft'),
@@ -783,7 +785,9 @@ def _registry_family_objects():
     from gacha_simulator.core.pity_modifier import NotOwnedModifier
     from gacha_simulator.core.pity_primitives import PityState
 
-    pities = [create_behavior(PityDef(name=f'x_{btype}', btype=btype), PityState())
+    pities = [create_behavior(PityDef(name=f'x_{btype}', btype=btype,
+                                                 **({"soft_increment": 0.01} if btype == "soft_additive" else {})),
+                             PityState())
               for btype in BEHAVIOR_REGISTRY]
     pities += [create_behavior(PityDef(name=f'x_lc{i}', btype='hard', **variant),
                                PityState())

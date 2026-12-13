@@ -55,6 +55,10 @@ class PoolEntry:
     exchange_card_id: Optional[str] = None
     distribution: List[PoolDistEntry] = field(default_factory=list)
     batch_size: int = 1
+    # 2026-10-28（第三道 debug）：worst_impact 合成池需要它们，此前展平视图丢弃，
+    # 参照池的 excludes_all_pity / max_draws 在派生池上退化为默认值。
+    excludes_all_pity: bool = False
+    max_draws: Optional[int] = None
     featured_card_ids: List[str] = field(default_factory=list)
     epitomizable_cards: List[str] = field(default_factory=list)      # ← P56
 
@@ -186,12 +190,12 @@ class PityDef:
     # ── 池子绑定 ──
     pools: tuple = ('*',)
     # ── 生命周期 ──
-    deactivate_on_early_hit: bool = False
+    retire_on_scope_draw: bool = False
     depends_on: Optional[str] = None
     # 触发次数上限（0 = 不限，零值约定与 MilestoneDef.max_triggers 一致）。
     # 它是 §3.1.3 退役维 `AfterN(N)` 的配置来源，与 `depends_on`（激活维）
     # **正交**：两者同时配置时 `build_lifecycle` 产出 `DependentFiniteActive`，
-    # 不存在覆盖关系（§3.1.3 的四组合表）。旧 `deactivate_on_early_hit` 是它在
+    # 不存在覆盖关系（§3.1.3 的四组合表）。旧 `retire_on_scope_draw` 是它在
     # N=1 时的特例，且不计数。负值由 `config_toml._build_pity` 拒收。
     max_triggers: int = 0
     # ── 重置条件 ──
@@ -365,7 +369,10 @@ class ConfigStore:
         内部调 ``resolve_banner_end_time``；面板内不得重算。面板 ``_store``
         未就绪时由调用方处理（GUI 侧显示「—」）。
         """
-        return resolve_banner_end_time(self.banner.banners)
+        # 2026-10-28（审查 F6）：与运行时同口径——disabled banner 不参与模拟，
+        # 也不应把终点抬高（此前 GUI 显示与加载期校验的终点可能晚于实际模拟终点）。
+        _enabled = [b for b in self.banner.banners if getattr(b, 'enabled', True)]
+        return resolve_banner_end_time(_enabled)
 
 
     # ── P78 读取接口（ISSUE-603 契约）────────────────────────────────
@@ -431,6 +438,8 @@ class ConfigStore:
                 for r in bp.rewards
             ],
             batch_size=bp.batch_size,
+            excludes_all_pity=bool(bp.excludes_all_pity),
+            max_draws=bp.max_draws,
             featured_card_ids=[r['card_id'] for r in bp.rewards if r.get('featured')],
             epitomizable_cards=list(bp.epitomizable_cards),
         )

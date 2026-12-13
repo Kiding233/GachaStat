@@ -78,7 +78,7 @@ class TestPityPanelStartup:
         assert pd["scope"] in ("ssr", "sr", "r")
         for key in ["name", "btype", "scope", "target_featured", "deltas",
                      "threshold", "counter_init", "soft_start", "soft_end",
-                     "reset", "pools", "deactivate_on_early_hit"]:
+                     "reset", "pools", "retire_on_scope_draw"]:
             assert key in pd, f"缺少字段: {key}"
 
     def test_select_first_pity_no_crash(self, qapp):
@@ -214,7 +214,7 @@ class TestApplyToStore:
         orig_name = panel._pity_defs[0]["name"]
         orig_btype = panel._pity_defs[0]["btype"]
         panel.apply_to_store()
-        panel._refresh_from_store_impl()
+        panel.refresh_from_store()  # 走生产入口（置 _refreshing，2026-10-26 审查修正）
         assert panel._pity_defs[0]["name"] == orig_name
         assert panel._pity_defs[0]["btype"] == orig_btype
 
@@ -535,12 +535,11 @@ class TestPityResetCombo:
 
 
 # ═══════════════════════════════════════════════════════════════════
-# P64 S4-5 审查：`target_featured` 勾选框只对 hard 族可用
+# P64 S4-5 审查 / 2026-10-26「7B 恢复支」：`target_featured` 勾选框只对消费面可用
 # ═══════════════════════════════════════════════════════════════════
-# 裁决 7B（2026-10-05）把 `soft_*` + `target_featured = true` 定为类型级硬拒，而
+# 消费面是 `hard` 与 `soft_*` 三式（soft 侧此前被 7B 类型级硬拒，2026-10-26 改为支持）。
 # GUI 的联动式原为 `not (is_hard and not is_ssr_scope)`，等价于「对全部非 hard 类型
-# 启用」：勾选它、或先在 hard 上勾选再把类型切到 soft，都能就地造出「保存能过、
-# 运行抛 ConfigError」的配置（S4-5 之前该失败被构造兜底吞掉，故长期不可见）。
+# 启用」：在 rotating/targeted 上会造出「保存能过、字段被静默忽略」的配置。
 
 
 class TestTargetFeaturedCheckboxScope:
@@ -553,18 +552,18 @@ class TestTargetFeaturedCheckboxScope:
                 return
         raise AssertionError(f'类型 {key} 不在下拉')
 
-    def test_enabled_only_for_hard_family(self, qapp):
-        """`hard` 且 ssr scope 才启用；其余类型一律禁用（逐条遍历 `_PITY_TYPES`，
+    def test_enabled_only_for_consumer_family(self, qapp):
+        """`hard` 与 `soft_*` 三式且 ssr scope 才启用；其余类型一律禁用（逐条遍历 `_PITY_TYPES`，
         故类型数增长时本表述无需跟着改）。"""
         panel = _make_panel()
         for key, _label in panel._PITY_TYPES:
             self._set_type(panel, key)
-            want = (key == 'hard')
+            want = key == 'hard' or key in ('soft_interval', 'soft_additive', 'soft_step')
             assert panel.pity_target_featured_cb.isEnabled() is want, (
                 f'{key} 的「仅限Featured卡」启用态应为 {want}')
 
-    def test_switching_off_hard_clears_the_check(self, qapp):
-        """先在 hard 上勾选、再切到 soft 时，勾选被清除且落盘为 False。
+    def test_switching_to_non_consumer_clears_the_check(self, qapp):
+        """先在 hard 上勾选、再切到 rotating（非消费面）时，勾选被清除且落盘为 False。
 
         这是审查实测的触达路径：切换类型不清勾选，等于把违规状态顺带带过去。
         """
@@ -573,10 +572,10 @@ class TestTargetFeaturedCheckboxScope:
         panel.pity_target_featured_cb.setChecked(True)
         assert panel._pity_defs[0].get('target_featured') is True
 
-        self._set_type(panel, 'soft_interval')
-        assert panel.pity_target_featured_cb.isChecked() is False, '切到 soft 后勾选未清除'
+        self._set_type(panel, 'rotating')
+        assert panel.pity_target_featured_cb.isChecked() is False, '切到 rotating 后勾选未清除'
         assert not panel._pity_defs[0].get('target_featured'), (
-            '勾选残留被写进 _pity_defs，保存即产出 7B 违规配置')
+            '勾选残留被写进 _pity_defs，保存即产出字段被静默忽略的配置')
         pity0 = panel.get_config()['pity']['pities'][0]
         assert not pity0.get('target_featured'), 'get_config 仍带 target_featured'
 
@@ -893,12 +892,12 @@ class TestPityDetailBackfillIsolation:
     固化并落盘，全程无任何报错。
 
     被污染的字段实测为 counter_init / guaranteed_init / fate_points_init /
-    deactivate_on_early_hit 四个初始状态字段。本类是该修复的唯一显形面：去掉
+    retire_on_scope_draw 四个初始状态字段。本类是该修复的唯一显形面：去掉
     `_pity_detail_backfilling` 标志位（即回填期不阻断信号）两条用例即红。
     """
 
     _FIELDS = ('counter_init', 'guaranteed_init', 'fate_points_init',
-               'deactivate_on_early_hit')
+               'retire_on_scope_draw')
 
     def _two_pities_panel(self, tmp_path):
         """两条保底、四个初始状态字段取互不相同的非默认值，返回面板与输入 TOML。"""
@@ -912,13 +911,13 @@ class TestPityDetailBackfillIsolation:
         first.counter_init = 7
         first.guaranteed_init = True
         first.fate_points_init = 4
-        first.deactivate_on_early_hit = True
+        first.retire_on_scope_draw = True
         second = copy.deepcopy(first)
         second.name = 'second_pity'
         second.counter_init = 2
         second.guaranteed_init = False
         second.fate_points_init = 1
-        second.deactivate_on_early_hit = False
+        second.retire_on_scope_draw = False
         seeded.pity.pities.append(second)
         toml_in = tmp_path / 'two_pities.toml'
         save_toml(seeded, str(toml_in))
@@ -938,7 +937,7 @@ class TestPityDetailBackfillIsolation:
         panel, _ = self._two_pities_panel(tmp_path)
         assert self._snapshot(panel._pity_defs[0]) == {
             'counter_init': 7, 'guaranteed_init': True,
-            'fate_points_init': 4, 'deactivate_on_early_hit': True}
+            'fate_points_init': 4, 'retire_on_scope_draw': True}
 
     def test_row_switch_keeps_current_row_init_fields(self, qapp, tmp_path):
         """切到第 2 条后其四个字段仍是自身取值，并活过保存与重读 TOML。"""
@@ -951,18 +950,18 @@ class TestPityDetailBackfillIsolation:
 
         assert self._snapshot(panel._pity_defs[1]) == {
             'counter_init': 2, 'guaranteed_init': False,
-            'fate_points_init': 1, 'deactivate_on_early_hit': False}
+            'fate_points_init': 1, 'retire_on_scope_draw': False}
 
         panel.apply_to_store()
         saved = panel._store.pity.pities[1]
         assert (saved.counter_init, saved.guaranteed_init,
-                saved.fate_points_init, saved.deactivate_on_early_hit) == (
+                saved.fate_points_init, saved.retire_on_scope_draw) == (
                     2, False, 1, False)
         toml_out = tmp_path / 'two_pities_out.toml'
         save_toml(panel._store, str(toml_out))
         reloaded = load_toml(str(toml_out)).pity.pities[1]
         assert (reloaded.counter_init, reloaded.guaranteed_init,
-                reloaded.fate_points_init, reloaded.deactivate_on_early_hit) == (
+                reloaded.fate_points_init, reloaded.retire_on_scope_draw) == (
                     2, False, 1, False)
 
 
@@ -978,7 +977,7 @@ class TestPityDetailBackfillIsolation:
 _S7A_DYN_CASES = [
     ('targeted', {'fate_threshold': 2, 'switch_allowed': False,
                   'switch_resets_progress': False}),
-    ('rotating_cr', {'cr_counter_threshold': 4, 'cr_base_rate': 12.0}),
+    ('rotating_cr', {'cr_counter_threshold': 4, 'cr_base_rate': 0.12}),
 ]
 
 
@@ -1070,13 +1069,18 @@ class TestS7aSelectedCardInitBackfill:
         from gacha_simulator.gui.config_panel import ConfigPanel
 
         seeded = load_toml(_CONFIG_TOML)
-        seeded.banner.banners[0].pools[0].epitomizable_cards = [
-            'limited_ssr_1', 'standard_ssr_1']
+        # 只列 pool_c1 分布内的卡（epitomizable_cards ⊆ distribution 是既有校验）；
+        # tgt_b 绑 pool_c2，候选从该池 featured 派生。
+        seeded.banner.banners[0].pools[0].epitomizable_cards = ['limited_ssr_1']
+        # 2026-10-27：加载期校验要求定轨目标 ∈ 绑定池 scope featured；随包池里
+        # pool_c1 的 featured 是 limited_ssr_1、pool_c2 是 limited_ssr_2，故各绑各的池。
         seeded.pity.pities = [
             PityDef(name='tgt_a', btype='targeted', scope='ssr', reset='',
+                    pools=('pool_c1.main',),
                     selected_card_init='limited_ssr_1', fate_points_init=1),
             PityDef(name='tgt_b', btype='targeted', scope='ssr', reset='',
-                    selected_card_init='standard_ssr_1', fate_points_init=2),
+                    pools=('pool_c2.main',),
+                    selected_card_init='limited_ssr_2', fate_points_init=2),
         ]
         toml_in = tmp_path / 'two_targeted.toml'
         save_toml(seeded, str(toml_in))
@@ -1093,18 +1097,18 @@ class TestS7aSelectedCardInitBackfill:
 
         panel = self._panel(tmp_path)
         assert [d['selected_card_init'] for d in panel._pity_defs] == [
-            'limited_ssr_1', 'standard_ssr_1'], (
+            'limited_ssr_1', 'limited_ssr_2'], (
             '首个被选中的 targeted 条目把 selected_card_init 丢成了 None'
             '（combo 尚未填充时 findData 返回 -1，回填未改选）')
 
         panel.apply_to_store()
         assert [p.selected_card_init for p in panel._store.pity.pities] == [
-            'limited_ssr_1', 'standard_ssr_1'], 'apply_to_store 未透传'
+            'limited_ssr_1', 'limited_ssr_2'], 'apply_to_store 未透传'
         toml_out = tmp_path / 'two_targeted_out.toml'
         save_toml(panel._store, str(toml_out))
         assert [p.selected_card_init
                 for p in load_toml(str(toml_out)).pity.pities] == [
-            'limited_ssr_1', 'standard_ssr_1'], 'selected_card_init 未落盘'
+            'limited_ssr_1', 'limited_ssr_2'], 'selected_card_init 未落盘'
 
 
 class TestS7aMaxTriggersRange:
@@ -1144,7 +1148,7 @@ class TestS7aMaxTriggersRange:
 class TestS7aNestedLifecycleFieldPaths:
     """F5：`_PITY_NESTED_FIELD_PATHS`（`lifecycle` 嵌套两字段）的覆盖。
 
-    该表把 config dict 的 `lifecycle.{deactivate_on_early_hit, depends_on}` 映回
+    该表把 config dict 的 `lifecycle.{retire_on_scope_draw, depends_on}` 映回
     `PityDef` 的顶层字段。审查实测：置空该表后 tests/gui 全绿，即此前零覆盖
     （表本身工作正常，只是无断言）。
     """
@@ -1153,11 +1157,292 @@ class TestS7aNestedLifecycleFieldPaths:
         panel = _make_panel()
         config = panel.get_config()
         config['pity']['pities'][0]['lifecycle'] = {
-            'deactivate_on_early_hit': True, 'depends_on': 'x'}
+            'retire_on_scope_draw': True, 'depends_on': 'x'}
         panel.set_config(config)
 
-        assert panel._pity_defs[0]['deactivate_on_early_hit'] is True, (
-            'set_config 未从 lifecycle.deactivate_on_early_hit 读入 PityDef')
+        assert panel._pity_defs[0]['retire_on_scope_draw'] is True, (
+            'set_config 未从 lifecycle.retire_on_scope_draw 读入 PityDef')
         assert panel._pity_defs[0]['depends_on'] == 'x', (
             'set_config 未从 lifecycle.depends_on 读入 PityDef')
         assert panel._store.pity.pities[0].depends_on == 'x'
+
+
+class TestScopeComboAndTargetQuantity:
+    """2.14 scope 下拉同源 + 2.11 目标卡「总数 ↔ 还需」换算（2026-10-26）。"""
+
+    def test_scope_combo_follows_rarity_rank(self, qapp):
+        panel = _make_panel()
+        panel._store.rarity_rank = {'SSR': 0, 'UR': 1}
+        panel._populate_pity_scope_combo('ur')
+        assert panel.pity_scope_combo.findData('ur') >= 0, 'scope=ur 应可表示'
+        assert panel.pity_scope_combo.currentData() == 'ur'
+        assert panel.pity_scope_combo.currentText() == 'UR'
+
+
+
+    def test_scope_survives_refresh_from_store(self, qapp):
+        """2.14 回归：加载后 refresh 不得把合法 scope 强制改回 ssr（2026-10-26 审查修正）。"""
+        panel = _make_panel()
+        panel._store.rarity_rank = {'SSR': 0, 'UR': 1}
+        panel._store.pity.pities[0].scope = 'ur'
+        panel.refresh_from_store()  # 生产入口（置 _refreshing，2026-10-26 审查修正）
+        assert panel.pity_scope_combo.currentData() == 'ur', \
+            '加载 scope=ur 的配置后下拉应选中 ur'
+        panel._flush_pity_current_detail()
+        assert panel._pity_defs[0]['scope'] == 'ur', \
+            '刷新后任一编辑不得把 scope 静默改写'
+
+    def test_new_pity_scope_follows_rarity_rank(self, qapp):
+        """2.14 回归：新建条目的默认 scope 取自 rarity_rank，不写死 ssr。
+
+        ranks 不含 ssr 的合法配置下，写死 ssr 会生成「保存能过、重载报错」的条目
+        （config_toml 的 scope 白名单在重载时抛 ConfigError）。
+        """
+        panel = _make_panel()
+        panel._store.rarity_rank = {'UR': 0}
+        panel._add_pity()
+        assert panel._pity_defs[-1]['scope'] == 'ur'
+        assert panel.pity_scope_combo.currentData() == 'ur'
+
+
+    def test_new_pity_scope_falls_back_to_ssr_when_rank_empty(self, qapp):
+        """ranks 为空（store 未就绪）时回退默认三级中的最高稀有度 ssr。"""
+        panel = _make_panel()
+        panel._store.rarity_rank = {}
+        assert panel._default_scope_value() == 'ssr'
+
+
+    def test_target_quantity_converts_total_to_remaining(self, qapp):
+        panel = _make_panel()
+        panel.set_card_defs([{'card_id': 'c1', 'name': 'C1', 'rarity': 'ssr',
+                              'pools': [], 'initial_count': 1,
+                              'tags': {}, 'list_tags': {}}])
+        panel._set_target_cards([{'card_id': 'c1', 'quantity': 3, 'pools': []}])
+        assert panel.target_table.item(0, 1).text() == '2', \
+            '初始持有 1、总数 3 → 表格应显示还需 2'
+        assert panel._get_target_cards()[0]['quantity'] == 3, \
+            '写回应为总数 3（2 + 初始持有 1）'
+
+
+# ══════════════════════════════════════════════════════════════════
+# §五 5.19 / §一 1.7.2（2026-10-27）：`on_effective` 的类型联动
+# ══════════════════════════════════════════════════════════════════
+# `reset='on_effective'` 的类型面只放阈值触发型（hard 族），其余 type 配它在
+# `create_behavior` 抛 ConfigError。GUI 把不可用取值从下拉移除，并在切换类型时
+# 回落当前值，避免「保存能过、运行报错」。
+
+
+class TestResetOnEffectiveTypeLinkage:
+    """`on_effective` 只对 hard 族可用，且切换类型时回落。"""
+
+    _CONSUMERS = ('hard', 'hard_exclude_owned_skip', 'hard_exclude_owned_any')
+
+    def _set_type(self, panel, key):
+        for i in range(panel.pity_type_combo.count()):
+            if panel._PITY_TYPES[i][0] == key:
+                panel.pity_type_combo.setCurrentIndex(i)
+                return
+        raise AssertionError(f'类型 {key} 不在下拉')
+
+    def test_reset_combo_hides_on_effective_for_non_consumer(self, qapp):
+        panel = _make_panel()
+        for key, _label in panel._PITY_TYPES:
+            self._set_type(panel, key)
+            values = [panel.pity_reset_combo.itemData(i)
+                      for i in range(panel.pity_reset_combo.count())]
+            if key in self._CONSUMERS:
+                assert 'on_effective' in values, f'{key} 应可选 on_effective'
+            else:
+                assert 'on_effective' not in values, f'{key} 不应出现 on_effective'
+
+    def test_switch_from_hard_on_effective_falls_back(self, qapp):
+        panel = _make_panel()
+        self._set_type(panel, 'hard')
+        idx = panel.pity_reset_combo.findData('on_effective')
+        assert idx >= 0
+        panel.pity_reset_combo.setCurrentIndex(idx)
+        assert panel._pity_defs[0]['reset'] == 'on_effective'
+        self._set_type(panel, 'rotating')
+        assert panel.pity_reset_combo.currentData() == '', '切到非消费面后 reset 须回落'
+        assert not panel._pity_defs[0].get('reset')
+
+    def test_load_sanitizes_all_rows(self, qapp):
+        """多行配置加载：未选中行的非法 reset 也必须回落。
+
+        单行联动只在选中行触发，故「同一配置是否被保存出引擎拒收形态」会取决于
+        用户是否点过该行。加载即回落消除这种不确定性。
+        """
+        panel = _make_panel()
+        config = panel.get_config()
+        base = dict(config['pity']['pities'][0])
+        base.update({'name': 'p_a', 'btype': 'rotating', 'reset': 'on_effective'})
+        second = dict(base)
+        second['name'] = 'p_b'
+        config['pity']['pities'] = [base, second]
+        panel.set_config(config)
+        assert [p.get('reset') for p in panel._pity_defs] == ['', ''], (
+            '加载即应回落全部行，否则未选中行会把引擎拒收的配置保存出去')
+        assert all(p.get('reset') == ''
+                   for p in panel.get_config()['pity']['pities'])
+
+
+class TestGuaranteedInitSanitize:
+    """2026-11-02（用户裁定）：撤销 targeted 族 `guaranteed_init` 的静默清理。
+
+    该组合不应配置，但 GUI 不再偷偷改写用户配置（硬拒与静默清理均已撤，只留文档说明）。
+    """
+
+    def test_load_keeps_guaranteed_init_for_targeted_rows(self, qapp):
+        panel = _make_panel()
+        config = panel.get_config()
+        base = dict(config['pity']['pities'][0])
+        tgt = dict(base)
+        tgt.update({'name': 'p_tgt', 'btype': 'targeted', 'guaranteed_init': True,
+                    'selected_card_init': None, 'fate_threshold': 1})
+        soft = dict(base)
+        soft.update({'name': 'p_soft', 'btype': 'soft_interval', 'guaranteed_init': True})
+        config['pity']['pities'] = [tgt, soft]
+        panel.set_config(config)
+        assert panel._pity_defs[0]['guaranteed_init'] is True, 'targeted 行不再被静默清零'
+        assert panel._pity_defs[1]['guaranteed_init'] is True, '软保底行保持'
+
+def test_candidate_combo_filtered_by_bound_pool(qapp, tmp_path):
+    """候选 = 该 pity 绑定池 ∩ scope featured（不是全部池 epitomizable_cards 的并集）。"""
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.config_toml import load_toml, save_toml
+    from gacha_simulator.gui.config_panel import ConfigPanel
+
+    seeded = load_toml(_CONFIG_TOML)
+    seeded.banner.banners[0].pools[0].epitomizable_cards = ['limited_ssr_1']
+    seeded.pity.pities = [
+        PityDef(name='tgt_a', btype='targeted', scope='ssr', reset='',
+                pools=('pool_c1.main',), selected_card_init='limited_ssr_1',
+                fate_points_init=1),
+        PityDef(name='tgt_b', btype='targeted', scope='ssr', reset='',
+                pools=('pool_c2.main',), selected_card_init='limited_ssr_2',
+                fate_points_init=2),
+    ]
+    toml_in = tmp_path / 'combo_filter.toml'
+    save_toml(seeded, str(toml_in))
+    store = load_toml(str(toml_in))
+    panel = ConfigPanel()
+    panel._store = store
+    panel._refresh_from_store_impl()
+
+    combo = panel.pity_selected_card_combo
+    items = [combo.itemData(j) for j in range(combo.count())]
+    assert 'limited_ssr_1' in items, items
+    assert 'limited_ssr_2' not in items, (
+        '候选混入了不在 tgt_a 绑定池 pool_c1 featured 内的卡：' + repr(items))
+
+
+def test_apply_to_store_preserves_card_level_overflow_bands(qapp):
+    """2026-10-27（B 面 F1）：GUI apply_to_store 不得丢掉卡片级 overflow_bands。"""
+    from gacha_simulator.core.config_store import OverflowBand
+    from gacha_simulator.core.config_toml import load_toml
+    from gacha_simulator.gui.config_panel import ConfigPanel
+
+    store = load_toml(_CONFIG_TOML)
+    bands = [OverflowBand(min=1, max=1, resources={'token': 2}),
+             OverflowBand(min=2, max=None, resources={'token': 1})]
+    store.card_defs[0].overflow_bands = list(bands)
+    panel = ConfigPanel()
+    panel._store = store
+    panel._refresh_from_store_impl()
+    assert panel._card_defs[0].get('overflow_bands'), '读侧丢字段'
+    panel.apply_to_store()
+    assert panel._store.card_defs[0].overflow_bands == bands, \
+        panel._store.card_defs[0].overflow_bands
+
+
+def test_validate_banners_rejects_unbound_pity(qapp):
+    """2026-10-27（B 面 F8）：pools=()（全不选）必须在保存/启动前被拦下。"""
+    panel = _make_panel()
+    assert panel._pity_defs, '本夹具应有保底'
+    panel._pity_defs[0]['pools'] = ()
+    errors = panel.validate_banners()
+    assert any('未绑定任何池' in e for e in errors), errors
+
+
+def test_cr_base_rate_and_tau_zero_survive_gui_roundtrip(qapp):
+    """2026-10-27（A 面 A1/A2）：cr_base_rate=0.018 与 fate_threshold=0 经 GUI 往返不得被改值。"""
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.config_toml import load_toml, save_toml
+    from gacha_simulator.gui.config_panel import ConfigPanel
+    import os
+    import tempfile
+
+    seeded = load_toml(_CONFIG_TOML)
+    seeded.pity.pities = [
+        PityDef(name='rc', btype='rotating_cr', scope='ssr', cr_counter_threshold=3,
+                cr_base_rate=0.018),
+        PityDef(name='tgt', btype='targeted', scope='ssr', fate_threshold=0),
+    ]
+    fd, path = tempfile.mkstemp(suffix='.toml')
+    os.close(fd)
+    save_toml(seeded, path)
+    try:
+        store = load_toml(path)
+        panel = ConfigPanel()
+        panel._store = store
+        panel._refresh_from_store_impl()
+        got = {d['name']: d for d in panel._pity_defs}
+        assert got['rc']['cr_base_rate'] == 0.018, got['rc']['cr_base_rate']
+        assert got['tgt']['fate_threshold'] == 0, got['tgt']['fate_threshold']
+    finally:
+        os.unlink(path)
+
+
+def test_export_json_handles_overflow_bands(qapp, tmp_path):
+    """2026-10-27（debug 第四批）：卡片带 overflow_bands 时结果 JSON 导出不得崩溃。"""
+    import json
+    import dataclasses
+    from gacha_simulator.core.config_store import OverflowBand
+    from gacha_simulator.core.config_toml import load_toml
+    from gacha_simulator.gui.config_panel import ConfigPanel
+
+    store = load_toml(_CONFIG_TOML)
+    store.card_defs[0].overflow_bands = [OverflowBand(min=1, max=1, resources={'token': 2})]
+    panel = ConfigPanel()
+    panel._store = store
+    panel._refresh_from_store_impl()
+    data = {'config': panel.get_config()}
+    out = tmp_path / 'out.json'
+    text = json.dumps(data, ensure_ascii=False, default=lambda o: dataclasses.asdict(o))
+    out.write_text(text, encoding='utf-8')
+    assert json.loads(text)['config']
+
+
+def test_write_results_json_serializes_overflow_bands(qapp, tmp_path):
+    """2026-10-27（复核）：真调用导出写盘点，OverflowBand 必须可序列化。"""
+    import json
+    from gacha_simulator.core.config_store import OverflowBand
+    from gacha_simulator.gui.main_window import write_results_json
+
+    out = tmp_path / 'results.json'
+    write_results_json({'config': {'bands': [OverflowBand(min=1, max=1,
+                                              resources={'token': 2})]}}, str(out))
+    got = json.loads(out.read_text(encoding='utf-8'))
+    assert got['config']['bands'][0]['min'] == 1
+
+
+def test_validate_banners_rejects_target_not_in_epitomizable(qapp):
+    """2026-11-02（复核 5.29-4 #15）：目标在 scope 卡内但不在 epitomizable_cards
+    时，GUI 保存闸门必须拦下（与 config_toml 同源收窄逻辑）。"""
+    panel = _make_panel()
+    banner = panel._banner_defs[0]
+    pool = banner['pools'][0]
+    ssr = [r.get('card_id') for r in (pool.get('rewards') or [])
+           if str(r.get('rarity', '')).lower() == 'ssr']
+    assert len(ssr) >= 2, f'夹具池需至少两张 SSR，实测 {ssr}'
+    pool['epitomizable_cards'] = [ssr[0]]
+    panel._pity_defs.append({
+        'name': 'p_tgt_epi',
+        'btype': 'targeted',
+        'scope': 'ssr',
+        'selected_card_init': ssr[1],
+        'pools': (f"{banner['id']}.{pool['id']}",),
+        'fate_threshold': 1,
+    })
+    errors = panel.validate_banners()
+    assert any('epitomizable_cards' in e for e in errors), errors

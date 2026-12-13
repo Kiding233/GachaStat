@@ -1,0 +1,414 @@
+{
+  "meta": {
+    "config": "b_compound",
+    "strategy_key": "fixed_count",
+    "strategy_params": {
+      "count": 400
+    },
+    "seed": 42,
+    "sim_start_date": "2026-09-12",
+    "covers": "停止条件 compound",
+    "generated_at": 1793601659.7707484
+  },
+  "compact": {
+    "draw_card_ids": [
+      "r_4",
+      "sr_1",
+      "r_1",
+      "r_1",
+      "r_5",
+      "r_4",
+      "r_6",
+      "sr_4",
+      "r_2",
+      "sr_1",
+      "r_1",
+      "r_3",
+      "sr_1",
+      "r_1",
+      "r_4",
+      "r_3",
+      "r_1",
+      "r_4",
+      "r_5",
+      "up_hard",
+      "r_5",
+      "r_4",
+      "r_2",
+      "r_1",
+      "r_6",
+      "r_2",
+      "sr_4",
+      "sr_4",
+      "r_5",
+      "r_4",
+      "r_5",
+      "r_5"
+    ],
+    "draw_pool_ids": [
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main",
+      "b1.main"
+    ],
+    "draw_times": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "draw_pity": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ],
+    "draw_pity_names": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      "p_hard",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "draw_pity_counter_max": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+    ],
+    "draw_resources_consumed": [
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      },
+      {
+        "draw_resource": 160.0
+      }
+    ],
+    "draw_resources_gained": [
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {},
+      {}
+    ],
+    "wait_durations": [],
+    "total_consumed": {
+      "draw_resource": 5120.0
+    },
+    "total_gained": {},
+    "card_counts": {
+      "r_4": 6,
+      "sr_1": 3,
+      "r_1": 6,
+      "r_5": 6,
+      "r_6": 2,
+      "sr_4": 3,
+      "r_2": 3,
+      "r_3": 2,
+      "up_hard": 1
+    },
+    "initial_counts": {},
+    "pool_draw_counts": {
+      "b1.main": 32
+    },
+    "pool_card_counts": {
+      "b1.main": {
+        "r_4": 6,
+        "sr_1": 3,
+        "r_1": 6,
+        "r_5": 6,
+        "r_6": 2,
+        "sr_4": 3,
+        "r_2": 3,
+        "r_3": 2,
+        "up_hard": 1
+      }
+    },
+    "pool_pity_counts": {
+      "b1.main": 1
+    },
+    "total_draws": 32,
+    "total_waits": 0,
+    "pity_triggers": 1,
+    "iterations": 32,
+    "warnings": [],
+    "final_resources": {
+      "draw_resource": 24880.0
+    },
+    "final_time": 0.0,
+    "final_pity_state": {
+      "data": {
+        "p_hard": {
+          "_active": true,
+          "counter": 12
+        }
+      }
+    },
+    "banner_end_resources": {},
+    "banner_end_pity_states": {},
+    "bonus_events": [],
+    "pool_types": {
+      "b1.main": "角色"
+    },
+    "strategy_name": "FixedCountStrategy",
+    "strategy_key": "fixed_count",
+    "result_version": 3,
+    "generated_at": 1793601659.7707484
+  }
+}

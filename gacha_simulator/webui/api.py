@@ -153,6 +153,20 @@ class GachaApi:
         )
         errors.extend(validate_stop_condition_config(
             tree=getattr(store, 'stop_condition', None)))
+
+        # 2026-10-28（全系统排查 B4）：保底必须绑定至少一个池——与 GUI validate_banners
+        # 同源判据。此前 WebUI 保存闸门落后于 GUI，pools=[] 能保存、启动模拟才抛 ConfigError。
+        import fnmatch
+        _pool_keys = [f"{b.id}.{p.id}" for b in store.banner.banners for p in b.pools]
+        for pd in (getattr(getattr(store, 'pity', None), 'pities', None) or []):
+            _raw = getattr(pd, 'pools', None)
+            _pats = ('*',) if _raw is None else (
+                tuple(_raw) if isinstance(_raw, (list, tuple)) else (_raw,))
+            if not _pats or not any(fnmatch.fnmatch(k, pat)
+                                   for k in _pool_keys for pat in _pats):
+                errors.append(
+                    f'保底「{getattr(pd, "name", "?")}」未绑定任何池（pools={_pats}），'
+                    f'启动模拟会被拒绝')
         return errors
 
     def save_config_text(self, text: str) -> dict:

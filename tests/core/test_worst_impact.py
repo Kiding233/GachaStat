@@ -169,7 +169,7 @@ def _wi_config():
     cfg_path = (Path(__file__).resolve().parents[2]
                 / 'gacha_simulator' / 'config' / 'config.toml')
     store = load_toml(str(cfg_path))
-    return WorstImpactAnalyzer([], {}, store).prepare_simulation_config(50000.0)
+    return WorstImpactAnalyzer([], {}, store).prepare_simulation_config(50000.0, require_target=False)
 
 
 def test_synthetic_pool_card_level_pipe_neither_drops_nor_invents_cards():
@@ -338,12 +338,12 @@ def test_synthetic_pool_specs_satisfy_alignment_invariants():
 def test_synthetic_pool_pity_moves_mass_into_featured_slot():
     """保底生效后，质量必须是从低稀有度槽搬进 scope 槽（证明方向，不只是「有变化」）。
 
-    **目标集口径（2026-10-10，S4-2 随裁决 7B 改写；S8-2 迁到卡级）**：本用例原断言
+    **目标集口径（2026-10-10 S4-2 改写；2026-10-26「7B 恢复支」样例写回 tf=true；S8-2 迁到卡级）**：本用例原断言
     「搬进 `ssr_featured`（限定槽）、从 `ssr`（普通槽）取」，那是样例配置
-    `config.toml` 的 `ssr_soft` 带 `target_featured = true` 时的形态。裁决 7B
-    （2026-10-05）把 `soft_*` + `target_featured = true` 定为 `ConfigError`
-    （soft 的目标集恒为 scope 全集，该形态可等价分解为「稀有度级 + 卡级」两步
-    转移），样例配置随之删去该行，故本用例改断言**方向**：质量自低稀有度卡搬入
+    `config.toml` 的 `ssr_soft` 带 `target_featured = true` 时的形态。该形态在 2026-10-05
+    至 2026-10-26 期间被裁决 7B 硬拒、样例配置随之删行；**2026-10-26「7B 恢复支」后样例
+    写回该行**。本用例按**方向**断言（质量自低稀有度卡搬入 SSR 卡集）：目标集取哪个槽
+    不影响方向，故两种口径都成立。
     **SSR 卡集**（`spec.scope_cards['ssr']`），低稀有度侧一律下降。
     **S8-2 起管道是卡级**（§3.9.1），故断言面由槽位名换成卡 id（原写 `scope_slots`
     的槽名，卡级管道下 `dist` 的键里根本没有它们）。断言目的（「方向而非仅
@@ -451,7 +451,7 @@ def _wi_config_custom(pity_defs=None, distribution=None, duration_days=21):
               if distribution is not None else None)
     return WorstImpactAnalyzer(
         [], {}, store, custom_pool_config=custom,
-    ).prepare_simulation_config(50000.0)
+    ).prepare_simulation_config(50000.0, require_target=False)
 
 
 def _wi_pool0(cfg):
@@ -906,6 +906,8 @@ def test_pity_coverage_golden_default_config():
     - 最差影响：条件=成功、广义出率=面板默认 `target_achievement_obtainable`（两 key 实测读数相同）、阈值 1.00、
       α=0.05、池形状取最后一个 enabled 池（面板 `_load_last_pool_config` 的口径）
     - 读数：`worst_resource`（成功组资源分布的 α 分位）/ `pity_cost`
+  **2026-10-26 重固化**：样例 `ssr_soft` 写回 `target_featured = true`（7B 恢复支）后，
+  软保底只提升 UP 卡，主模拟成功组与 α 分位随之变化，分子 3060 → 3380。
       （`max_end × 单价` = 90 × 160）
 
     **只跑到分子与分母，不跑 `analyze()` 的第二段**（99 池判定模拟）：覆盖倍数在
@@ -957,11 +959,143 @@ def test_pity_coverage_golden_default_config():
         aggregates, checker.is_success, resource=analyzer._resource_name)
     worst_resource = dist.get_worst_case_resource('success', 0.05)
 
-    assert worst_resource == 3060.0, (
-        f'分子漂移：成功组 α=0.05 分位期望 3060，实际 {worst_resource}'
+    # 2026-10-28：等待期收益区间错位修复后，资源曲线整体上移（少算的那一段补回），
+    # 成功组 α=0.05 分位从 3380 变为 3440。这是有意修复，不是分子漂移。
+    assert worst_resource == 3440.0, (
+        f'分子漂移：成功组 α=0.05 分位期望 3440，实际 {worst_resource}'
         f'（n_failure={len(dist.failure_resources)}）')
     assert analyzer._get_pity_cost() == 14400, (
         f'分母漂移：期望 90 × 160 = 14400，实际 {analyzer._get_pity_cost()}')
-    assert analyzer._compute_pity_coverage(worst_resource) == pytest.approx(0.2125), (
-        f'覆盖倍数漂移：期望 3060 / 14400 = 0.2125，'
+    assert analyzer._compute_pity_coverage(worst_resource) == pytest.approx(3440.0 / 14400.0), (
+        f'覆盖倍数漂移：期望 3440 / 14400 = 0.238889，'
         f'实际 {analyzer._compute_pity_coverage(worst_resource)}')
+
+
+# ══════════════════════════════════════════════════════════════════
+# 2026-10-26：收口汇总 §一 1.2a / 1.2b 的修复验收
+# ══════════════════════════════════════════════════════════════════
+# 最差影响模型的每个虚拟池只放一张限定目标（`_wi_featured_{i}`），故参照池的
+# featured 集合必须在合成前收敛为恰好一张；无 SSR 时不得造不可达目标。
+
+
+def test_multi_featured_narrowed_to_single_target(caplog):
+    """1.2a：多张 featured 时只取保序第一张作目标，禁止塌缩成同一 id。"""
+    dist = [
+        {'card_id': 'up_a', 'rarity': 'SSR', 'featured': True, 'probability': 30.0},
+        {'card_id': 'up_b', 'rarity': 'SSR', 'featured': True, 'probability': 30.0},
+        {'card_id': 'sr_1', 'rarity': 'SR', 'featured': False, 'probability': 40.0},
+    ]
+    with caplog.at_level('WARNING'):
+        cfg = _wi_config_custom(distribution=dist)
+    assert any('2 张 featured' in r.message for r in caplog.records), \
+        '多 featured 收敛应留 warning，便于用户察觉默认构建逻辑的降级'
+    banner = cfg['pools'][0]
+    ids = [r.id for r, _ in banner.pools['main'].rewards]
+    assert len(ids) == len(set(ids)), f'池内出现重复 reward id：{ids}'
+    assert ids.count('_wi_featured_0') == 1, ids
+    assert cfg['pool_targets'][banner.id] == '_wi_featured_0'
+    # 每个虚拟池各一个目标（99 个），而不是把所有 featured 都登记成目标
+    assert len(cfg['target_specs']) == 99, cfg['target_specs']
+    assert '_wi_featured_0' in cfg['target_specs']
+
+
+def test_no_featured_falls_back_to_first_ssr():
+    """1.2a 的回退支：有 SSR 但都无 featured 标记时，取保序第一张，其余保持原 id。"""
+    dist = [
+        {'card_id': 'std_a', 'rarity': 'SSR', 'featured': False, 'probability': 50.0},
+        {'card_id': 'std_b', 'rarity': 'SSR', 'featured': False, 'probability': 50.0},
+    ]
+    cfg = _wi_config_custom(distribution=dist)
+    banner = cfg['pools'][0]
+    ids = [r.id for r, _ in banner.pools['main'].rewards]
+    assert len(ids) == len(set(ids)), f'池内出现重复 reward id：{ids}'
+    assert ids.count('_wi_featured_0') == 1, ids
+    assert 'std_b' in ids, '非目标的 SSR 须保持原 id，不得被改名吞掉'
+    assert sum(p for _, p in banner.pools['main'].rewards) == pytest.approx(1.0)
+
+
+def test_no_ssr_pool_refuses_to_build_targets():
+    """1.2b：参照池无 SSR 时，生产路径必须报错，而不是造 99 个不可达目标。"""
+    import copy
+    from pathlib import Path
+    from gacha_simulator.core.config_toml import load_toml
+    from gacha_simulator.core.worst_impact import WorstImpactAnalyzer
+
+    cfg_path = (Path(__file__).resolve().parents[2]
+                / 'gacha_simulator' / 'config' / 'config.toml')
+    store = copy.deepcopy(load_toml(str(cfg_path)))
+    analyzer = WorstImpactAnalyzer([], {}, store, custom_pool_config={
+        'distribution': list(_WI_NO_SSR_DIST), 'duration_days': 21,
+    })
+    with pytest.raises(ValueError, match='无 SSR'):
+        analyzer.prepare_simulation_config(50000.0)
+
+    # 构造型路径（require_target=False）允许无目标，但不得登记任何目标
+    # （变异实测：把 worst_impact.py 的 `if self._featured_ids:` 守卫改成 `if True:` 时
+    # 本段必须变红）
+    cfg = analyzer.prepare_simulation_config(50000.0, require_target=False)
+    assert cfg['target_specs'] == {}, cfg['target_specs']
+    assert cfg['pool_targets'] == {}, cfg['pool_targets']
+    assert not any(cd['card_id'].startswith('_wi_featured_')
+                   for cd in cfg['card_defs']), cfg['card_defs']
+    assert len(cfg['pools']) == 99, len(cfg['pools'])
+
+
+def test_store_path_narrows_multi_featured_to_single():
+    """store 路径（非 custom）也必须做目标收敛，且合成池无重复 id。
+
+    `_narrow_featured_to_single` 有两条调用路径（`_prepare_pool_info` /
+    `_apply_custom_pool_config`）；三条新用例只走 custom 路径，故此处补 store 路径的验收面
+    （变异实测：删掉 `_prepare_pool_info` 里的收敛调用时本条必须变红）。
+    """
+    import copy
+    from pathlib import Path
+    from gacha_simulator.core.config_toml import load_toml
+    from gacha_simulator.core.worst_impact import WorstImpactAnalyzer
+
+    cfg_path = (Path(__file__).resolve().parents[2]
+                / 'gacha_simulator' / 'config' / 'config.toml')
+    store = copy.deepcopy(load_toml(str(cfg_path)))
+    # 必须改**真实数据源**：`store.pools` 是 @property，每次访问重建展平副本，改它无效
+    last_banner = store.banner.banners[-1]
+    last_pool = last_banner.pools[-1]
+    ssr_rewards = [r for r in last_pool.rewards
+                   if str(r.get('rarity', '')).upper() == 'SSR']
+    assert len(ssr_rewards) >= 2, (
+        f'本用例需要参照池有 >=2 张 SSR，实测 {len(ssr_rewards)}')
+    for r in ssr_rewards:
+        r['featured'] = True        # 多 featured：收敛为保序第一张
+    cfg = WorstImpactAnalyzer([], {}, store).prepare_simulation_config(50000.0)
+    ids = [r.id for r, _ in cfg['pools'][0].pools['main'].rewards]
+    assert len(ids) == len(set(ids)), f'池内出现重复 reward id：{ids}'
+    assert ids.count('_wi_featured_0') == 1, ids
+    assert len(cfg['target_specs']) == 99, cfg['target_specs']
+
+
+def test_synthetic_pool_targeted_selected_card_stripped(caplog):
+    """2026-10-27：合成池把 featured 改名，targeted 的 `selected_card` 必须置 None。
+
+    99 个合成池各自改名 `_wi_featured_{i}`，改名无法覆盖全部池；`PityState` 只有一个
+    `selected_card`、无「每池切换目标」机制，故一律置 None（targeted 在该分析中不生效
+    = 保守下界），并打一次性 warning。
+    """
+    import logging
+    from pathlib import Path
+    from gacha_simulator.core.config_store import PityDef
+    from gacha_simulator.core.config_toml import load_toml
+    from gacha_simulator.core.worst_impact import WorstImpactAnalyzer
+
+    cfg_path = (Path(__file__).resolve().parents[2]
+                / 'gacha_simulator' / 'config' / 'config.toml')
+    store = load_toml(str(cfg_path))
+    store.pity.pities.append(PityDef(
+        name='epi_w', btype='targeted', scope='ssr', fate_threshold=1,
+        pools=('pool_c1.main',), selected_card_init='limited_ssr'))  # per-banner：走 pools 退化分支
+    with caplog.at_level(logging.WARNING):
+        cfg = WorstImpactAnalyzer([], {}, store).prepare_simulation_config(
+            50000.0, require_target=False)
+    ns = cfg['pity_state_init']['data'].get('epi_w')
+    assert ns is not None, 'targeted 保底未进入初始快照'
+    assert ns.get('selected_card') is None, '合成池下 selected_card 必须置 None'
+    assert any('合成池无法表达' in r.message for r in caplog.records), \
+        '置 None 时必须有一次性 warning'

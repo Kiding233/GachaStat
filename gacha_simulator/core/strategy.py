@@ -6,6 +6,7 @@ from typing import Any, List, Optional, Dict, Set, TYPE_CHECKING
 import logging
 
 from .action import Action
+from .pool import probabilities_by_reward_id
 from .schedule import PoolSchedule
 from .target_card import TargetCardSet
 
@@ -121,6 +122,8 @@ class StrategyContext:
     time_discount: float = 1.0
     """时间偏好因子——1.0=无折扣，<1.0=偏好早期收益，>1.0=偏好后期收益。"""
     last_draw_pity_triggered: bool = False
+    # 2026-10-28（F 面 B1）：本抽是否出 featured 卡（与 pity_triggered 解耦）。
+    last_draw_featured: bool = False
     ssr_ids: Set[str] = field(default_factory=set)
     _pity_cache: Dict[str, Dict[str, float]] = field(default_factory=dict, repr=False)
     # P61（Ph5）：banner 维度——active_banners / 全部 banners（策略迁移主接口，ISSUE-005）
@@ -174,13 +177,20 @@ class StrategyContext:
             pool = next((p for p in self.current_pools if p.id == pool_id), None)
         if pool is None or pool.is_exchange:
             return {}
-        probs = {r.id: p for r, p in pool.rewards}
+        probs = probabilities_by_reward_id(pool.rewards)
         # P64 S9-2（§3.10.2，通道 B）：本通道**完全绕过 `Banner.draw`**，故必须
         # 自行填 `sim`：`StrategyContext` 持有 `GachaState`（`self.state`），
         # 视图由它就地自产，与通道 A 共用同一 `GachaState` 源（§六 的「两通道必须
         # 共用同一 GachaState / `_initial_counts` 源」）。漏填即构造期 `TypeError`。
-        result = self._pity_engine.get_probabilities(
-            pool_id, self._pity_state, probs, self.state.sim_view())
+        # 2026-10-28（查询下一抽语义，审查修订版）：切到「下一抽」入口——
+        # 推演一次 counter 推进，不写 state、不消费随机数。
+        # 旁路池（excludes_all_pity）保底不生效：返回基础分布，与真实抽卡同口径
+        # （旁路判断留在策略层，引擎侧拿不到该事实）。
+        if getattr(pool, 'excludes_all_pity', False):
+            result = dict(probs)
+        else:
+            result = self._pity_engine.next_draw_probabilities(
+                pool_id, self._pity_state, probs, self.state.sim_view())
         self._pity_cache[pool_id] = result
         return result
 
@@ -215,7 +225,9 @@ EVENT_WAIT_CAP = 86400  # 等待粒度硬上限（一天）
 
 
 def next_event_wait(ctx: StrategyContext) -> float:
-    """返回推进到下一事件所需的等待秒数。
+    """返回推进到下一事件所需的等待秒数（等待动作的上限）。
+
+    引擎仍可能在更近的状态边界截断该等待；本 helper 只负责给出上限。
 
     **返回 float 时长（秒），不是 Action。** 调用点一律写作
     ``return WaitAction(duration=next_event_wait(ctx))``——「helper 产数值 /
@@ -231,7 +243,7 @@ def next_event_wait(ctx: StrategyContext) -> float:
     """
     wait_time: float = EVENT_WAIT_CAP
     for banner in ctx.banners:
-        if banner.available_until and banner.available_until > ctx.state.real_time:
+        if banner.available_until is not None and banner.available_until > ctx.state.real_time:
             wait_time = min(wait_time, banner.available_until - ctx.state.real_time)
     if wait_time <= 0:
         # 防御性保留：上面的循环只用「已确保为正」的差值取 min、初值为 86400，

@@ -52,8 +52,8 @@ def _ssr_draw():
 
     S8 起 A 列是**卡集合**、`dist` 是**卡级**分布，两者同键空间（D20），
     故夹具的卡 id 必须与分布键一致；合成 spec 少一个键时保底会**静默恒等**
-    （`d.get(c, 0.0)` 对未出现的键取 0），故夹具必须给全。**S8-7 起不再构造槽位
-    三字段**：它们只服务保留到发布前的旧保底类与等价性装置（ISSUE-901）。
+     （`d.get(c, 0.0)` 对未出现的键取 0），故夹具必须给全。**S8-7 起不再构造槽位三字段**
+     （GATE-5 末条后字段本身已随旧保底类删除）。
     """
     return DrawInfo(
         pool_id='t', pool_instance_id='t', reward_id='', reward_rarity='',
@@ -151,12 +151,11 @@ class TestSoftStepProgress:
         assert sum(out.values()) == pytest.approx(1.0)
 
     def test_soft_preserves_total(self):
-        """软保底各档位下概率和保持 1（`target_featured` 形态已按裁决 7B 移出配置面）。
+        """软保底各档位下概率和保持 1（目标组 = scope 全集形态）。
 
-        旧用例以 `target_featured=True` 收窄目标组后断言 Σ=1；该配置形态已由
-        裁决 7B（2026-10-05）从 `soft_*` 的配置面移除（`create_behavior` 抛
-        `ConfigError`，见 `tests/core/test_pity_validate_behaviors.py` 的 7B 用例），
-        故本断言取**合法形态**（目标组 = scope 全集）覆盖同一不变式。
+        字段 `target_featured=True` 的形态在 2026-10-05 至 2026-10-26 期间被裁决 7B 硬拒，
+        2026-10-26「7B 恢复支」后重新合法（目标组 = featured 子集），由
+        `tests/core/test_pity_modifier.py::TestSoftModifierTargetFeatured` 覆盖（A/Q/amount 与空集回退）。
         """
         state = PityState()
         pity = _make_soft(state)
@@ -330,15 +329,15 @@ class TestPityEngineReset:
         engine.after_draw('test_pool', state, 'featured_card', sim=_SIM)
         assert state.get('test_pity', 'counter', 0) == 0
 
-    def test_deactivate_on_early_hit(self):
-        """deactivate_on_early_hit=True → 触发后停用，计数器保持（退役跳过重置）"""
+    def test_retire_on_scope_draw(self):
+        """retire_on_scope_draw=True → 触发后停用，计数器保持（退役跳过重置）"""
         from gacha_simulator.core.config_store import PityDef as _PityDef
         from gacha_simulator.core.config_toml import _expand_soft_to_deltas
         deltas = _expand_soft_to_deltas('soft_interval', 73, 90, None)
         pdef = _PityDef(
             name='test_once', btype='soft_interval', scope='ssr',
             deltas=deltas, reset='ssr',
-            deactivate_on_early_hit=True,
+            retire_on_scope_draw=True,
             pools=('*',),
         )
         state2 = PityState()
@@ -358,7 +357,7 @@ class TestPityEngineReset:
         state2.incr('test_once', 'counter')
         assert state2.get('test_once', 'counter', 0) == 1
         eng2.after_draw('test_pool', state2, 'ssr_card', sim=_SIM)
-        # deactivate_on_early_hit=True → 退役先于 commit，且跳过默认 counter reset
+        # retire_on_scope_draw=True → 退役先于 commit，且跳过默认 counter reset
         assert state2.get('test_once', 'counter', 0) == 1  # counter 保持
         assert state2.get('test_once', '_active', True) is False  # 已停用
 

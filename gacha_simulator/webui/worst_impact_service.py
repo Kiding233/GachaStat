@@ -114,8 +114,12 @@ def generate_worst_config(dataset, store, params: dict) -> dict:
 def _build_pool_config_text(sim_config, worst_resource) -> str:
     """sim_config（SimulationEnv dict，含 List[Banner]）→ ConfigStore → TOML 文本。"""
     store = ConfigStore()
-    store.initial_resources = {'draw_resource': worst_resource}
-    cost_str = 'draw_resource:160'
+    # 2026-10-27（B 面 F6）：资源 id 与成本串从分析配置取，不再硬编码 draw_resource/160——
+    # 否则非 draw_resource 或单价非 160 的分析，导出配置与分析的抽数口径相差数量级。
+    store.initial_resources = dict(
+        sim_config.get('initial_resources') or {'draw_resource': worst_resource})
+    from gacha_simulator.core.pool import cost_to_string
+    _default_cost = 'draw_resource:160'
     for b in sim_config['pools']:
         entry = BannerEntry(id=b.id, name=b.name, enabled=True,
                             available_from=b.available_from, available_until=b.available_until,
@@ -130,8 +134,9 @@ def _build_pool_config_text(sim_config, worst_resource) -> str:
                     'featured': bool((r.extra_info or {}).get('featured', False)),
                     'resources_gained': dict(r.resources_gained or {}),
                 })
+            _cost = cost_to_string(p.cost) if getattr(p, 'cost', None) else _default_cost
             entry.pools.append(BannerPoolEntry(
-                id=pk, cost=cost_str, batch_size=1, excludes_all_pity=False,
+                id=pk, cost=_cost, batch_size=1, excludes_all_pity=False,
                 max_draws=0, exchange_card_id=None, epitomizable_cards=[], rewards=rewards,
             ))
         store.banner.banners.append(entry)

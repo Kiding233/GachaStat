@@ -264,7 +264,7 @@ def _bins_with_inf(vals: np.ndarray) -> BinningResult:
         return BinningResult(
             density=False, bar_mode=False,
             inf_fraction=inf_frac,
-            inf_label=f"非有限值: {inf_frac:.1%} ({inf_count}/{len(vals)})",
+            inf_label=f"未定义/非有限值: {inf_frac:.1%} ({inf_count}/{len(vals)})",
         )
 
     base = _bins_continuous(finite)
@@ -273,7 +273,7 @@ def _bins_with_inf(vals: np.ndarray) -> BinningResult:
         density=base.density,
         _extra=base._extra,
         inf_fraction=inf_frac,
-        inf_label=f"inf占比: {inf_frac:.1%} ({inf_count}/{len(vals)})"
+        inf_label=f"未定义/非有限值占比: {inf_frac:.1%} ({inf_count}/{len(vals)})"
                   if inf_frac > 0 else None,
     )
 
@@ -317,6 +317,9 @@ def compute_bins(
         )
 
     vals = np.asarray(samples, dtype=np.float64)
+    if vals.size == 0:
+        # 空样本由批次门拦截；这里返回空分箱，避免 np.min 崩溃。
+        return BinningResult(bin_edges=None, density=True)
 
     # 0.5 resource_per_card 的 inf 处理
     from .gdr import parse_gdr_key

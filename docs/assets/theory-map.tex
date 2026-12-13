@@ -1,0 +1,58 @@
+% 抽卡模拟与分析：核心图（TikZ 源码）
+% 编译：XeLaTeX（需要 ctex 宏包）。无 ctex 时把中文标签改成英文。
+% 记号：机制 = (S, A, mu0, K_theta)；P_{theta,pi} 轨道分布；Phi_* 推前；T 统计泛函。
+\documentclass[tikz,border=12pt]{standalone}
+\usepackage{ctex}
+\usepackage{amsmath,amssymb}
+\usetikzlibrary{positioning,arrows.meta,calc}
+
+\begin{document}
+\begin{tikzpicture}[
+  obj/.style={draw, rounded corners=2pt, align=center,
+              minimum height=9mm, inner sep=5pt, fill=blue!4},
+  arr/.style={->, thick, >=Stealth},
+  lab/.style={font=\footnotesize, align=center},
+  note/.style={font=\footnotesize, align=left},
+]
+
+\node[obj] (A) at (0,0)      {$(\mathcal S,\mathcal A,\mu_0,K_\theta)$};
+\node[obj] (B) at (4.6,0)    {$P_{\theta,\pi}\in\mathcal M(\mathcal X)$};
+\node[obj] (C) at (9.4,0)    {$\Phi_*P_{\theta,\pi}\in\mathcal M(\mathcal Y)$};
+\node[obj] (D) at (14.2,0)   {$\tau(P)=T(\Phi_*P)\in\mathcal Z$};
+\node[obj] (Bp) at (4.6,-3.0) {$\hat P_N\in\mathcal M(\mathcal X)$};
+\node[obj] (Cp) at (9.4,-3.0) {$\Phi_*\hat P_N\in\mathcal M(\mathcal Y)$};
+
+\draw[arr] (A) -- node[above,lab]{机制}
+                   node[below,lab]{$\mu_0,\ K_\theta,\ \pi$} (B);
+\draw[arr] (B) -- node[above,lab]{$\Phi_*$}
+                   node[below,lab]{$\Phi_*P$} (C);
+\draw[arr] (C) -- node[above,lab]{$T$}
+                   node[below,lab]{$T(\Phi_*P)$} (D);
+\draw[arr] (B)  -- node[right,lab]{经验化} (Bp);
+\draw[arr] (Bp) -- node[below,lab,sloped]{$\Phi_*$} (Cp);
+\draw[arr] (Cp) -- node[below,lab,sloped]{$T$} (D);
+
+\node[note, above=8pt of B]  {$\mathcal X=\mathcal S^{\mathbb{N}_0}$};
+\node[note, below=8pt of C]  {$\Phi:\mathcal X\to\mathcal Y$};
+\node[note, above=8pt of D]  {$T:\mathcal M(\mathcal Y)\to\mathcal Z$};
+
+\node[draw, rounded corners, fill=green!4, align=left,
+      anchor=north west, font=\footnotesize] at (-0.3,-5.0) {
+  \textbf{合法复合}\\[2pt]
+  $\Phi_2\circ\Phi_1:\ \mathcal X\to\mathcal Y_1\to\mathcal Y_2$\\
+  $h\circ\Phi:\ \mathcal X\to\mathcal Y\to\mathbb R$\\
+  $T\circ\Phi_*:\ \mathcal M(\mathcal X)\to\mathcal M(\mathcal Y)\to\mathcal Z$\\
+  $T\circ\Phi_*\circ\hat P_N:\ \text{样本}\to\mathcal Z$
+};
+
+\node[draw, rounded corners, fill=orange!4, align=left,
+      anchor=north west, font=\footnotesize] at (8.2,-5.0) {
+  \textbf{方块交换}\\[2pt]
+  $\Phi_*\hat P_N
+   =\dfrac1N\sum_{i=1}^{N}\delta_{\Phi(x_i)}$\\[2pt]
+  $T(\Phi_*P)$：目标\\
+  $T(\Phi_*\hat P_N)$：估计量
+};
+
+\end{tikzpicture}
+\end{document}

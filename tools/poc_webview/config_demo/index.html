@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>配置页右栏 技术验证</title>
+<style>
+body{margin:0;font:13px/1.5 system-ui,sans-serif;display:flex;height:100vh;background:#fff}
+.left{flex:1;padding:14px;overflow:auto;border-right:1px solid #ddd}
+.right{width:340px;padding:14px;overflow:auto;background:#fafafa}
+h2{font-size:14px;margin:0 0 8px}
+h3{font-size:12px;margin:14px 0 6px;color:#666;font-weight:600}
+ul{list-style:none;padding:0;margin:0}
+li{padding:4px 8px;cursor:pointer;border-radius:3px}
+li:hover{background:#eee}
+li.on{background:#dbe7ff}
+table{border-collapse:collapse;width:100%}
+td,th{border:1px solid #ddd;padding:3px 6px;text-align:left}
+tbody tr{cursor:pointer}
+tbody tr:hover td{background:#f2f2f2}
+tbody tr.on td{background:#dbe7ff}
+.sec{border:1px solid #e0e0e0;border-radius:4px;padding:8px;margin-bottom:10px;background:#fff}
+.sec h4{margin:0 0 6px;font-size:12px;color:#555}
+.issue{color:#b00;cursor:pointer;padding:2px 0}
+.issue:hover{text-decoration:underline}
+.help{border-bottom:1px dotted #999;cursor:help}
+.frow{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.frow label{flex:0 0 70px;color:#555}
+.frow input,.frow select{padding:2px 4px}
+.frow.on{padding:2px 0 2px 6px;border-left:2px solid #2f6fd0;background:#eef4ff}
+.muted{color:#888;font-size:12px}
+</style>
+</head>
+<body>
+<div class="left">
+  <h2>配置（技术验证用）</h2>
+  <h3>卡牌</h3>
+  <ul id="cardList"></ul>
+  <h3>字段（选中卡后编辑）</h3>
+  <div id="fieldForm" class="muted">先选一张卡</div>
+  <h3>池</h3>
+  <ul id="poolList"></ul>
+  <h3>保底规则</h3>
+  <ul id="pityList"></ul>
+  <h3>满突溢出（表格型实体）</h3>
+  <table>
+    <thead><tr><th>卡</th><th><span class="help" title="溢出发生的突数区间">区间</span></th><th><span class="help" title="超出部分转换成的资源">转为</span></th></tr></thead>
+    <tbody id="overflowBody"></tbody>
+  </table>
+</div>
+<div class="right">
+  <div class="sec" id="secCheck"><h4>检查</h4><div id="checkBody"></div></div>
+  <div class="sec" id="secFocus"><h4>当前焦点</h4><div id="focusBody" class="muted">点左边任意一条</div></div>
+  <div class="sec" id="secScale"><h4>规模</h4><div id="scaleBody" class="muted"></div></div>
+</div>
+<script>
+var pools = [
+  { id: 'pool_c1', name: '角色池1', cards: ['yayi'], help: '池是抽卡单位的容器，卡牌通过池配置反向归属。' },
+  { id: 'pool_c2', name: '武器池1', cards: ['sword1'], help: '武器池，出率与角色池不同。' }
+];
+var cards = [
+  { id: 'yayi', name: '雷电芽衣', rarity: 'ssr', init: 0, poolIds: ['pool_c1'], help: '角色卡。所属池由池配置反向推断，卡这边不直接编辑。' },
+  { id: 'kiana', name: '琪亚娜', rarity: 'ssr', init: 0, poolIds: ['pool_missing'], help: '角色卡。这条引用了一个不存在的池，用来验证检查段。' },
+  { id: 'sword1', name: '雷刀·芽衣', rarity: 'ssr', init: 0, poolIds: ['pool_c2'], help: '武器卡。' }
+];
+var pities = [
+  { name: '常驻 SSR 软保底', scope: 'ssr', binds: ['pool_c1'], help: '区间软保底：起始抽数后逐步抬高命中率，到结束抽数达到 100%。' },
+  { name: 'UP 硬保底', scope: 'ssr', binds: ['pool_gone'], help: '硬保底：达到阈值立即 100%。这条绑定了一个已删除的池，用来验证检查段。' }
+];
+var overflows = [
+  { card: 'yayi', band: '1-3', to: '抽卡资源', help: '满突溢出：超出最大突数后按分段转为资源。' },
+  { card: 'sword1', band: '4-6', to: '兑换券', help: '满突溢出：超出最大突数后按分段转为资源。' }
+];
+var cardFields = [
+  { key: 'name', label: '名称', type: 'text', help: '卡牌显示名，只影响展示与导出，不参与计算。' },
+  { key: 'rarity', label: '稀有度', type: 'select', opts: ['ssr', 'sr', 'r'],
+    help: '稀有度决定它落在哪个保底的 scope 维度里。改它会让按稀有度配置的保底重新筛选这张卡。' },
+  { key: 'init', label: '初始持有', type: 'number',
+    help: '模拟开始时已持有的张数，参与「是否已拥有」判据，影响排除已获得型保底。' }
+];
+var focus = null;
+
+function poolById(id) {
+  return pools.find(function (p) { return p.id === id; });
+}
+function cardById(id) {
+  return cards.find(function (c) { return c.id === id; });
+}
+function setFocus(kind, id) {
+  focus = { kind: kind, id: id };
+  if (kind === 'card') renderFieldForm(id);
+  render();
+}
+function setFieldFocus(cardId, key) {
+  focus = { kind: 'field', entityId: cardId, fieldKey: key };
+  render();
+}
+function renderFieldForm(cardId) {
+  var el = document.getElementById('fieldForm');
+  var c = cardById(cardId);
+  var html = '';
+  cardFields.forEach(function (f) {
+    html += '<div class="frow" data-key="' + f.key + '"><label>' + f.label + '</label>';
+    if (f.type === 'select') {
+      html += '<select data-key="' + f.key + '">';
+      f.opts.forEach(function (o) {
+        html += '<option' + (o === c[f.key] ? ' selected' : '') + '>' + o + '</option>';
+      });
+      html += '</select>';
+    } else {
+      html += '<input data-key="' + f.key + '" type="' + (f.type === 'number' ? 'number' : 'text') + '" value="' + c[f.key] + '">';
+    }
+    html += '<span class="help" title="' + f.help + '">?</span></div>';
+  });
+  el.className = '';
+  el.innerHTML = html;
+  el.querySelectorAll('input,select').forEach(function (ctl) {
+    ctl.addEventListener('focus', function () {
+      setFieldFocus(cardId, ctl.getAttribute('data-key'));
+    });
+  });
+}
+function issues() {
+  var out = [];
+  cards.forEach(function (c) {
+    c.poolIds.forEach(function (pid) {
+      if (!poolById(pid)) out.push({ text: '卡 ' + c.id + ' 引用的池 ' + pid + ' 不存在', kind: 'card', id: c.id });
+    });
+  });
+  pities.forEach(function (p) {
+    p.binds.forEach(function (pid) {
+      if (!poolById(pid)) out.push({ text: '保底「' + p.name + '」绑定的池 ' + pid + ' 已删除', kind: 'pity', id: p.name });
+    });
+  });
+  return out;
+}
+function focusInfo() {
+  if (!focus) return null;
+  if (focus.kind === 'field') {
+    var fc = cardById(focus.entityId);
+    var ff = cardFields.find(function (x) { return x.key === focus.fieldKey; });
+    var fused = pools.filter(function (p) { return p.cards.indexOf(fc.id) >= 0; });
+    return {
+      title: '卡 ' + fc.id + ' / ' + ff.label,
+      desc: ff.help,
+      refs: ['所属卡：' + fc.name,
+             '被 ' + fused.length + ' 个池引用：' + (fused.length ? fused.map(function (p) { return p.name; }).join('、') : '无')]
+    };
+  }
+  if (focus.kind === 'card') {
+    var c = cardById(focus.id);
+    var used = pools.filter(function (p) { return p.cards.indexOf(c.id) >= 0; });
+    return {
+      title: '卡 ' + c.id + '（' + c.name + '）',
+      desc: c.help,
+      refs: ['被 ' + used.length + ' 个池引用：' + (used.length ? used.map(function (p) { return p.name; }).join('、') : '无')]
+    };
+  }
+  if (focus.kind === 'pool') {
+    var p = poolById(focus.id);
+    var bound = pities.filter(function (x) { return x.binds.indexOf(p.id) >= 0; });
+    return {
+      title: '池 ' + p.id + '（' + p.name + '）',
+      desc: p.help,
+      refs: ['被 ' + bound.length + ' 条保底绑定：' + (bound.length ? bound.map(function (x) { return x.name; }).join('、') : '无')]
+    };
+  }
+  if (focus.kind === 'pity') {
+    var q = pities.find(function (x) { return x.name === focus.id; });
+    return {
+      title: '保底「' + q.name + '」',
+      desc: q.help,
+      refs: ['绑定 ' + q.binds.length + ' 个池：' + q.binds.join('、')]
+    };
+  }
+  if (focus.kind === 'overflow') {
+    var r = overflows[focus.id];
+    return {
+      title: '溢出规则：' + r.card + ' · ' + r.band,
+      desc: r.help,
+      refs: ['作用于卡 ' + r.card + ' 的满突后溢出']
+    };
+  }
+  return null;
+}
+function render() {
+  var issuesList = issues();
+  var cb = document.getElementById('checkBody');
+  cb.innerHTML = '';
+  if (!issuesList.length) {
+    cb.innerHTML = '<span class="muted">无问题</span>';
+  } else {
+    issuesList.forEach(function (it) {
+      var d = document.createElement('div');
+      d.className = 'issue';
+      d.textContent = it.text;
+      d.onclick = function () { setFocus(it.kind, it.id); };
+      cb.appendChild(d);
+    });
+  }
+  var info = focusInfo();
+  var fb = document.getElementById('focusBody');
+  if (!info) {
+    fb.innerHTML = '<span class="muted">点左边任意一条</span>';
+  } else {
+    var html = '<b>' + info.title + '</b><div style="margin:6px 0">' + info.desc + '</div>';
+    info.refs.forEach(function (r) { html += '<div class="muted">' + r + '</div>'; });
+    fb.innerHTML = html;
+  }
+  document.getElementById('scaleBody').textContent =
+    '卡 ' + cards.length + ' · 池 ' + pools.length + ' · 保底 ' + pities.length + ' · 溢出规则 ' + overflows.length;
+  document.querySelectorAll('.left li').forEach(function (li) {
+    li.classList.toggle('on', !!focus && li.getAttribute('data-kind') === focus.kind && li.getAttribute('data-id') === String(focus.id));
+  });
+  document.querySelectorAll('#fieldForm .frow').forEach(function (row) {
+    var on = !!focus && focus.kind === 'field' && row.getAttribute('data-key') === focus.fieldKey;
+    row.classList.toggle('on', on);
+  });
+  document.querySelectorAll('#overflowBody tr').forEach(function (tr, i) {
+    tr.classList.toggle('on', !!focus && focus.kind === 'overflow' && focus.id === i);
+  });
+}
+function buildLeft() {
+  var cl = document.getElementById('cardList');
+  cards.forEach(function (c) {
+    var li = document.createElement('li');
+    li.textContent = c.id + '（' + c.name + '）';
+    li.setAttribute('data-kind', 'card');
+    li.setAttribute('data-id', c.id);
+    li.onclick = function () { setFocus('card', c.id); };
+    cl.appendChild(li);
+  });
+  var pl = document.getElementById('poolList');
+  pools.forEach(function (p) {
+    var li = document.createElement('li');
+    li.textContent = p.id + '（' + p.name + '）';
+    li.setAttribute('data-kind', 'pool');
+    li.setAttribute('data-id', p.id);
+    li.onclick = function () { setFocus('pool', p.id); };
+    pl.appendChild(li);
+  });
+  var ql = document.getElementById('pityList');
+  pities.forEach(function (p) {
+    var li = document.createElement('li');
+    li.textContent = p.name;
+    li.setAttribute('data-kind', 'pity');
+    li.setAttribute('data-id', p.name);
+    li.onclick = function () { setFocus('pity', p.name); };
+    ql.appendChild(li);
+  });
+  var ob = document.getElementById('overflowBody');
+  overflows.forEach(function (r, i) {
+    var tr = document.createElement('tr');
+    tr.innerHTML = '<td>' + r.card + '</td><td>' + r.band + '</td><td>' + r.to + '</td>';
+    tr.onclick = function () { setFocus('overflow', i); };
+    ob.appendChild(tr);
+  });
+}
+buildLeft();
+render();
+</script>
+</body>
+</html>

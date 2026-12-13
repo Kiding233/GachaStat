@@ -1,0 +1,98 @@
+% 读集与边缘族 v1：族是乘积，分量由投影取得；目标读的是极小读集对应的分量。
+% 不用虚线框：族 = ∏_{H⊆M} Δ(Y_H)，分量 = pr_H，H 是投影的指标。
+% 风格与 主轴-总图-v18 一致：sp 空间节点 / el 元素节点 / dd 双箭头（投影与组装）/
+% mem 灰点（∈）/ arr 黑粗（空间层映射）/ earr 蓝细（元素层映射）/ reads 红点（读依赖）。
+\documentclass[tikz,border=18pt]{standalone}
+\usepackage{ctex}
+\usepackage{amsmath,amssymb}
+\usetikzlibrary{positioning,arrows.meta,calc,backgrounds}
+
+\begin{document}
+\begin{tikzpicture}[
+  >={Stealth[length=2.2mm]},
+  sp/.style={draw,rounded corners=2pt,fill=gray!4,minimum width=1.5cm,minimum height=0.62cm,font=\tiny},
+  el/.style={draw,rounded corners=1pt,fill=white,minimum width=1.5cm,minimum height=0.62cm,font=\tiny},
+  lab/.style={font=\scriptsize,inner sep=1pt,fill=white},
+  arr/.style={->,thick},
+  dd/.style={<->,thick},
+  earr/.style={->,thin,blue!70},
+  mem/.style={dotted,gray!75,thick},
+  dline/.style={dashed,gray!55,thick},
+  reads/.style={->,dotted,red!70,thick},
+]
+
+% ===== 第 0 列：全维特征分布 =====
+\node[sp] (DY) at (-10,16) {$\Delta(\mathcal Y)$};
+\node[el] (Q)  at (-10,7)  {$Q$};
+
+% ===== 第 1 列：边缘族与其分量 =====
+\node[sp] (FAM) at (0,16)   {$\prod_{H\subseteq\mathrm M}\Delta(\mathcal Y_H)$};
+\node[sp] (DH1) at (0,13.2) {$\Delta(\mathcal Y_{H_1})$};
+\node[sp] (DH2) at (0,11.4) {$\Delta(\mathcal Y_{H_2})$};
+\node[sp] (DH3) at (0,9.6)  {$\Delta(\mathcal Y_{H_3})$};
+\node[el] (QF)  at (0,7)    {$Q^{\mathcal P(\mathrm M)}$};
+\node[el] (Q1)  at (0,4.2)  {$Q_{H_1}$};
+\node[el] (Q2)  at (0,2.4)  {$Q_{H_2}$};
+\node[el] (Q3)  at (0,0.6)  {$Q_{H_3}$};
+
+% ===== 第 2 列：目标 =====
+\node[sp] (Z1) at (15,13.2) {$Z_{k_1}$};
+\node[sp] (Z2) at (15,11.4) {$Z_{k_2}$};
+\node[sp] (Z3) at (15,9.6)  {$Z_{k_3}$};
+\node[el] (T1) at (15,4.2)  {$\tau_{k_1}$};
+\node[el] (T2) at (15,2.4)  {$\tau_{k_2}$};
+\node[el] (T3) at (15,0.6)  {$\tau_{k_3}$};
+
+% ===== 边缘化：全维 -> 边缘族 =====
+\draw[arr]  (DY.east) -- node[lab,above]{$\mathrm{mrg}$} (FAM.west);
+\draw[earr] (Q.east)  -- node[lab,above]{$\mathrm{mrg}$} (QF.west);
+
+% ===== 投影：族 -> 分量（束，位似）=====
+\draw[dd] (FAM.east) .. controls ($(FAM.east)+(0.7,-0.595)$) and ($(DH1.east)+(1.31,0)$) .. (DH1.east);
+\draw[dd] (FAM.east) .. controls ($(FAM.east)+(1.15,-0.9775)$) and ($(DH2.east)+(2.16,0)$) .. (DH2.east);
+\draw[dd] (FAM.east) .. controls ($(FAM.east)+(1.6,-1.36)$) and ($(DH3.east)+(3.0,0)$) .. (DH3.east);
+\node[lab] at (2.9,14.25) {$\mathrm{pr}_H$};
+
+% ===== 组装：分量 -> 族 =====
+\draw[dd] (Q1.east) .. controls ($(Q1.east)+(1.31,0)$) and ($(QF.east)+(0.7,-0.595)$) .. (QF.east);
+\draw[dd] (Q2.east) .. controls ($(Q2.east)+(2.16,0)$) and ($(QF.east)+(1.15,-0.9775)$) .. (QF.east);
+\draw[dd] (Q3.east) .. controls ($(Q3.east)+(3.0,0)$) and ($(QF.east)+(1.6,-1.36)$) .. (QF.east);
+
+% ===== ∈（置于背景层，与 v18 一致）=====
+\begin{scope}[on background layer]
+\draw[mem] (DY.east) .. controls (-3.75,14) and (-3.75,9) ..
+  node[lab,pos=0.5]{$\in$} (Q.east);
+\draw[mem] (FAM.east) .. controls (6.25,14) and (6.25,9) ..
+  node[lab,pos=0.5]{$\in$} (QF.east);
+\draw[mem] (DH1.east) .. controls (5,12.4) and (5,5.0) ..
+  node[lab,pos=0.5]{$\in$} (Q1.east);
+\draw[mem] (DH2.east) .. controls (5,10.6) and (5,3.2) ..
+  node[lab,pos=0.5]{$\in$} (Q2.east);
+\draw[mem] (DH3.east) .. controls (5,8.8) and (5,1.4) ..
+  node[lab,pos=0.5]{$\in$} (Q3.east);
+\draw[mem] (Z1.east) .. controls (20,12.4) and (20,5.0) ..
+  node[lab,pos=0.5]{$\in$} (T1.east);
+\draw[mem] (Z2.east) .. controls (20,10.6) and (20,3.2) ..
+  node[lab,pos=0.5]{$\in$} (T2.east);
+\draw[mem] (Z3.east) .. controls (20,8.8) and (20,1.4) ..
+  node[lab,pos=0.5]{$\in$} (T3.east);
+\end{scope}
+
+% ===== 极小读集：分量 -> 目标 =====
+\draw[reads] (Q1.east) -- (T1.west);
+\draw[reads] (Q2.east) -- (T1.west);
+\draw[reads] (Q2.east) -- (T2.west);
+\draw[reads] (Q3.east) -- (T2.west);
+\draw[reads] (Q1.east) -- (T3.west);
+\draw[reads] (Q3.east) -- (T3.west);
+
+% ===== 注记 =====
+\node[lab,anchor=north west,align=left] at (-11,-3.4)
+  {读集与边缘族 v1：族写成乘积 $\prod_{H\subseteq\mathrm M}\Delta(\mathcal Y_H)$，其元素 $Q^{\mathcal P(\mathrm M)}=(Q_H)_{H\subseteq\mathrm M}$；\\
+   分量由投影 $\mathrm{pr}_H$ 取得，$H$ 是投影的指标，也就是读集，因此不需要额外的框；\\
+   红点线是目标的极小读集：$\tau_{k_1}$ 读 $Q_{H_1},Q_{H_2}$，$\tau_{k_2}$ 读 $Q_{H_2},Q_{H_3}$，$\tau_{k_3}$ 读 $Q_{H_1},Q_{H_3}$；\\
+   示例取 $H_1=\{m_1,m_2\}$，$H_2=\{m_2,m_3\}$，$H_3=\mathrm M$；读集向上封闭，图中只画极小元；\\
+   $T_k$ 的定义域是 $\Delta(\mathcal Y)$，读集说明它经读集上的投影分解，图中不画这条分解。};
+
+\end{tikzpicture}
+\end{document}

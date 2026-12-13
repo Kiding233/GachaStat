@@ -17,6 +17,7 @@ from ..paths import get_user_data_dir
 ANALYSIS_CATEGORIES = {
     '总体广义出率分析': [
         ('gdr_dist', 'GDR分布'),
+        ('joint_gdr', 'GDR联合分布'),
         ('gdr_statistics', 'GDR指标统计'),
         ('correlation', 'GDR指标相关性'),
     ],
@@ -46,7 +47,7 @@ ANALYSIS_CATEGORIES = {
 }
 
 
-_EXPANDABLE_KEYS = {'gdr_dist', 'risk_worst_case', 'risk_best_case', 'conditional_dist', 'transition_analysis', 'cumulative_by_banner', 'success_rate'}
+_EXPANDABLE_KEYS = {'gdr_dist', 'joint_gdr', 'risk_worst_case', 'risk_best_case', 'conditional_dist', 'transition_analysis', 'cumulative_by_banner', 'success_rate'}
 
 # 渲染顺序：按 ANALYSIS_CATEGORIES 中定义的出现顺序排列图表
 _CHART_DISPLAY_ORDER: dict[str, int] = {}
@@ -147,7 +148,7 @@ class AnalysisWorker(QThread):
     progress = pyqtSignal(str, int)
     error = pyqtSignal(str)
 
-    def __init__(self, results, ctx, pool_end_times, selected, alpha, output_dir, store=None, success_criteria='all_targets', cond_gdr='抽出全部目标卡', target_gdr='资源剩余', cond_threshold=0.5, primary_gdr='简单目标达成率', best_primary_gdr='简单目标达成率', gdr_dist_selections=None, cumulative_by_pool_selections=None, worst_case_cond_selections=None, best_case_cond_selections=None, draw_sequences=None, heatmap_data=None, cumulative_snapshots=None, transition_flags=None, use_draw_units=False, cost_per_draw=160, no_draw_resource=None, no_draw_resources=None, no_draw_pool_resources=None, pool_names=None, success_rate_gdr=None, success_rate_scope='overall', success_rate_threshold=1.0, success_rate_conf=0.95, success_rate_pool_idx=0):
+    def __init__(self, results, ctx, pool_end_times, selected, alpha, output_dir, store=None, success_criteria='all_targets', cond_gdr='抽出全部目标卡', target_gdr='资源剩余', cond_threshold=0.5, primary_gdr='简单目标达成率', best_primary_gdr='简单目标达成率', gdr_dist_selections=None, joint_gdr_keys=None, joint_gdr_density=True, joint_gdr_marginals=False, cumulative_by_pool_selections=None, worst_case_cond_selections=None, best_case_cond_selections=None, draw_sequences=None, heatmap_data=None, cumulative_snapshots=None, transition_flags=None, use_draw_units=False, cost_per_draw=160, no_draw_resource=None, no_draw_resources=None, no_draw_pool_resources=None, pool_names=None, success_rate_gdr=None, success_rate_scope='overall', success_rate_threshold=1.0, success_rate_conf=0.95, success_rate_pool_idx=0):
         super().__init__()
         self._store = store
         self.results = results
@@ -163,6 +164,9 @@ class AnalysisWorker(QThread):
         self.primary_gdr = primary_gdr
         self.best_primary_gdr = best_primary_gdr
         self.gdr_dist_selections = gdr_dist_selections or {}
+        self.joint_gdr_keys = tuple(joint_gdr_keys or ())
+        self.joint_gdr_density = bool(joint_gdr_density)
+        self.joint_gdr_marginals = bool(joint_gdr_marginals)
         self.cumulative_by_pool_selections = cumulative_by_pool_selections or set()
         self.worst_case_cond_selections = worst_case_cond_selections or set()
         self.best_case_cond_selections = best_case_cond_selections or set()
@@ -203,9 +207,9 @@ class AnalysisWorker(QThread):
         from gacha_simulator.visualization.chart_spec import (
             ChartSpec, ChartAnnotation,
             HistogramData, HistogramOverlay, CDFData, RidgeData,
-            ScatterData, ScatterTrace, BarData, HeatmapData, Waterfall3DData,
+            ScatterData, Scatter3DData, ScatterTrace, BarData, HeatmapData, Waterfall3DData,
+            TableData,
         )
-
         def _strip_pid(pid: str) -> str:
             """返回池子显示名：优先配置中文名，fallback 为原始 ID。"""
             return self.pool_names.get(pid, pid)
@@ -215,7 +219,7 @@ class AnalysisWorker(QThread):
         aggregate_data = self.results
         alpha = self.alpha
 
-        from gacha_simulator.core.gdr import make_gdr_calculator, compute_gdr_from_cumulative, get_expanded_gdr_entries, resolve_gdr_definition, is_resource_gdr, parse_gdr_key
+        from gacha_simulator.core.gdr import make_gdr_calculator, compute_gdr_result_from_cumulative, get_expanded_gdr_entries, resolve_gdr_definition, is_resource_gdr, parse_gdr_key, ReachabilityIndex
         from gacha_simulator.core.gdr_binning import compute_bins
         from gacha_simulator.core.distribution import EmpiricalDistribution, JointSamples
         from gacha_simulator.core.per_pool_analysis import (
@@ -225,6 +229,7 @@ class AnalysisWorker(QThread):
         ANALYSIS_STEPS = [
             ('_prepare_gdr_dists', '计算GDR分布'),
             ('gdr_dist', 'GDR分布'),
+            ('joint_gdr', 'GDR联合分布'),
             ('risk_var_cvar', 'VaR/CVaR分析'),
             ('risk_worst_case', '最差情形分析'),
             ('risk_best_case', '最好情形分析'),
@@ -264,6 +269,9 @@ class AnalysisWorker(QThread):
 
         target_specs = ctx.target_specs if ctx else {}
         ssr_ids = ctx.ssr_ids if ctx else set()
+        weapon_character_map = (
+            getattr(ctx, 'weapon_character_map', None) if ctx else None
+        )
         _gdr_entries = get_expanded_gdr_entries(
             self._store.resource_defs if self._store else None
         )
@@ -277,13 +285,20 @@ class AnalysisWorker(QThread):
         }
 
         gdr_dists = {}
+        undefined_gdrs = {}
         if any(s[0] == '_prepare_gdr_dists' for s in active_steps):
             self._emit('计算GDR分布 (0/1)...', 0)
             for gdr_key, display, lower_is_better, _thr in _gdr_entries:
                 try:
-                    checker = make_gdr_calculator(self._store, target_specs, gdr_key, ssr_ids=ssr_ids)
-                    values = [checker.compute_gdr(agg) for agg in aggregate_data]
-                    gdr_dists[gdr_key] = EmpiricalDistribution(values)
+                    checker = make_gdr_calculator(
+                        self._store, target_specs, gdr_key, ssr_ids=ssr_ids,
+                        weapon_character_map=weapon_character_map,
+                    )
+                    batch = checker.compute_batch_result(aggregate_data)
+                    if not batch.defined:
+                        undefined_gdrs[gdr_key] = batch
+                        continue
+                    gdr_dists[gdr_key] = EmpiricalDistribution(list(batch.values))
                 except Exception:
                     pass
             step_done('GDR分布计算完成')
@@ -301,6 +316,23 @@ class AnalysisWorker(QThread):
             self._emit('生成GDR分布...', int(completed / total_steps * 100))
             for metric_name, chart_types in self.gdr_dist_selections.items():
                 metric_key = _display_to_key.get(metric_name, metric_name)
+                _batch = undefined_gdrs.get(metric_key)
+                if _batch is not None:
+                    charts[f'gdr_undefined_{metric_key}'] = ChartSpec(
+                        chart_type="table",
+                        data=TableData(
+                            headers=["项目", "值"],
+                            rows=[
+                                ["指标", metric_name],
+                                ["状态", "标量分布不可用"],
+                                ["未定义样本", f"{_batch.n_undefined} / {_batch.n_total}"],
+                                ["原因", "；".join(dict.fromkeys(_batch.reasons)) or _batch.reason],
+                                ["建议", "改用联合 GDR 选择两个或三个始终有定义的指标"],
+                            ],
+                        ),
+                        title=f'{metric_name} 未定义',
+                    )
+                    continue
                 dist = gdr_dists.get(metric_key)
                 if not dist or dist.n == 0:
                     continue
@@ -328,7 +360,7 @@ class AnalysisWorker(QThread):
                         metric_key, samples_arr,
                         target_specs=target_specs,
                         cost_per_draw=self.cost_per_draw if is_resource_gdr(metric_key) else None,
-                        use_draw_units=self.use_draw_units and is_resource_gdr(metric_key),
+                        use_draw_units=False,
                     )
                     _title = f'{metric_name}{_unit_suffix} 分布'
                     if bin_result.inf_label:
@@ -367,6 +399,94 @@ class AnalysisWorker(QThread):
                     charts[f'gdr_dist_{metric_name}_cdf'] = spec
             step_done('GDR分布')
 
+        if 'joint_gdr' in self.selected:
+            self._emit('生成GDR联合分布...', int(completed / total_steps * 100))
+            _joint_keys = tuple(self.joint_gdr_keys or ())
+            _joint_batch = None
+            _joint_error = ''
+            if len(_joint_keys) not in (2, 3) or len(set(_joint_keys)) != len(_joint_keys):
+                _joint_error = '需要选择 2 个或 3 个互不相同的 GDR'
+            else:
+                from gacha_simulator.core.joint_gdr import (
+                    JointGDRSpec, compute_joint_gdr_batch, estimate_joint_density,
+                )
+                _spec = JointGDRSpec(_joint_keys)
+                try:
+                    _calcs = [
+                        make_gdr_calculator(
+                            self._store, target_specs, _k, ssr_ids=ssr_ids,
+                            weapon_character_map=weapon_character_map,
+                        )
+                        for _k in _joint_keys
+                    ]
+                    _joint_batch = compute_joint_gdr_batch(aggregate_data, _spec, _calcs)
+                except Exception as exc:
+                    _joint_error = f'GDR 计算器构造失败：{exc}'
+
+            if _joint_batch is not None and _joint_batch.defined:
+                _arr = np.asarray(_joint_batch.samples, dtype=float)
+                _labels = [_key_to_display.get(_k, _k) for _k in _joint_keys]
+                for _idx, _k in enumerate(_joint_keys):
+                    if self.use_draw_units and self.cost_per_draw > 0 and is_resource_gdr(_k):
+                        _arr[:, _idx] = _arr[:, _idx] / self.cost_per_draw
+                        _labels[_idx] = f'{_labels[_idx]} (抽)'
+                if len(_joint_keys) == 2:
+                    charts['joint_gdr'] = ChartSpec(
+                        chart_type="scatter",
+                        data=ScatterData(x=_arr[:, 0], y=_arr[:, 1], mode="markers"),
+                        title=f'GDR联合分布：{_labels[0]} vs {_labels[1]}',
+                        xlabel=_labels[0], ylabel=_labels[1],
+                    )
+                else:
+                    _density = (
+                        estimate_joint_density(_arr, bins=20)
+                        if self.joint_gdr_density else None
+                    )
+                    charts['joint_gdr'] = ChartSpec(
+                        chart_type="scatter3d",
+                        data=Scatter3DData(
+                            x=_arr[:, 0], y=_arr[:, 1], z=_arr[:, 2], mode="markers",
+                            color_values=_density,
+                            colorbar_title=("样本密度" if _density is not None else ""),
+                        ),
+                        title=(
+                            f'GDR联合分布：{_labels[0]} vs {_labels[1]} vs {_labels[2]}'
+                        ),
+                        xlabel=_labels[0], ylabel=_labels[1],
+                        layout_hints={"zlabel": _labels[2]},
+                    )
+                if self.joint_gdr_marginals:
+                    for _axis, _label, _col in zip(
+                        ('x', 'y', 'z')[:len(_joint_keys)], _labels, range(len(_joint_keys)),
+                    ):
+                        charts[f'joint_gdr_{_axis}_hist'] = ChartSpec(
+                            chart_type="histogram",
+                            data=HistogramData(
+                                samples=_arr[:, _col], mean_line=True,
+                            ),
+                            title=f'{_label} 边际分布',
+                            xlabel=_label, ylabel='频数',
+                        )
+            else:
+                _rows = [
+                    ["状态", "联合 GDR 不可用"],
+                    ["未定义样本", (
+                        f"{_joint_batch.n_undefined} / {_joint_batch.n_total}"
+                        if _joint_batch is not None else '未知'
+                    )],
+                    ["原因", (
+                        "；".join(dict.fromkeys(_joint_batch.reasons)) or _joint_batch.reason
+                        if _joint_batch is not None else _joint_error
+                    )],
+                    ["建议", "改选两个或三个始终有定义的 GDR"],
+                ]
+                charts['joint_gdr'] = ChartSpec(
+                    chart_type="table",
+                    data=TableData(headers=["项目", "值"], rows=_rows),
+                    title='GDR联合分布',
+                )
+            step_done('GDR联合分布')
+
         if 'risk_var_cvar' in self.selected:
             self._emit('生成VaR/CVaR分析...', int(completed / total_steps * 100))
             rows = []
@@ -401,6 +521,22 @@ class AnalysisWorker(QThread):
                     data=TableData(headers=headers, rows=table_rows),
                     title='GDR 风险指标 (VaR/CVaR)',
                 )
+            if undefined_gdrs:
+                _rows = []
+                for _k, _b in undefined_gdrs.items():
+                    _rows.append([
+                        _key_to_display.get(_k, _k),
+                        f"{_b.n_undefined} / {_b.n_total}",
+                        "；".join(dict.fromkeys(_b.reasons)) or _b.reason,
+                    ])
+                charts['risk_var_cvar_undefined'] = ChartSpec(
+                    chart_type="table",
+                    data=TableData(
+                        headers=["GDR", "未定义样本", "原因"],
+                        rows=_rows,
+                    ),
+                    title='未参与风险表的 GDR',
+                )
             step_done('VaR/CVaR分析')
 
         if 'risk_worst_case' in self.selected:
@@ -410,6 +546,22 @@ class AnalysisWorker(QThread):
             primary_dist = gdr_dists.get(primary_key)
             primary_defn = resolve_gdr_definition(primary_key)
             primary_lib = primary_defn.lower_is_better if primary_defn else False
+            if not primary_dist or primary_dist.n == 0:
+                _b = undefined_gdrs.get(primary_key)
+                charts['risk_worst_case'] = ChartSpec(
+                    chart_type="table",
+                    data=TableData(
+                        headers=["项目", "值"],
+                        rows=[
+                            ["状态", "不可用"],
+                            ["指标", primary_name],
+                            ["未定义样本", f"{_b.n_undefined} / {_b.n_total}" if _b else "未知"],
+                            ["原因", ("；".join(dict.fromkeys(_b.reasons)) or _b.reason) if _b else "无数据"],
+                            ["建议", "改用联合 GDR 选择两个或三个始终有定义的指标"],
+                        ],
+                    ),
+                    title='最差情形分析',
+                )
             if primary_dist and primary_dist.n > 0:
                 from gacha_simulator.core.distribution import JointSamples
                 if primary_lib:
@@ -461,9 +613,20 @@ class AnalysisWorker(QThread):
                         data=TableData(headers=headers, rows=table_rows),
                         title=f'各GDR在 {primary_name} 条件分布下的统计量',
                     )
+                if undefined_gdrs:
+                    _rows = []
+                    for _k, _b in undefined_gdrs.items():
+                        _rows.append([_key_to_display.get(_k, _k),
+                                      f"{_b.n_undefined} / {_b.n_total}",
+                                      "；".join(dict.fromkeys(_b.reasons)) or _b.reason])
+                    charts['risk_worst_case_undefined'] = ChartSpec(
+                        chart_type="table",
+                        data=TableData(headers=["GDR", "未定义样本", "原因"], rows=_rows),
+                        title='未参与最差情形表的 GDR',
+                    )
 
                 # 主概览图: 直方图 + 尾部叠加
-                _wc_use_du = self.use_draw_units and is_resource_gdr(primary_key)
+                _wc_use_du = False  # 样本已在 gdr_dists 阶段换算为抽数
                 _wc_bins = compute_bins(primary_key, np.array(primary_dist.samples),
                                         target_specs=target_specs,
                                         cost_per_draw=self.cost_per_draw if is_resource_gdr(primary_key) else None,
@@ -511,7 +674,7 @@ class AnalysisWorker(QThread):
                     cond = joint.conditional_second(lambda f: f >= var_val) if primary_lib else joint.conditional_second(lambda f: f <= var_val)
                     if cond.n < 2:
                         continue
-                    _wc2_use_du = self.use_draw_units and is_resource_gdr(name)
+                    _wc2_use_du = False  # 样本已换算
                     _wc_bins2 = compute_bins(name, np.array(dist.samples),
                                              target_specs=target_specs,
                                              cost_per_draw=self.cost_per_draw if is_resource_gdr(name) else None,
@@ -545,6 +708,22 @@ class AnalysisWorker(QThread):
             primary_dist = gdr_dists.get(primary_key)
             primary_defn_best = resolve_gdr_definition(primary_key)
             primary_lib_best = primary_defn_best.lower_is_better if primary_defn_best else False
+            if not primary_dist or primary_dist.n == 0:
+                _b = undefined_gdrs.get(primary_key)
+                charts['risk_best_case'] = ChartSpec(
+                    chart_type="table",
+                    data=TableData(
+                        headers=["项目", "值"],
+                        rows=[
+                            ["状态", "不可用"],
+                            ["指标", primary_name],
+                            ["未定义样本", f"{_b.n_undefined} / {_b.n_total}" if _b else "未知"],
+                            ["原因", ("；".join(dict.fromkeys(_b.reasons)) or _b.reason) if _b else "无数据"],
+                            ["建议", "改用联合 GDR 选择两个或三个始终有定义的指标"],
+                        ],
+                    ),
+                    title='最好情形分析',
+                )
             if primary_dist and primary_dist.n > 0:
                 from gacha_simulator.core.distribution import JointSamples
                 if primary_lib_best:
@@ -597,9 +776,20 @@ class AnalysisWorker(QThread):
                         data=TableData(headers=headers, rows=table_rows),
                         title=f'各GDR在 {best_primary_name} 条件分布下的统计量',
                     )
+                if undefined_gdrs:
+                    _rows = []
+                    for _k, _b in undefined_gdrs.items():
+                        _rows.append([_key_to_display.get(_k, _k),
+                                      f"{_b.n_undefined} / {_b.n_total}",
+                                      "；".join(dict.fromkeys(_b.reasons)) or _b.reason])
+                    charts['risk_best_case_undefined'] = ChartSpec(
+                        chart_type="table",
+                        data=TableData(headers=["GDR", "未定义样本", "原因"], rows=_rows),
+                        title='未参与最好情形表的 GDR',
+                    )
 
                 # 主概览图: 直方图 + 顶部叠加
-                _bc_use_du = self.use_draw_units and is_resource_gdr(primary_key)
+                _bc_use_du = False  # 样本已在 gdr_dists 阶段换算为抽数
                 _bc_bins = compute_bins(primary_key, np.array(primary_dist.samples),
                                         target_specs=target_specs,
                                         cost_per_draw=self.cost_per_draw if is_resource_gdr(primary_key) else None,
@@ -648,7 +838,7 @@ class AnalysisWorker(QThread):
                     cond = joint.conditional_second(bc_cond_filter2)
                     if cond.n < 2:
                         continue
-                    _bc2_use_du = self.use_draw_units and is_resource_gdr(name)
+                    _bc2_use_du = False  # 样本已换算
                     _bc_bins2 = compute_bins(name, np.array(dist.samples),
                                              target_specs=target_specs,
                                              cost_per_draw=self.cost_per_draw if is_resource_gdr(name) else None,
@@ -683,10 +873,41 @@ class AnalysisWorker(QThread):
             cond_key = _gdr_key_by_name_cond.get(cond_name)
             target_key = _gdr_key_by_name_cond.get(target_name)
             if cond_key and target_key:
-                cond_checker = make_gdr_calculator(self._store, target_specs, cond_key, ssr_ids=ssr_ids)
-                target_checker = make_gdr_calculator(self._store, target_specs, target_key, ssr_ids=ssr_ids)
-                cond_values = [cond_checker.compute_gdr(agg) for agg in aggregate_data]
-                target_values = [target_checker.compute_gdr(agg) for agg in aggregate_data]
+                cond_checker = make_gdr_calculator(
+                    self._store, target_specs, cond_key, ssr_ids=ssr_ids,
+                    weapon_character_map=weapon_character_map,
+                )
+                target_checker = make_gdr_calculator(
+                    self._store, target_specs, target_key, ssr_ids=ssr_ids,
+                    weapon_character_map=weapon_character_map,
+                )
+                cond_batch = cond_checker.compute_batch_result(aggregate_data)
+                target_batch = target_checker.compute_batch_result(aggregate_data)
+                if not cond_batch.defined or not target_batch.defined:
+                    charts['conditional_dist'] = ChartSpec(
+                        chart_type="table",
+                        data=TableData(
+                            headers=["项目", "值"],
+                            rows=[
+                                ["状态", "不可用"],
+                                ["条件指标未定义", (
+                                    f"{cond_batch.n_undefined} / {cond_batch.n_total}"
+                                    if not cond_batch.defined else "0"
+                                )],
+                                ["目标指标未定义", (
+                                    f"{target_batch.n_undefined} / {target_batch.n_total}"
+                                    if not target_batch.defined else "0"
+                                )],
+                                ["建议", "改用联合 GDR 选择两个或三个始终有定义的指标"],
+                            ],
+                        ),
+                        title='条件分布',
+                    )
+                    cond_values = []
+                    target_values = []
+                else:
+                    cond_values = list(cond_batch.values)
+                    target_values = list(target_batch.values)
                 _target_unit_suffix = ''
                 if is_resource_gdr(target_key) and self.use_draw_units and self.cost_per_draw > 0:
                     target_values = [v / self.cost_per_draw for v in target_values]
@@ -723,7 +944,7 @@ class AnalysisWorker(QThread):
                             title=f'{cond_gdr_name} 条件下 {target_gdr_name} 的分布统计量',
                         )
 
-                    _cond_use_du = self.use_draw_units and is_resource_gdr(target_key)
+                    _cond_use_du = False  # target_values 已换算
                     _cond_bins = compute_bins(target_key, np.array(all_target.samples),
                                               target_specs=target_specs,
                                               cost_per_draw=self.cost_per_draw if is_resource_gdr(target_key) else None,
@@ -746,10 +967,11 @@ class AnalysisWorker(QThread):
                         _ref = self.no_draw_resources.get(_rid, self.no_draw_resource)
                         if _ref is not None and self.use_draw_units and self.cost_per_draw > 0:
                             _ref = _ref / self.cost_per_draw
-                        cond_anns.append(ChartAnnotation(
-                            type="vline", value=_ref, color="green", dash="dash",
-                            text=f'不抽卡基线: {_ref:.1f}',
-                        ))
+                        if _ref is not None:
+                            cond_anns.append(ChartAnnotation(
+                                type="vline", value=_ref, color="green", dash="dash",
+                                text=f'不抽卡基线: {_ref:.1f}',
+                            ))
                     charts['conditional_dist_chart'] = ChartSpec(
                         chart_type="histogram",
                         data=HistogramData(
@@ -1094,27 +1316,51 @@ class AnalysisWorker(QThread):
                 pool_ids = sorted(self.cumulative_snapshots.keys())
                 short_ids = [_strip_pid(pid) for pid in pool_ids]
                 _gdr_key_by_name = _display_to_key
+                _reachability_index = ReachabilityIndex.from_store(self._store)
                 for metric_name in self.cumulative_by_pool_selections:
                     metric_key = _gdr_key_by_name.get(metric_name)
                     if metric_key is None:
                         continue
 
                     pool_dists = []
+                    undefined_pools = []
                     for pid in pool_ids:
                         raw = []
+                        snap_reasons = []
                         for snap in self.cumulative_snapshots.get(pid, []):
                             try:
-                                v = compute_gdr_from_cumulative(
+                                result = compute_gdr_result_from_cumulative(
                                     snap, target_specs, metric_key, ssr_ids=ssr_ids,
+                                    weapon_character_map=weapon_character_map,
                                     desire_weights=self._store.desire_weights if self._store else None,
                                     miss_cost_weights=self._store.miss_cost_weights if self._store else None,
                                     card_value_weights=self._store.card_value_weights if self._store else None,
                                     store=self._store,
+                                    reachability_index=_reachability_index,
                                 )
-                                raw.append(float(v))
-                            except Exception:
-                                pass
+                                if not result.defined:
+                                    snap_reasons.append(result.reason)
+                                    continue
+                                raw.append(float(result.value))
+                            except Exception as exc:
+                                snap_reasons.append(str(exc))
+                        if snap_reasons:
+                            undefined_pools.append((pid, snap_reasons))
+                            raw = []
                         pool_dists.append(raw)
+                    if undefined_pools:
+                        _rows = [
+                            [_strip_pid(pid), '；'.join(dict.fromkeys(reasons))]
+                            for pid, reasons in undefined_pools
+                        ]
+                        charts[f'cumulative_by_banner_undefined_{metric_name}'] = ChartSpec(
+                            chart_type="table",
+                            data=TableData(
+                                headers=["池子", "未定义原因"],
+                                rows=_rows,
+                            ),
+                            title=f'{metric_name} 未定义的池子',
+                        )
 
                     # 防御全空快照（所有池 snaps 均为 []）
                     # 旧代码通过 if not cum_data: 安全退出；新代码 if not self.cumulative_snapshots
@@ -1157,7 +1403,7 @@ class AnalysisWorker(QThread):
 
                     # 合并全部池子样本后统一判定分箱——山脊线图各组共享 bin_edges
                     _all_ridge_vals = np.concatenate(list(ridge_series.values()))
-                    _use_du = self.use_draw_units and is_resource_gdr(metric_key)
+                    _use_du = False  # pool_dists 已换算
                     _ridge_bins = compute_bins(
                         metric_key, _all_ridge_vals,
                         target_specs=target_specs,
@@ -1228,6 +1474,22 @@ class AnalysisWorker(QThread):
                     ),
                     title='GDR指标相关性',
                 )
+            if undefined_gdrs:
+                _rows = []
+                for _k, _b in undefined_gdrs.items():
+                    _rows.append([
+                        _key_to_display.get(_k, _k),
+                        f"{_b.n_undefined} / {_b.n_total}",
+                        "；".join(dict.fromkeys(_b.reasons)) or _b.reason,
+                    ])
+                charts['correlation_undefined'] = ChartSpec(
+                    chart_type="table",
+                    data=TableData(
+                        headers=["GDR", "未定义样本", "原因"],
+                        rows=_rows,
+                    ),
+                    title='未参与相关矩阵的 GDR',
+                )
             step_done('相关性分析')
 
         # P43: 成功率分析
@@ -1239,8 +1501,11 @@ class AnalysisWorker(QThread):
             pool_idx = self.success_rate_pool_idx
             conf_level = self.success_rate_conf
 
-            calc = make_gdr_calculator(self._store, target_specs, gdr_key,
-                                       gdr_threshold=threshold)
+            calc = make_gdr_calculator(
+                self._store, target_specs, gdr_key,
+                gdr_threshold=threshold, ssr_ids=ssr_ids,
+                weapon_character_map=weapon_character_map,
+            )
             ok = False
 
             if scope == 'single_pool' and is_resource_gdr(gdr_key):
@@ -1259,8 +1524,29 @@ class AnalysisWorker(QThread):
                     title='成功率分析',
                 )
             elif scope == "overall":
-                success_flags = [calc.is_success(r) for r in self.results]
-                ok = True
+                success_batch = calc.check_batch_result(self.results)
+                if not success_batch.defined:
+                    charts['success_rate'] = ChartSpec(
+                        chart_type="table",
+                        data=TableData(
+                            headers=["项目", "值"],
+                            rows=[
+                                ["状态", "不可用"],
+                                ["未定义样本", f"{success_batch.n_undefined} / {success_batch.n_total}"],
+                                ["原因", success_batch.reason],
+                                ["建议", "改用联合 GDR 选择两个或三个始终有定义的指标"],
+                            ],
+                        ),
+                        title='成功率分析',
+                    )
+                    ok = False
+                    success_flags = []
+                else:
+                    success_flags = (
+                        [True] * success_batch.n_success
+                        + [False] * (success_batch.n_total - success_batch.n_success)
+                    )
+                    ok = True
             else:
                 cumulative_snapshots = self.cumulative_snapshots
                 if self.pool_end_times:
@@ -1290,23 +1576,49 @@ class AnalysisWorker(QThread):
                 else:
                     from gacha_simulator.core.per_pool_analysis import (
                         compute_transition_flags_from_gdr)
-                    all_flags = compute_transition_flags_from_gdr(
-                        cumulative_snapshots, pool_ids_ordered,
-                        target_specs, gdr_key=gdr_key, threshold=threshold,
-                        scope=scope, aggregates=self.results,
-                        ssr_ids=ssr_ids,
-                        desire_weights=self._store.desire_weights if self._store else None,
-                        miss_cost_weights=self._store.miss_cost_weights if self._store else None,
-                        card_value_weights=self._store.card_value_weights if self._store else None,
-                        bonus_events=[r.get('bonus_events', []) for r in self.results],   # P58（ISSUE-312）：per-sim 赠卡透传，draw-only 口径
-                    )
-                    success_flags = [flags[pool_idx] for flags in all_flags]
-                    ok = True
+                    try:
+                        all_flags = compute_transition_flags_from_gdr(
+                            cumulative_snapshots, pool_ids_ordered,
+                            target_specs, gdr_key=gdr_key, threshold=threshold,
+                            scope=scope, aggregates=self.results,
+                            ssr_ids=ssr_ids, store=self._store,
+                            weapon_character_map=weapon_character_map,
+                            desire_weights=self._store.desire_weights if self._store else None,
+                            miss_cost_weights=self._store.miss_cost_weights if self._store else None,
+                            card_value_weights=self._store.card_value_weights if self._store else None,
+                            bonus_events=[r.get('bonus_events', []) for r in self.results],   # P58（ISSUE-312）：per-sim 赠卡透传，draw-only 口径
+                        )
+                        success_flags = [flags[pool_idx] for flags in all_flags]
+                        ok = True
+                    except Exception as exc:
+                        charts['success_rate'] = ChartSpec(
+                            chart_type="table",
+                            data=TableData(
+                                headers=["项目", "值"],
+                                rows=[
+                                    ["状态", "不可用"],
+                                    ["原因", str(exc)],
+                                    ["建议", "改用联合 GDR 选择两个或三个始终有定义的指标"],
+                                ],
+                            ),
+                            title='成功率分析',
+                        )
+                        ok = False
 
+            if ok and not success_flags:
+                charts['success_rate'] = ChartSpec(
+                    chart_type="table",
+                    data=TableData(
+                        headers=["项目", "值"],
+                        rows=[["状态", "不可用"], ["原因", "没有可用于成功率分母的样本"]],
+                    ),
+                    title='成功率分析',
+                )
+                ok = False
             if ok:
                 success = sum(success_flags)
                 total = len(success_flags)
-                rate = success / total if total else 0.0
+                rate = success / total
 
                 from gacha_simulator.core.process_analysis import wilson_ci
                 ci_lower, ci_upper = wilson_ci(success, total, conf_level)
@@ -1365,16 +1677,32 @@ class AnalysisWorker(QThread):
                     gdr_key, scope, threshold = criteria_map.get(
                         self.success_criteria, ('all_targets', 'cumulative', 1.0)
                     )
-                    success_flags_per_sim = compute_transition_flags_from_gdr(
-                        self.cumulative_snapshots, pool_ids_ordered,
-                        target_specs, gdr_key=gdr_key, threshold=threshold,
-                        scope=scope, aggregates=self.results,
-                        ssr_ids=ssr_ids,
-                        desire_weights=self._store.desire_weights if self._store else None,
-                        miss_cost_weights=self._store.miss_cost_weights if self._store else None,
-                        card_value_weights=self._store.card_value_weights if self._store else None,
-                        bonus_events=[r.get('bonus_events', []) for r in self.results],   # P58（ISSUE-312）：per-sim 赠卡透传，draw-only 口径
-                    )
+                    try:
+                        success_flags_per_sim = compute_transition_flags_from_gdr(
+                            self.cumulative_snapshots, pool_ids_ordered,
+                            target_specs, gdr_key=gdr_key, threshold=threshold,
+                            scope=scope, aggregates=self.results,
+                            ssr_ids=ssr_ids, store=self._store,
+                            weapon_character_map=weapon_character_map,
+                            desire_weights=self._store.desire_weights if self._store else None,
+                            miss_cost_weights=self._store.miss_cost_weights if self._store else None,
+                            card_value_weights=self._store.card_value_weights if self._store else None,
+                            bonus_events=[r.get('bonus_events', []) for r in self.results],   # P58（ISSUE-312）：per-sim 赠卡透传，draw-only 口径
+                        )
+                    except Exception as exc:
+                        charts['transition_analysis'] = ChartSpec(
+                            chart_type="table",
+                            data=TableData(
+                                headers=["项目", "值"],
+                                rows=[
+                                    ["状态", "不可用"],
+                                    ["原因", str(exc)],
+                                    ["建议", "改用联合 GDR 选择两个或三个始终有定义的指标"],
+                                ],
+                            ),
+                            title='转变分析',
+                        )
+                        success_flags_per_sim = []
                 else:
                     self._emit('警告: 转变分析缺少数据——transition_flags 和 cumulative_snapshots 均为空',
                                int(completed / total_steps * 100))
@@ -1508,6 +1836,49 @@ class AnalysisPanel(QWidget):
                     if w.widget():
                         w.widget().deleteLater()
 
+    @staticmethod
+    def _resolve_joint_combo_index(combo, key):
+        """按完整键或 base key 查找下拉项；资源类优先 draw_resource。"""
+        if key is None:
+            return -1
+        idx = combo.findData(key)
+        if idx >= 0:
+            return idx
+        base = key.split(':', 1)[0] if ':' in key else key
+        fallback = -1
+        for i in range(combo.count()):
+            data = combo.itemData(i)
+            if not data:
+                continue
+            data_base = data.split(':', 1)[0] if ':' in data else data
+            if data_base != base:
+                continue
+            if data.endswith(':draw_resource'):
+                return i
+            if fallback < 0:
+                fallback = i
+        return fallback
+
+    @staticmethod
+    def _pick_alternative_joint_index(combo, forbidden_data):
+        """选一个与已选键不同的项；资源类优先 draw_resource。"""
+        forbidden_base = (
+            forbidden_data.split(':', 1)[0] if ':' in forbidden_data else forbidden_data
+        )
+        fallback = -1
+        for i in range(combo.count()):
+            data = combo.itemData(i)
+            if not data:
+                continue
+            data_base = data.split(':', 1)[0] if ':' in data else data
+            if data_base == forbidden_base:
+                continue
+            if data.endswith(':draw_resource'):
+                return i
+            if fallback < 0:
+                fallback = i
+        return fallback
+
     def _repopulate_gdr_combos(self):
         """重填所有 GDR 相关下拉框（primary/best/cond/target），保留用户之前的选择。"""
         combos = [
@@ -1552,6 +1923,45 @@ class AnalysisPanel(QWidget):
                 if idx >= 0:
                     combo.setCurrentIndex(idx)
             combo.blockSignals(False)
+
+        # 联合 GDR 的三个下拉：X/Y 必填，Z 可空
+        if hasattr(self, 'joint_gdr_x_combo'):
+            for combo, default_key, allow_empty in (
+                (self.joint_gdr_x_combo, 'target_achievement', False),
+                (self.joint_gdr_y_combo, 'resource_consumed', False),
+                (self.joint_gdr_z_combo, '', True),
+            ):
+                old_key = combo.currentData()
+                combo.blockSignals(True)
+                combo.clear()
+                for key, display, lower_is_better, thr in self._gdr_entries:
+                    display_text = ('(-)' + display) if lower_is_better else display
+                    combo.addItem(display_text, key)
+                if allow_empty:
+                    combo.addItem("（不选，二维）", "")
+                target_key = old_key if old_key is not None else default_key
+                idx = self._resolve_joint_combo_index(combo, target_key)
+                if idx < 0 and allow_empty:
+                    idx = combo.findData("")
+                if idx < 0:
+                    idx = 0
+                combo.setCurrentIndex(idx)
+                combo.blockSignals(False)
+
+            # 资源类 key 展开后，旧裸键可能解析到别的项；确保 X/Y 不重复。
+            _x_data = self.joint_gdr_x_combo.currentData()
+            _y_data = self.joint_gdr_y_combo.currentData()
+            if _y_data == _x_data:
+                _y_idx = self._pick_alternative_joint_index(self.joint_gdr_y_combo, _x_data)
+                if _y_idx >= 0:
+                    self.joint_gdr_y_combo.blockSignals(True)
+                    self.joint_gdr_y_combo.setCurrentIndex(_y_idx)
+                    self.joint_gdr_y_combo.blockSignals(False)
+            _z_data = self.joint_gdr_z_combo.currentData()
+            if _z_data and _z_data in (_x_data, self.joint_gdr_y_combo.currentData()):
+                self.joint_gdr_z_combo.blockSignals(True)
+                self.joint_gdr_z_combo.setCurrentIndex(self.joint_gdr_z_combo.findData(""))
+                self.joint_gdr_z_combo.blockSignals(False)
 
     def _rebuild_checkbox_group(self, container_widget, checks_dict, checkbox_label):
         """清空容器并重建 GDR 复选框组。
@@ -1769,6 +2179,57 @@ class AnalysisPanel(QWidget):
                             self._gdr_dist_checks[gdr_name] = {'hist': hist_cb, 'cdf': cdf_cb}
                         item_w.add_config_widget(gdr_config_widget)
                         self._gdr_dist_widget = gdr_config_widget
+                        _joint_link_hint = QLabel(
+                            "联合分布请在下方「GDR联合分布」中单独选择。")
+                        _joint_link_hint.setStyleSheet("color: #888; font-size: 10px;")
+                        _joint_link_hint.setWordWrap(True)
+                        item_w.add_config_widget(_joint_link_hint)
+
+                    if key == 'joint_gdr':
+                        self.joint_gdr_x_combo = QComboBox()
+                        self.joint_gdr_y_combo = QComboBox()
+                        self.joint_gdr_z_combo = QComboBox()
+                        for _combo in (
+                            self.joint_gdr_x_combo, self.joint_gdr_y_combo, self.joint_gdr_z_combo,
+                        ):
+                            _combo.setMaxVisibleItems(30)
+                            for _gdr_name in _gdr_names:
+                                _combo.addItem(
+                                    _gdr_name,
+                                    self._gdr_key_by_name.get(_gdr_name, _gdr_name),
+                                )
+                        self.joint_gdr_z_combo.addItem("（不选，二维）", "")
+                        _defaults = (
+                            (self.joint_gdr_x_combo, 'target_achievement'),
+                            (self.joint_gdr_y_combo, 'resource_consumed'),
+                            (self.joint_gdr_z_combo, ''),
+                        )
+                        for _combo, _key in _defaults:
+                            _idx = _combo.findData(_key)
+                            if _idx >= 0:
+                                _combo.setCurrentIndex(_idx)
+                        item_w.add_config_row("X 轴:", self.joint_gdr_x_combo)
+                        item_w.add_config_row("Y 轴:", self.joint_gdr_y_combo)
+                        item_w.add_config_row("Z 轴:", self.joint_gdr_z_combo)
+                        _joint_hint = QLabel(
+                            "二维选 X/Y；三维再选 Z。三个指标必须互不相同。")
+                        _joint_hint.setStyleSheet("color: #888; font-size: 10px;")
+                        _joint_hint.setWordWrap(True)
+                        item_w.add_config_widget(_joint_hint)
+                        self.joint_gdr_status_label = QLabel("")
+                        self.joint_gdr_status_label.setStyleSheet(
+                            "color: #c0392b; font-size: 10px;")
+                        self.joint_gdr_status_label.setWordWrap(True)
+                        self.joint_gdr_status_label.setVisible(False)
+                        item_w.add_config_widget(self.joint_gdr_status_label)
+                        self.joint_gdr_density_cb = QCheckBox("按样本密度着色")
+                        self.joint_gdr_density_cb.setChecked(True)
+                        self.joint_gdr_density_cb.setStyleSheet("font-size: 11px;")
+                        item_w.add_config_widget(self.joint_gdr_density_cb)
+                        self.joint_gdr_marginal_cb = QCheckBox("同时显示边际分布")
+                        self.joint_gdr_marginal_cb.setChecked(False)
+                        self.joint_gdr_marginal_cb.setStyleSheet("font-size: 11px;")
+                        item_w.add_config_widget(self.joint_gdr_marginal_cb)
 
                     if key == 'risk_worst_case':
                         self.primary_gdr_combo = QComboBox()
@@ -2069,8 +2530,21 @@ class AnalysisPanel(QWidget):
             return
         target_specs = self._gdr_context.target_specs if self._gdr_context else {}
         ssr_ids = self._gdr_context.ssr_ids if self._gdr_context else set()
-        checker = make_gdr_calculator(self._store, target_specs, cond_key, ssr_ids=ssr_ids)
-        vals = [checker.compute_gdr(h) for h in self.results]
+        weapon_character_map = (
+            getattr(self._gdr_context, 'weapon_character_map', None)
+            if self._gdr_context else None
+        )
+        checker = make_gdr_calculator(
+            self._store, target_specs, cond_key, ssr_ids=ssr_ids,
+            weapon_character_map=weapon_character_map,
+        )
+        batch = checker.compute_batch_result(self.results)
+        if not batch.defined:
+            self.status_label.setText(
+                f"该指标有 {batch.n_undefined}/{batch.n_total} 条轨道未定义，无法生成预设阈值"
+            )
+            return
+        vals = list(batch.values)
         dist = EmpiricalDistribution(vals)
         if dist.n == 0:
             return
@@ -2107,6 +2581,18 @@ class AnalysisPanel(QWidget):
                 selections[name] = selected
         return selections
 
+    def _get_joint_gdr_keys(self):
+        if not hasattr(self, 'joint_gdr_x_combo'):
+            return ()
+        return tuple(
+            key for key in (
+                self.joint_gdr_x_combo.currentData(),
+                self.joint_gdr_y_combo.currentData(),
+                self.joint_gdr_z_combo.currentData(),
+            )
+            if key
+        )
+
     def _get_cumulative_by_pool_selections(self):
         return {name for name, cb in self._cumulative_by_pool_checks.items() if cb.isChecked()}
 
@@ -2141,6 +2627,10 @@ class AnalysisPanel(QWidget):
         if key.startswith('gdr_dist_') or key == 'gdr_dist':
             sel = self._get_gdr_dist_selections()
             cond['gdr_dist_selections'] = frozenset((k, frozenset(v)) for k, v in sel.items())
+        if key == 'joint_gdr':
+            cond['joint_gdr_keys'] = self._get_joint_gdr_keys()
+            cond['joint_gdr_density'] = self.joint_gdr_density_cb.isChecked()
+            cond['joint_gdr_marginals'] = self.joint_gdr_marginal_cb.isChecked()
         if key.startswith('cumulative_by_banner_') or key == 'cumulative_by_banner':
             cond['cumulative_by_pool_selections'] = frozenset(self._get_cumulative_by_pool_selections())
         cond['use_draw_units'] = self.draw_unit_cb.isChecked()
@@ -2165,6 +2655,20 @@ class AnalysisPanel(QWidget):
         if not to_compute:
             self.status_label.setText("所有选中项已有结果且条件未变")
             return
+
+        if 'joint_gdr' in to_compute:
+            _joint_keys = self._get_joint_gdr_keys()
+            _joint_err = ''
+            if len(_joint_keys) not in (2, 3):
+                _joint_err = '联合 GDR 需要选择 2 个或 3 个指标（X、Y 必填，Z 可选）。'
+            elif len(set(_joint_keys)) != len(_joint_keys):
+                _joint_err = '联合 GDR 的三个指标不能重复。'
+            if hasattr(self, 'joint_gdr_status_label'):
+                self.joint_gdr_status_label.setText(_joint_err)
+                self.joint_gdr_status_label.setVisible(bool(_joint_err))
+            if _joint_err:
+                self.status_label.setText(_joint_err)
+                return
 
         chart_keys = [k for k in to_compute if k != 'gdr_statistics']
         need_statistics = 'gdr_statistics' in to_compute
@@ -2198,6 +2702,15 @@ class AnalysisPanel(QWidget):
                 primary_gdr=self.primary_gdr_combo.currentText(),
                 best_primary_gdr=self.best_primary_gdr_combo.currentText(),
                 gdr_dist_selections=self._get_gdr_dist_selections(),
+                joint_gdr_keys=self._get_joint_gdr_keys(),
+                joint_gdr_density=(
+                    self.joint_gdr_density_cb.isChecked()
+                    if hasattr(self, 'joint_gdr_density_cb') else True
+                ),
+                joint_gdr_marginals=(
+                    self.joint_gdr_marginal_cb.isChecked()
+                    if hasattr(self, 'joint_gdr_marginal_cb') else False
+                ),
                 cumulative_by_pool_selections=self._get_cumulative_by_pool_selections(),
                 worst_case_cond_selections=self._get_worst_case_cond_selections(),
                 best_case_cond_selections=self._get_best_case_cond_selections(),
@@ -2318,6 +2831,10 @@ class AnalysisPanel(QWidget):
 
         target_specs = self._gdr_context.target_specs if self._gdr_context else {}
         ssr_ids = self._gdr_context.ssr_ids if self._gdr_context else set()
+        weapon_character_map = (
+            getattr(self._gdr_context, 'weapon_character_map', None)
+            if self._gdr_context else None
+        )
 
         alpha = self.alpha_spin.value()
         ci_level = self.ci_level_spin.value()
@@ -2343,8 +2860,19 @@ class AnalysisPanel(QWidget):
         from gacha_simulator.core.distribution import EmpiricalDistribution
         for key, _d_name, lower_is_better, _thr in _entries:
             try:
-                checker = make_gdr_calculator(self._store, target_specs, key, ssr_ids=ssr_ids)
-                vals = [checker.compute_gdr(r) for r in self.results]
+                checker = make_gdr_calculator(
+                    self._store, target_specs, key, ssr_ids=ssr_ids,
+                    weapon_character_map=weapon_character_map,
+                )
+                batch = checker.compute_batch_result(self.results)
+                _display_name = ('(-)' + _d_name) if lower_is_better else _d_name
+                if is_resource_gdr(key) and use_draw_units:
+                    _display_name = f'{_display_name} (抽)'
+                if not batch.defined:
+                    rows.append([_display_name, "不可用", "-", "-", "-", "-", "-", "-"])
+                    self._summary_data[_display_name] = {'mean': "-"}
+                    continue
+                vals = list(batch.values)
                 if is_resource_gdr(key) and use_draw_units and cost_per_draw > 0:
                     vals = [v / cost_per_draw for v in vals]
                 n = len(vals)

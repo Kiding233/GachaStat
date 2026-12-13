@@ -11,17 +11,25 @@ from typing import Dict, Optional
 from gacha_simulator.core.strategy import (
     Strategy, StrategyContext, register_strategy, next_event_wait,
 )
-from gacha_simulator.core.param_descriptor import PoolIntMapParam
+from gacha_simulator.core.param_descriptor import BoolParam, PoolIntMapParam
 from gacha_simulator.core.action import Action
 
 
 @register_strategy('pool_quota', '指定池配额',
-    params=[PoolIntMapParam('pool_quotas', '各池配额', default={})])
+    params=[
+        PoolIntMapParam('pool_quotas', '各池配额', default={}),
+        BoolParam('prefer_target', '目标优先', default=True),
+        BoolParam('stop_when_target_met', '目标达成即停', default=False),
+    ])
 class PoolQuotaStrategy(Strategy):
     lookahead = None
 
-    def __init__(self, pool_quotas: Optional[Dict[str, int]] = None):
+    def __init__(self, pool_quotas: Optional[Dict[str, int]] = None,
+                 prefer_target: bool = True,
+                 stop_when_target_met: bool = False):
         self.pool_quotas = pool_quotas or {}
+        self.prefer_target = prefer_target
+        self.stop_when_target_met = stop_when_target_met
 
     @classmethod
     def description(cls) -> str:
@@ -29,7 +37,7 @@ class PoolQuotaStrategy(Strategy):
 
     def _pool_needs_target(self, banner_id: str, ctx: StrategyContext) -> bool:
         # P61（ISSUE-303/315）：匹配口径为 banner.id
-        for t in ctx.target_cards.targets:
+        for t in (ctx.target_cards.targets if self.prefer_target else ()):
             if banner_id in t.pool_ids and ctx.state.total_holding(t.card_id) < t.quantity_needed:
                 return True
         return False
@@ -53,6 +61,20 @@ class PoolQuotaStrategy(Strategy):
     def select_action(self, ctx: StrategyContext) -> Action:
         from gacha_simulator.core.action import DrawAction, WaitAction
 
+        # 目标达成即停（2026-10-26 用户裁决，方案 B 加参数）：
+        # 全部目标都满足后不再消耗剩余配额，返回推进时间的等待。
+        if self.stop_when_target_met and ctx.target_cards.targets:
+            if all(ctx.state.total_holding(t.card_id) >= t.quantity_needed
+                   for t in ctx.target_cards.targets):
+                return WaitAction(duration=next_event_wait(ctx))
+
+        # 纯配额模式（prefer_target=False）：不判断目标，按池开放时间顺序抽到配额。
+        # 默认 True 时保持原顺序（ctx.banners 的构造顺序），不改变既有行为。
+        if self.prefer_target:
+            banners = ctx.banners
+        else:
+            banners = sorted(ctx.banners, key=lambda b: getattr(b, 'available_from', 0) or 0)
+
         for t in ctx.target_cards.targets:
             if ctx.state.total_holding(t.card_id) >= t.quantity_needed:
                 continue
@@ -62,7 +84,7 @@ class PoolQuotaStrategy(Strategy):
                     if banner.is_available(ctx.state.real_time) and ctx.state.can_afford_batch(pool.cost, pool.batch_size):
                         return DrawAction(banner_id=banner.id)
 
-        for banner in ctx.banners:
+        for banner in banners:
             pool = banner.active_pool
             if pool.is_exchange or not ctx.state.can_afford_batch(pool.cost, pool.batch_size):
                 continue
@@ -71,10 +93,10 @@ class PoolQuotaStrategy(Strategy):
             # 不再用 ctx.pool_draw_counts（其键已全限定化、裸键查询恒 0）
             drawn = banner.pool_draws.get(banner.active_pool_id, 0)
             if quota is None or drawn < quota:
-                if self._pool_needs_target(banner.id, ctx):
+                if (not self.prefer_target) or self._pool_needs_target(banner.id, ctx):
                     return DrawAction(banner_id=banner.id)
 
-        for banner in ctx.banners:
+        for banner in banners:
             pool = banner.active_pool
             if not pool.is_exchange and ctx.state.can_afford_batch(pool.cost, pool.batch_size):
                 quota = self._quota_for(banner)

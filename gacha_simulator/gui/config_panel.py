@@ -49,7 +49,7 @@ from ..core.config_toml import _SOFT_SUFFIX_TYPES as _CFG_SOFT_SUFFIX_TYPES
 #     {start, end, func}，`soft_additive` 与 `_soft` 后缀族为 {start, increment}，
 #     `targeted` / `rotating` / `rotating_cr` / `hard` 无额外键。首次选中某条目
 #     之前（尚未跑过 flush）条目恰为 26 个字段。
-#   · `get_config` 输出的 config dict 键 = 字段名 − `deactivate_on_early_hit` /
+#   · `get_config` 输出的 config dict 键 = 字段名 − `retire_on_scope_draw` /
 #     `depends_on`（**嵌套**在 `lifecycle` 子字典下，与 TOML 的
 #     `[pity.lifecycle]` 同形）+ `lifecycle`，共 25 键。
 # 故例外在下方显式成表，不能机械套 `{f.name: getattr(o, f.name)}`。
@@ -58,7 +58,7 @@ _PITY_FIELD_NAMES = frozenset(f.name for f in _PITY_FIELD_LIST)
 
 # 例外 1：这两个字段在 config dict 里嵌套在 `lifecycle` 子字典下。
 _PITY_NESTED_FIELD_PATHS = {
-    'deactivate_on_early_hit': ('lifecycle', 'deactivate_on_early_hit'),
+    'retire_on_scope_draw': ('lifecycle', 'retire_on_scope_draw'),
     'depends_on': ('lifecycle', 'depends_on'),
 }
 
@@ -138,14 +138,14 @@ _PITY_FLUSH_FIELD_READERS = {
     'name': lambda panel, pd, row: (
         panel.pity_name_edit.text().strip() or f"pity_{row + 1}"),
     'btype': lambda panel, pd, row: _pity_combo_btype(panel),
-    'scope': lambda panel, pd, row: panel.pity_scope_combo.currentText(),
+    'scope': lambda panel, pd, row: panel.pity_scope_combo.currentData(),
     'reset': lambda panel, pd, row: panel._pity_reset_value(),
     'target_featured': lambda panel, pd, row: panel.pity_target_featured_cb.isChecked(),
     'pools': lambda panel, pd, row: panel._read_pity_bind_patterns(),
     'priority': lambda panel, pd, row: panel.pity_priority_spin.value(),
     'counter_init': lambda panel, pd, row: panel.pity_init_spin.value(),
     'max_triggers': lambda panel, pd, row: panel.pity_max_triggers_spin.value(),
-    'deactivate_on_early_hit': lambda panel, pd, row: panel.pity_deactivate_cb.isChecked(),
+    'retire_on_scope_draw': lambda panel, pd, row: panel.pity_deactivate_cb.isChecked(),
     'depends_on': lambda panel, pd, row: panel.pity_depends_combo.currentData() or None,
     'guaranteed_init': lambda panel, pd, row: panel.pity_guaranteed_init_cb.isChecked(),
     'fate_points_init': lambda panel, pd, row: panel.pity_fate_points_spin.value(),
@@ -1435,6 +1435,10 @@ class ConfigPanel(QWidget):
 
     def _flush_banner_current_detail(self):
         """从右栏基础字段读取 → 写回 _banner_defs[current]（仿 _flush_pity_current_detail）。"""
+        # 2026-10-28（04-问题 问-6）：刷新期回填不得回写定义——
+        # 与 _flush_pity_current_detail 等处同口径（此前漏守卫，刷新会覆盖用户编辑）。
+        if self._refreshing:
+            return
         bidx = self._current_banner_row
         if bidx < 0 or bidx >= len(self._banner_defs):
             return
@@ -2409,7 +2413,8 @@ class ConfigPanel(QWidget):
         # 负值即排在默认序之后。量程含负值，否则 TOML 里手写的负 priority 经
         # 「加载 → 保存」会被 setValue 夹到 0（静默改写用户配置）。
         self.pity_priority_spin = QSpinBox()
-        self.pity_priority_spin.setRange(-999, 999)
+        from ..core.config_toml import PRIORITY_MIN, PRIORITY_MAX
+        self.pity_priority_spin.setRange(PRIORITY_MIN, PRIORITY_MAX)
         self.pity_priority_spin.setValue(0)
         self.pity_priority_spin.valueChanged.connect(self._flush_pity_current_detail)
         self.pity_priority_spin.setToolTip(
@@ -2460,7 +2465,7 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
         detail_form.addRow("初始定轨:", self.pity_selected_card_combo)
 
         # ── 生命周期 ──
-        self.pity_deactivate_cb = QCheckBox("提前出货后停用")
+        self.pity_deactivate_cb = QCheckBox("出 scope 卡即退役")
         detail_form.addRow("", self.pity_deactivate_cb)
 
         self.pity_depends_combo = QComboBox()
@@ -2732,6 +2737,10 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
 
     def _flush_milestone_current_detail(self):
         """从右侧控件读取当前值 → 实时写回 self._milestone_defs[row]。"""
+        # 2026-10-28（04-问题 问-6）：刷新期回填不得回写定义——
+        # 与 _flush_pity_current_detail 等处同口径（此前漏守卫，刷新会覆盖用户编辑）。
+        if self._refreshing:
+            return
         # REVIEW-R1-FIX: ISSUE-001 —— 读 _current_milestone_row（追踪的旧行）而非 currentRow()
         row = self._current_milestone_row
         if row < 0 or row >= len(self._milestone_defs):
@@ -3054,13 +3063,25 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
                     w.setCurrentIndex(idx)
             elif widget_cls is QSpinBox:
                 w = QSpinBox()
-                w.setRange(*kwargs.get('range', (1, 999)))
+                # 2026-10-27（A 面）：量程以 registry 声明的 min/max 为准——固定 range 会把
+                # `fate_threshold=0`（G19「定轨即必出」）钳成 1，改变概率语义。
+                _lo, _hi = kwargs.get('range', (1, 999))
+                if pmeta.get('min') is not None:
+                    _lo = int(pmeta['min'])
+                if pmeta.get('max') is not None:
+                    _hi = int(pmeta['max'])
+                w.setRange(_lo, _hi)
                 default = pmeta.get('default', kwargs.get('value', 0))
                 w.setValue(int(default) if default else 0)
             elif widget_cls is QDoubleSpinBox:
                 w = QDoubleSpinBox()
-                w.setRange(*kwargs.get('range', (0.1, 1000.0)))
-                w.setDecimals(kwargs.get('decimals', 2))
+                _lo, _hi = kwargs.get('range', (0.1, 1000.0))
+                if pmeta.get('min') is not None:
+                    _lo = float(pmeta['min'])
+                if pmeta.get('max') is not None:
+                    _hi = float(pmeta['max'])
+                w.setRange(_lo, _hi)
+                w.setDecimals(int(pmeta.get('decimals', kwargs.get('decimals', 2))))
                 w.setSingleStep(kwargs.get('singleStep', 1.0))
                 default = pmeta.get('default', kwargs.get('value', 1.0))
                 w.setValue(float(default) if default else 0.0)
@@ -3222,20 +3243,58 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
         if label:
             label.setVisible(visible)
 
-    def _populate_selected_card_combo(self):
-        """从池子 epitomizable_cards 填充初始定轨下拉框。无配置时仅显示「不定轨」。"""
+    def _current_pity_def(self):
+        """当前选中行的 PityDef dict（无选中时返回 None）。"""
+        row = self.pity_list.currentRow()
+        if 0 <= row < len(self._pity_defs):
+            return self._pity_defs[row]
+        return None
+
+    def _populate_selected_card_combo(self, pd=None, keep=None):
+        """按「该 pity 的绑定池 ∩ scope featured」填充定轨下拉（2026-10-27）。
+
+        旧实现汇总全部池的 `epitomizable_cards`，不按绑定池与 scope 过滤，GUI 能选出
+        该 pity 不该有的卡、保存后被加载期校验拒。无 `pd` 时只显示「不定轨」+ keep。
+        `keep` 落空时原样保留（避免加载时把未列出的取值静默丢成 None）。
+        """
         combo = self.pity_selected_card_combo
-        current_data = combo.currentData()
         combo.blockSignals(True)
         combo.clear()
         combo.addItem("(不定轨)", "")
-        if self._store:
-            for pool in self._store.pools:
-                for cid in getattr(pool, 'epitomizable_cards', []):
-                    combo.addItem(cid, cid)
-        idx = combo.findData(current_data)
-        if idx >= 0:
-            combo.setCurrentIndex(idx)
+        keep_val = keep if keep is not None else (pd or {}).get('selected_card_init')
+        if self._store and pd is not None:
+            import fnmatch
+            scope = str(pd.get('scope') or 'ssr').lower()
+            pats = pd.get('pools') or ('*',)
+            if isinstance(pats, str):
+                pats = (pats,)
+            seen = []
+            for b in getattr(getattr(self._store, 'banner', None), 'banners', []) or []:
+                for bp in getattr(b, 'pools', []) or []:
+                    key = f"{b.id}.{bp.id}"
+                    if not any(fnmatch.fnmatch(key, p) for p in pats):
+                        continue
+                    epi = set(getattr(bp, 'epitomizable_cards', []) or [])
+                    for r in (bp.rewards or []):
+                        # 2026-10-27：候选 = 该池 scope 卡集（非空 epitomizable_cards 再收窄），
+                        # 不再要求 featured——自选类机制的目标常是常驻卡。
+                        if str(r.get('rarity', '')).lower() != scope:
+                            continue
+                        cid = r.get('card_id')
+                        if not cid or cid in seen:
+                            continue
+                        if epi and cid not in epi:
+                            continue
+                        seen.append(cid)
+            for cid in seen:
+                combo.addItem(cid, cid)
+        if keep_val:
+            idx = combo.findData(keep_val)
+            if idx >= 0:
+                combo.setCurrentIndex(idx)
+            else:
+                combo.addItem(f"{keep_val}（未列出的取值，原样保留）", keep_val)
+                combo.setCurrentIndex(combo.count() - 1)
         combo.blockSignals(False)
 
     # ── CRUD 操作 ──
@@ -3255,7 +3314,7 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
         new_def.update({
             'name': name,
             'btype': 'soft_interval',
-            'scope': 'ssr',
+            'scope': self._default_scope_value(),
             'soft_start': 80,
             'soft_end': 90,
             'pools': '*',
@@ -3304,7 +3363,7 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
         # 残留值**写进当前条，当前条后续的回填再从**已被污染**的 dict 取值（取到的
         # 值与控件现值相同，故不再发信号），污染就此固化并落盘，全程无任何报错。
         # 实测（2026-10-13）被污染的字段是 counter_init / guaranteed_init /
-        # fate_points_init / deactivate_on_early_hit 四个初始状态字段。
+        # fate_points_init / retire_on_scope_draw 四个初始状态字段。
         # 修法：回填期置 `_pity_detail_backfilling`（`_flush_pity_current_detail`
         # 首行据此早退），全部控件回填完毕后统一 flush 一次。
         # **为何用标志位而不是逐个 blockSignals**：动态参数控件由
@@ -3356,14 +3415,11 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
         type_idx = next((i for i, (t, _) in enumerate(self._PITY_TYPES) if t == btype), 0)
         self.pity_type_combo.setCurrentIndex(type_idx)
 
-        # scope
-        scope = pd.get('scope', 'ssr')
-        scope_idx = self.pity_scope_combo.findText(scope)
-        if scope_idx >= 0:
-            self.pity_scope_combo.setCurrentIndex(scope_idx)
+        # scope（2.14：按 store.rarity_rank 重建 + findData，未列出的取值原样保留）
+        self._populate_pity_scope_combo(pd.get('scope', 'ssr'))
 
         # reset（G16-1）：按本条目的取值重建下拉——未列出的取值原样保留（不退回下标 0）
-        self._populate_reset_combo(pd.get('reset', '') or '')
+        self._populate_reset_combo(pd.get('reset', '') or '', btype)
 
         # target_featured
         self.pity_target_featured_cb.setChecked(pd.get('target_featured', False))
@@ -3383,7 +3439,7 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
         self.pity_max_triggers_spin.setValue(pd.get('max_triggers', 0))
 
         # 生命周期
-        self.pity_deactivate_cb.setChecked(pd.get('deactivate_on_early_hit', False))
+        self.pity_deactivate_cb.setChecked(pd.get('retire_on_scope_draw', False))
         self._refresh_depends_combo()
         depends_val = pd.get('depends_on') or ''
         idx = self.pity_depends_combo.findData(depends_val)
@@ -3399,10 +3455,7 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
         # `findData` 返回 -1（不改选），随后统一 flush 把 `currentData() or None`
         # （即空）写进条目，`selected_card_init` 静默丢成 None 并落盘。同类的
         # `pity_depends_combo` / `pity_reset_combo` 都在 findData 前先填充，本处照齐。
-        self._populate_selected_card_combo()
-        idx = self.pity_selected_card_combo.findData(sc)
-        if idx >= 0:
-            self.pity_selected_card_combo.setCurrentIndex(idx)
+        self._populate_selected_card_combo(pd=pd, keep=sc)
 
         self.pity_name_edit.blockSignals(False)
         self.pity_type_combo.blockSignals(False)
@@ -3552,7 +3605,7 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
             elif isinstance(w, QLineEdit):
                 w.setText(str(val) if val else '')
 
-    def _pity_reset_choices(self) -> list:
+    def _pity_reset_choices(self, btype: str = None) -> list:
         """reset 下拉的 (取值, 显示名) 表：基础表 ∩ 白名单 + `store.rarity_rank` 的额外稀有度。
 
         基础表给出「出作用稀有度 / 仅出 Featured / 出 SSR / 永不重置」这类有意义的
@@ -3575,6 +3628,7 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
         白名单。
         """
         from ..core.config_toml import legal_reset_values
+        from ..core.pity_primitives import _HARD_TYPES
 
         store = getattr(self, '_store', None)
         rank_map = {
@@ -3585,6 +3639,11 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
             rank_map = {'ssr': 0, 'sr': 1, 'r': 2}
         legal = legal_reset_values(rank_map)
         choices = [(v, n) for v, n in self._PITY_RESET_CHOICES if v in legal]
+        # 2026-10-27（§五 5.19 / §一 1.7.2）：`on_effective` 的类型面只放阈值触发型
+        # （hard 族），其余 type 配它在 create_behavior 抛 ConfigError。GUI 就地把
+        # 不可用取值从下拉移除，避免「保存能过、运行报错」。
+        if btype is not None and btype not in _HARD_TYPES:
+            choices = [(v, n) for v, n in choices if v != 'on_effective']
         known = {v for v, _ in choices}
         for name in sorted(rank_map):
             if name not in known:
@@ -3592,7 +3651,7 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
                 known.add(name)
         return choices
 
-    def _populate_reset_combo(self, value: str) -> None:
+    def _populate_reset_combo(self, value, btype: str = None):
         """按当前条目的 reset 取值重建下拉并选中（G16-1）。
 
         取值表外的取值（TOML 逐项合法、但 GUI 基础表与 `[rarities]` 都未列出）
@@ -3603,13 +3662,60 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
         """
         combo = self.pity_reset_combo
         combo.clear()
-        for v, label in self._pity_reset_choices():
+        for v, label in self._pity_reset_choices(btype):
             combo.addItem(label, v)
         idx = combo.findData(value)
         if idx < 0:
             combo.addItem(f'{value}（未列出的取值，原样保留）', value)
             idx = combo.count() - 1
         combo.setCurrentIndex(idx)
+
+    def _pity_scope_choices(self) -> list:
+        """scope 下拉的 (取值, 显示名) 表：取自 `store.rarity_rank`，不硬编码。
+
+        2026-10-26（2.14）：原实现写死 `["ssr","sr","r"]`，TOML 合法的 `scope='ur'`
+        在 GUI 无法表示；`_backfill_pity_detail` 的 `findText` 落空后该行任一编辑会把
+        scope 静默改写成控件上一次的值。取值面与 `[rarities].ranks` 同源。
+        """
+        store = getattr(self, '_store', None)
+        rank_map = {
+            str(name).lower(): rank
+            for name, rank in (getattr(store, 'rarity_rank', None) or {}).items()
+        }
+        if not rank_map:
+            rank_map = {'ssr': 0, 'sr': 1, 'r': 2}
+        return [(name, name.upper()) for name in sorted(rank_map)]
+
+    def _default_scope_value(self) -> str:
+        """新建条目的默认 scope：取 `store.rarity_rank` 中 rank 最小（最高稀有度）者。
+
+        写死 `'ssr'` 在 `[rarities].ranks` 不含 ssr 的合法配置（如只有 UR）下会生成
+        非法 scope：保存能过、重载抛 `ConfigError`（scope 未在 ranks 中注册）。
+        """
+        store = getattr(self, '_store', None)
+        rank_map = getattr(store, 'rarity_rank', None) or {}
+        if rank_map:
+            return min(rank_map, key=lambda n: rank_map[n]).lower()
+        # 与 `_pity_scope_choices()` 的默认三级同源：rank 最小者为 ssr
+        return 'ssr'
+
+    def _populate_pity_scope_combo(self, value: str) -> None:
+        """按当前条目的 scope 取值重建下拉并选中；未列出的取值原样保留。
+
+        与 `_populate_reset_combo` 同型（G16-1 的处置）：不退回下标 0，避免
+        重建后的 flush 把合法但未列出的取值静默改写。
+        """
+        combo = self.pity_scope_combo
+        old_block = combo.blockSignals(True)
+        combo.clear()
+        for v, label in self._pity_scope_choices():
+            combo.addItem(label, v)
+        idx = combo.findData(value)
+        if idx < 0:
+            combo.addItem(f'{value}（未列出的取值，原样保留）', value)
+            idx = combo.count() - 1
+        combo.setCurrentIndex(idx)
+        combo.blockSignals(old_block)
 
     def _pity_reset_value(self) -> str:
         """下拉当前项 → reset 取值（G16-1）。"""
@@ -3756,33 +3862,50 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
         finally:
             self._pity_detail_backfilling = _prev_backfilling
 
-        # 联动校验：`target_featured` **只对 hard 族有效**（裁决 7B，2026-10-05）。
-        # 旧式 `not (is_hard and not is_ssr_scope)` 等于「对全部非 hard 类型启用」，
-        # 而 S4-2 落 7B 类型级硬拒后，soft 侧带该字段的配置在 `create_behavior` 即抛
-        # `ConfigError`（S4-5 起不再被构造兜底吞掉）。故 GUI 可就地造出「保存能过、
-        # 运行报错」的配置（S4-5 审查 important）：勾选它、或先在 hard 上勾选再把类型
-        # 切到 soft，都能触达。此处收为「仅 hard 且 ssr scope 启用」，非启用态一律清勾
+        # 联动校验：`target_featured` 的消费面是 `hard` 与 `soft_*` 三式
+        # （2026-10-26「7B 恢复支」：soft 由类型级硬拒改为经 SoftModifier 的 `target`
+        # 维度消费）。旧式 `not (is_hard and not is_ssr_scope)` 等于「对全部非 hard 类型
+        # 启用」，会在 rotating/targeted 上造出「保存能过、字段被静默忽略」的配置，故收为
+        # 「消费面内的类型 + ssr scope」启用，非启用态一律清勾
         # （`stateChanged` 已连 `_flush_pity_current_detail`，清勾即落盘，不留残留值）。
         is_hard = (btype == 'hard')
-        is_ssr_scope = self.pity_scope_combo.currentText() == 'ssr'
-        tf_enabled = is_hard and is_ssr_scope
+        is_soft = btype in ('soft_interval', 'soft_additive', 'soft_step')
+        is_ssr_scope = self.pity_scope_combo.currentData() == 'ssr'
+        tf_enabled = (is_hard or is_soft) and is_ssr_scope
         self.pity_target_featured_cb.setEnabled(tf_enabled)
         if not tf_enabled:
             self.pity_target_featured_cb.setChecked(False)
 
-        # `deactivate_on_early_hit` **对全部类型可用**（P64 S6a / H3）。
+        # `retire_on_scope_draw` **对全部类型可用**（P64 S6a / H3）。
         # P56 时此处为 `setEnabled(is_counter)`，因为 `_build_pity` 对事件驱动型
         # 硬拒该开关；H3 删除拒绝分支后无类型限制，故不再有 enable 门控
         # （复选框默认可用，缺省即全类型可勾选）。
 
         # ── P56：初始状态控件整行显隐（标签 + 控件） ──
+        from ..core.pity_primitives import TARGETED_TYPES
         is_rotating = btype in ('rotating', 'rotating_soft', 'rotating_cr', 'rotating_cr_soft')
-        is_targeted = btype in ('targeted', 'targeted_soft')
+        is_targeted = btype in TARGETED_TYPES
         self._set_form_row_visible(self.pity_guaranteed_init_cb, is_rotating)
         self._set_form_row_visible(self.pity_fate_points_spin, is_targeted)
         self._set_form_row_visible(self.pity_selected_card_combo, is_targeted)
         if is_targeted:
-            self._populate_selected_card_combo()
+            self._populate_selected_card_combo(pd=self._current_pity_def())
+
+        # 联动校验（§五 5.19 / §一 1.7.2）：`reset='on_effective'` 只在阈值触发型
+        # （hard 族）可用，其余 type 配它在 create_behavior 抛 ConfigError。切到非
+        # hard 族时把该取值回落为空（按 scope 重置）并写回条目，避免「保存能过、
+        # 运行报错」；其余情况按 btype 重建下拉（移除不可用项、保留当前取值）。
+        from ..core.pity_primitives import _HARD_TYPES
+        _cur_reset = self.pity_reset_combo.currentData() or ''
+        _fallback = ('' if (btype not in _HARD_TYPES and _cur_reset == 'on_effective')
+                     else _cur_reset)
+        self.pity_reset_combo.blockSignals(True)
+        self._populate_reset_combo(_fallback, btype)
+        self.pity_reset_combo.blockSignals(False)
+        if _fallback != _cur_reset:
+            _row = self.pity_list.currentRow()
+            if 0 <= _row < len(self._pity_defs):
+                self._pity_defs[_row]['reset'] = ''
 
     def _setup_strategy_tab(self, parent):
         from gacha_simulator.core.strategy import STRATEGY_REGISTRY
@@ -5336,6 +5459,10 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
 
     def _flush_resource_detail(self):
         """从右侧控件读取当前值 → 写回 self.resource_defs[idx]。"""
+        # 2026-10-28（04-问题 问-6）：刷新期回填不得回写定义——
+        # 与 _flush_pity_current_detail 等处同口径（此前漏守卫，刷新会覆盖用户编辑）。
+        if self._refreshing:
+            return
         if self._current_resource_idx < 0 or self._current_resource_idx >= len(self.resource_defs):
             return
         res = self.resource_defs[self._current_resource_idx]
@@ -5759,6 +5886,10 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
 
     def _flush_current_detail(self):
         """从右侧控件读取当前值 → 写回 self._card_defs[idx]"""
+        # 2026-10-28（04-问题 问-6）：刷新期回填不得回写定义——
+        # 与 _flush_pity_current_detail 等处同口径（此前漏守卫，刷新会覆盖用户编辑）。
+        if self._refreshing:
+            return
         if self._current_card_idx < 0 or self._current_card_idx >= len(self._card_defs):
             return
         card = self._card_defs[self._current_card_idx]
@@ -6189,6 +6320,20 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
                 display = card_id
             self.card_id_list.addItem(display)
 
+    def _target_initial_count(self, card_id: str) -> int:
+        """目标卡的初始持有数（card_defs[].initial_count，查不到按 0）。
+
+        2.11（2026-10-26 裁决）：内部 `quantity` 统一为**最终持有总数**，GUI 表格
+        显示的是「还需额外数量」= 总数 − 初始持有。换算只在这两个边界做。
+        """
+        for cd in getattr(self, '_card_defs', []) or []:
+            if cd.get('card_id') == card_id:
+                try:
+                    return int(cd.get('initial_count', 0) or 0)
+                except (TypeError, ValueError):
+                    return 0
+        return 0
+
     def _get_target_cards(self):
         targets = []
         for i in range(self.target_table.rowCount()):
@@ -6198,9 +6343,11 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
             if id_item and id_item.text().strip():
                 card_id = id_item.text().strip()
                 try:
-                    qty = int(qty_item.text()) if qty_item else 1
+                    shown = int(qty_item.text()) if qty_item else 1
                 except (ValueError, AttributeError):
-                    qty = 1
+                    shown = 1
+                # 表格显示「还需额外数量」→ 内部存「最终持有总数」
+                qty = shown + self._target_initial_count(card_id)
                 pools_text = pools_item.text().strip() if pools_item else ''
                 pools = [p.strip() for p in pools_text.split(',') if p.strip()] if pools_text else []
                 targets.append({'card_id': card_id, 'quantity': qty, 'pools': pools})
@@ -6211,7 +6358,9 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
         for i, t in enumerate(targets):
             self.target_table.setItem(i, 0, QTableWidgetItem(t.get('card_id', '')))
             qty_item = QTableWidgetItem()
-            qty_item.setData(Qt.ItemDataRole.EditRole, t.get('quantity', 1))
+            # 内部存「最终持有总数」→ 表格显示「还需额外数量」
+            shown = max(0, int(t.get('quantity', 1)) - self._target_initial_count(t.get('card_id', '')))
+            qty_item.setData(Qt.ItemDataRole.EditRole, shown)
             self.target_table.setItem(i, 1, qty_item)
             pools_text = ','.join(t.get('pools', []))
             pools_item = QTableWidgetItem(pools_text)
@@ -6583,7 +6732,7 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
 
         P64 S7a（ISSUE-911）：字段表由 `dataclasses.fields(PityDef)` 驱动。两处
         形态差异（见文件头键表注释）：
-        · `deactivate_on_early_hit` / `depends_on` 嵌套进 `lifecycle` 子字典
+        · `retire_on_scope_draw` / `depends_on` 嵌套进 `lifecycle` 子字典
           （与 TOML 的 `[pity.lifecycle]` 同形；两者皆假时输出空表）；
         · 四个别名键 `type` / `start` / `end` / `increment` 已废弃，输出**字段名**
           `btype` / `soft_start` / `soft_end` / `soft_increment`。改名与
@@ -6592,9 +6741,9 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
         """
         entry = {f.name: pd.get(f.name, _pity_field_default(f))
                  for f in _PITY_FIELD_LIST}
-        deactivate = entry.pop('deactivate_on_early_hit')
+        deactivate = entry.pop('retire_on_scope_draw')
         depends_on = entry.pop('depends_on')
-        entry['lifecycle'] = ({'deactivate_on_early_hit': deactivate,
+        entry['lifecycle'] = ({'retire_on_scope_draw': deactivate,
                                'depends_on': depends_on}
                               if (deactivate or depends_on) else {})
         return entry
@@ -6657,7 +6806,10 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
         card_defs = [{'card_id': cd.card_id, 'name': cd.name, 'rarity': cd.rarity, 'pools': cd.pools,
                       'initial_count': getattr(cd, 'initial_count', 0),
                       'tags': getattr(cd, 'tags', {}),
-                      'list_tags': getattr(cd, 'list_tags', {})}
+                      'list_tags': getattr(cd, 'list_tags', {}),
+                      # 2026-10-27（B 面 F1）：卡片级溢出分段表无 GUI 编辑器，但必须原样透传，
+                      # 否则 apply_to_store 会把它清成 None、页签编辑再按稀有度默认覆盖。
+                      'overflow_bands': getattr(cd, 'overflow_bands', None)}
                      for cd in store.card_defs]
 
         resource_defs = [{'resource_id': rid, 'display_name': name,
@@ -6947,6 +7099,8 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
                 initial_count=cd.get('initial_count', 0),
                 tags=cd.get('tags', {}),
                 list_tags=cd.get('list_tags', {}),
+                # 2026-10-27（B 面 F1）：透传卡片级溢出分段表（见读侧注释）。
+                overflow_bands=cd.get('overflow_bands'),
             ))
 
         for rd in config.get('resource_defs', []):
@@ -7404,6 +7558,58 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
             expr=getattr(self, '_stop_condition_expr', '') or '',
             conditions=getattr(self, '_stop_condition_conditions', None) or [],
         ))
+        import fnmatch
+
+        # 2026-10-27（B 面 F8）：保底必须绑定至少一个池——pools 全不选或写错的通配会让
+        # PityEngine 抛「未匹配任何池」，而保存侧此前零拦截（保存能过、启动才报）。
+        _pity_on = getattr(self, 'pity_enabled', None)
+        _pity_on = True if _pity_on is None else _pity_on.isChecked()
+        _pool_keys = [f"{b.get('id', '')}.{p.get('id', '')}"
+                      for b in self._banner_defs for p in b.get('pools', [])]
+        for _pd in ([] if not _pity_on else self._pity_defs):
+            # 2026-10-27（B 面 F8 / 审核第三批）：'pools' 缺失 = 未配置（通配）；显式空 = 未绑定。
+            # 原写法 `or ('*',)` 把「全不选」的 () 也当通配，闸门形同虚设。
+            _raw = _pd.get('pools')
+            _pats = ('*',) if _raw is None else (_raw if isinstance(_raw, (list, tuple)) else (_raw,))
+            if not _pats or not any(fnmatch.fnmatch(k, pat) for k in _pool_keys for pat in _pats):
+                errors.append(
+                    f"保底「{_pd.get('name')}」未绑定任何池（pools={_pats}），引擎会拒绝该配置")
+
+        # 2026-10-28（E 面 F7）：保底名唯一性——此前闸门放行，保存出可加载文件被写成
+        # 不可加载文件（load_toml 报「name 重复」）。
+        _pity_names = [str(_pd.get('name', '') or '') for _pd in self._pity_defs]
+        _dup = sorted({_n for _n in _pity_names if _n and _pity_names.count(_n) > 1})
+        if _dup:
+            errors.append(f"保底名重复：{_dup}；每个保底必须有唯一 name")
+
+        # 2026-10-27：定轨目标合法性（保存 / 启动模拟前拦截，与 config 层同源）。
+        # 口径：目标 ∈ 该池 scope 卡集；若池声明 epitomizable_cards 则须 ∈ 该集合；不要求 featured。
+        from ..core.pity_primitives import TARGETED_TYPES
+        import fnmatch
+        _pools = [(f"{b.get('id', '')}.{p.get('id', '')}", p)
+                  for b in self._banner_defs for p in b.get('pools', [])]
+        for pd in self._pity_defs:
+            if pd.get('btype') not in TARGETED_TYPES:
+                continue
+            sel = pd.get('selected_card_init')
+            if not sel:
+                continue
+            _scope = str(pd.get('scope') or 'ssr').lower()
+            _pats = pd.get('pools') or ('*',)
+            if isinstance(_pats, str):
+                _pats = (_pats,)
+            for _key, _pool in _pools:
+                if not any(fnmatch.fnmatch(_key, ptn) for ptn in _pats):
+                    continue
+                _cards = {r.get('card_id') for r in (_pool.get('rewards') or [])
+                          if str(r.get('rarity', '')).lower() == _scope}
+                _epi = set(_pool.get('epitomizable_cards') or [])
+                if sel not in _cards:
+                    errors.append(
+                        f"保底「{pd.get('name')}」的定轨目标 {sel} 不是池 {_key} 的 {_scope} 卡")
+                elif _epi and sel not in _epi:
+                    errors.append(
+                        f"保底「{pd.get('name')}」的定轨目标 {sel} 不在池 {_key} 的 epitomizable_cards 中")
         return errors
 
     def apply_to_store(self):
@@ -7510,6 +7716,8 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
                 initial_count=cd.get('initial_count', 0),
                 tags=cd.get('tags', {}),
                 list_tags=cd.get('list_tags', {}),
+                # 2026-10-27（B 面 F1）：透传卡片级溢出分段表（见读侧注释）。
+                overflow_bands=cd.get('overflow_bands'),
             ))
 
         store.resource_defs = {}
@@ -7674,6 +7882,23 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
             self._refreshing = False
         self._update_preview()  # 刷新完成后启动去抖预览（_refreshing=True 期间被跳过）
 
+    def _sanitize_pity_defs(self) -> int:
+        """按类型联动规则回退全部行的非法取值（§五 5.19 / 2026-10-27 定轨修复的多行面）。
+
+        单行联动只在「选中该行」时触发；未选中行若带非法组合（非 hard 类型 +
+        `reset='on_effective'`，或 targeted 族 + `guaranteed_init`），保存后引擎构造期会
+        拒收。加载即对全部行回落，保证结果不依赖用户是否点过该行。返回被改写的行数。
+        """
+        from ..core.pity_primitives import _HARD_TYPES
+        changed = 0
+        for pd in self._pity_defs:
+            if (pd.get('reset') == 'on_effective'
+                    and pd.get('btype') not in _HARD_TYPES):
+                pd['reset'] = ''
+                changed += 1
+            # 2026-11-02（用户裁定）：撤销「targeted + guaranteed_init」的静默清理。
+            # 该组合不应配置，但程序不静默改写用户配置（硬拒与静默清理均已撤，只留文档说明）。
+        return changed
     def _refresh_from_store_impl(self):
         store = self._store
 
@@ -7733,6 +7958,9 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
                 f.name: getattr(p, f.name, _pity_field_default(f))
                 for f in _PITY_FIELD_LIST
             })
+        # 2026-10-27（§五 5.19 多行面）：先回落全部行的非法取值，再填充列表与选中首行
+        # （选中会触发 _backfill_pity_detail，故必须在选中前完成，显示值才是清理后的）。
+        self._sanitize_pity_defs()
         self.pity_list.clear()
         for pd in self._pity_defs:
             self.pity_list.addItem(pd['name'])
@@ -7765,16 +7993,19 @@ N > 0：触发 N 次后不再参与概率修正（与「依赖」正交，可同
         self._load_stop_condition_from_store(store)
         self.auto_wait.setChecked(store.auto_wait)
 
-        target_data = [{'card_id': tc.card_id, 'quantity': tc.quantity, 'pools': tc.pool_ids}
-                       for tc in store.target_cards]
-        self._set_target_cards(target_data)
-
         card_data = [{'card_id': cd.card_id, 'name': cd.name, 'rarity': cd.rarity, 'pools': cd.pools,
                       'initial_count': getattr(cd, 'initial_count', 0),
                       'tags': getattr(cd, 'tags', {}),
-                      'list_tags': getattr(cd, 'list_tags', {})}
+                      'list_tags': getattr(cd, 'list_tags', {}),
+                      'overflow_bands': getattr(cd, 'overflow_bands', None)}
                      for cd in store.card_defs]
         self.set_card_defs(card_data)
+
+        # 2.11：目标卡表格显示「还需额外数量」= 总数 − 初始持有，换算依赖
+        # card_defs 已就绪，故必须先 set_card_defs 再 _set_target_cards。
+        target_data = [{'card_id': tc.card_id, 'quantity': tc.quantity, 'pools': tc.pool_ids}
+                       for tc in store.target_cards]
+        self._set_target_cards(target_data)
         # P65：store 就绪后从 rarity_rank 动态填充稀有度下拉
         self._populate_card_rarity_filter()
 

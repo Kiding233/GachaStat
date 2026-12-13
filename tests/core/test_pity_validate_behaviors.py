@@ -176,9 +176,9 @@ class TestEngineConstructFailure:
     def test_engine_construct_failure_raises_config_error(self, monkeypatch):
         """构造失败抛 `ConfigError`，且排序/校验**不得**在截断后的列表上执行。
 
-        失败项取 7B 类型级硬拒（`soft_*` + `target_featured=true`，`create_behavior`
-        内抛 `ConfigError`）：它与同 scope 的 `hard` 本属**互斥**组合，旧形态下该条被
-        跳过、`_validate_behaviors` 只见 `hard` 一条、静默通过。
+        失败项取 `on_effective` 类型级硬拒（`reset='on_effective'` 配非 hard 类型，
+        `create_behavior` 内抛 `ConfigError`）：它与同 scope 的 `hard` 本属**互斥**组合，
+        旧形态下该条被跳过、`_validate_behaviors` 只见 `hard` 一条、静默通过。
         """
         import gacha_simulator.core.pity as pity_mod
 
@@ -203,7 +203,7 @@ class TestEngineConstructFailure:
             _engine([
                 PityDef(name='ok_hard', btype='hard', scope='ssr', threshold=90),
                 PityDef(name='bad_soft', btype='soft_interval', scope='ssr',
-                        soft_start=73, soft_end=90, target_featured=True),
+                        soft_start=73, soft_end=90, reset='on_effective'),
             ])
         assert calls == [], (
             '构造失败后仍在**截断后**的列表上执行了排序/校验——旧形态下这里会拿到 '

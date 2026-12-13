@@ -129,6 +129,7 @@ class PlanSearchEngine:
             ir = dict(env.initial_resources)
             ir['draw_resource'] = initial_resource_value
             env.initial_resources = ir
+            self._active_store = self.config_store
             return env
         else:
             # 截断时间线模式（退路点）
@@ -143,6 +144,9 @@ class PlanSearchEngine:
             env = SimulationEnvBuilder.from_config_store(truncated_store)
             # P79：同上——截断时间线同样不继承用户停止条件
             env.stop_condition = None
+            # 2026-10-28（E 面 F9）：成功判据的 *_obtainable GDR 必须用截断 store 的时间基，
+            # 否则原 store 的绝对 available_from 与相对 final_time 比较会方向性错误。
+            self._active_store = truncated_store
             return env
 
     # 保留旧方法名作为别名，向后兼容
@@ -215,11 +219,13 @@ class PlanSearchEngine:
             strategy_params=self.strategy_params,
         )
         checker = make_gdr_calculator(
-            self.config_store, target_specs, self.gdr_key,
+            getattr(self, '_active_store', None) or self.config_store,
+            target_specs, self.gdr_key,
             gdr_threshold=self.gdr_threshold,
         )
-        _, _, prob = checker.check_batch(histories)
-        return prob
+        batch = checker.check_batch_result(histories)
+        # 未定义时返回 NaN，让上层搜索看到“不可用”，而不是把它当成 0% 成功。
+        return batch.success_rate if batch.defined else float('nan')
 
     def _extract_cost_per_draw(self, env):
         """[DEPRECATED] 请使用模块级 get_cost_per_draw(env.pools)"""

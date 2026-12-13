@@ -212,7 +212,7 @@ def test_validate_config_tree_side_reports_shape_issues():
 
     unknown = V(tree={'type': 'fixed_action_count', 'count': 500})
     assert len(unknown) == 1, unknown
-    assert 'count' in unknown[0] and 'max_actions' in unknown[0]
+    assert 'count' in unknown[0] and 'max_draws' in unknown[0]
 
 
 def test_validate_config_tree_side_accepts_nested():

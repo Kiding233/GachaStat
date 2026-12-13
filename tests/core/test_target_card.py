@@ -1,4 +1,5 @@
 from gacha_simulator.core.target_card import TargetCard, TargetCardSet
+from gacha_simulator.core.state import GachaState
 
 
 def test_target_card():
@@ -16,6 +17,6 @@ def test_target_card_set():
     assert tcs.get_quantity_needed('a') == 1
     assert tcs.get_quantity_needed('c') == 0
     assert len(tcs.get_cards_by_pool('p2')) == 1
-    unfinished = tcs.get_unfinished_targets({'a': 1, 'b': 0})
+    unfinished = tcs.get_unfinished_targets(GachaState(acquired={'a': 1}))
     assert len(unfinished) == 1
     assert unfinished[0].card_id == 'b'

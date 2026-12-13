@@ -11,6 +11,7 @@ from ..core import (
     ResourceLifecycle, resolve_expire_time,   # P77：资源生命周期
 )
 from ..core.action import NON_DRAW_ACTION_REGISTRY, InvalidActionError
+from ..core.pity_primitives import TARGETED_TYPES
 from ..core.pity import PityEngine, PityState
 from ..core.pool import NO_CARD_ID as _NO_CARD_ID
 from ..core.notifier import Notifier
@@ -21,7 +22,7 @@ class SimulationStats:
                  'total_resources_consumed', 'total_resources_gained',
                  'card_counts', 'pool_draw_counts', 'pity_triggers',             # ← P60：移除 acquired_counts
                  'last_draw_card_id', 'last_action_time',
-                 'last_draw_pity_triggered')
+                 'last_draw_pity_triggered', 'last_draw_featured')
 
     def __init__(self):
         self.total_actions = 0
@@ -35,19 +36,28 @@ class SimulationStats:
         self.last_draw_card_id = None
         self.last_action_time = 0.0
         self.last_draw_pity_triggered = False
+        # 2026-10-28（F 面 B1）：本抽是否出 featured（独立事实，供 stop_on_featured）。
+        self.last_draw_featured = False
 
-    def on_draw(self, card_id: str, pool_id: str, pity_triggered: bool = False):
+    def on_draw(self, card_id: str, pool_id: str, pity_triggered: bool = False,
+                featured_hit: bool = False):
         self.total_actions += 1
         self.total_draws += 1
         self.last_draw_card_id = card_id
         self.last_action_time += 1
         self.last_draw_pity_triggered = pity_triggered
+        self.last_draw_featured = featured_hit
         cc = self.card_counts
         cc[card_id] = cc.get(card_id, 0) + 1
         pc = self.pool_draw_counts
         pc[pool_id] = pc.get(pool_id, 0) + 1
 
     def on_wait(self, duration: float):
+        """记录一次**引擎切段**的等待。
+
+        `total_waits` 是切段数，不是策略请求的等待次数；一个
+        WaitAction 在状态边界处会被截断并计一段。
+        """
         self.total_actions += 1
         self.total_waits += 1
         self.last_action_time += duration
@@ -267,8 +277,23 @@ class GachaService:
             banner = self._pool_id_to_banner.get(pool_id)
         if banner is None:
             raise InvalidActionError(f"NonDrawAction 引用了不存在的池子 '{pool_id}'")
-        pool = banner.active_pool
-        qualified_key = f"{banner.id}.{banner.active_pool_id}"
+        # 2026-10-27（B 面 F2）：pool_id 的池段必须落在本 banner 内；指定池则作用于**指定池**，
+        # 不再静默落到 active_pool（多池 banner 下会把保底状态写进错误的命名空间）。
+        pool_key = None
+        if banner_id:
+            _pid = action.params.get('pool_id') or ''
+            pool_key = _pid.split('.', 1)[1] if '.' in _pid else _pid
+        elif '.' in pool_id:
+            pool_key = pool_id.split('.', 1)[1]
+        if pool_key:
+            if pool_key not in banner.pools:
+                raise InvalidActionError(
+                    f"NonDrawAction 的 pool_id='{pool_id}' 中池段 '{pool_key}' 不属于 banner '{banner.id}'")
+            pool = banner.pools[pool_key]
+            qualified_key = f"{banner.id}.{pool_key}"
+        else:
+            pool = banner.active_pool
+            qualified_key = f"{banner.id}.{banner.active_pool_id}"
         targeted_name = None
         for pname, _bh in pity_engine.get_behaviors_for_pool(qualified_key):
             # P64 S4-3：判据由旧类 `isinstance(bh, TargetedBehavior)` 改为按 `btype`
@@ -281,7 +306,7 @@ class GachaService:
             # (`get_pity_def`)，不受零件侧实现细节影响（S4-3 审查 low）。
             # 注：`Pity` 骨架实际持 `self._btype`；此处不用它只是为免踩旧类口径。
             _pdef = pity_engine.get_pity_def(pname)
-            if getattr(_pdef, 'btype', None) in ('targeted', 'targeted_soft'):
+            if getattr(_pdef, 'btype', None) in TARGETED_TYPES:
                 targeted_name = pname
                 break
         if targeted_name is None:
@@ -290,10 +315,21 @@ class GachaService:
             card_id = action.params.get('card_id')
             if not card_id:
                 raise InvalidActionError("switch_epitomized_target 缺少 'card_id'")
-            epi_cards = getattr(pool, 'epitomizable_cards', [])
+            pity_def = pity_engine.get_pity_def(targeted_name)
+            epi_cards = getattr(pool, 'epitomizable_cards', []) or []
+            # 2026-10-27：定轨目标必须 ∈ 该池 scope 的 featured（官方只能定轨 UP 卡）；
+            # 非空 `epitomizable_cards` 再作收窄（候选集通常 ⊆ featured）。
+            _spec = pity_engine.get_spec(qualified_key)
+            _scope = getattr(pity_def, 'scope', 'ssr') if pity_def else 'ssr'
+            _scope_cards = set()
+            if _spec is not None:
+                _scope_cards = set((_spec.scope_cards or {}).get(_scope, ()) or ())
+            if card_id not in _scope_cards:
+                raise InvalidActionError(
+                    f"卡牌 '{card_id}' 不是池 '{qualified_key}' 的 scope='{_scope}' 卡；"
+                    f"定轨目标必须选该池该稀有度的卡")
             if epi_cards and card_id not in epi_cards:
                 raise InvalidActionError(f"卡牌 '{card_id}' 不在 epitomizable_cards 中")
-            pity_def = pity_engine.get_pity_def(targeted_name)
             if pity_def and not getattr(pity_def, 'switch_allowed', True):
                 raise InvalidActionError(f"保底 '{targeted_name}' 不允许切换目标")
             if pity_def and getattr(pity_def, 'switch_resets_progress', True):
@@ -301,8 +337,13 @@ class GachaService:
             pity_state.set(targeted_name, "selected_card", card_id)
         elif action.action_id == 'cancel_epitomized_path':
             pity_state.set(targeted_name, "selected_card", None)
-            pity_state.set(targeted_name, "lost_rotating", False)
-            pity_state.set(targeted_name, "losses", 0)
+            # 2026-10-27（C 面 F3）：原神口径「取消即清零」只适用于 switch_resets_progress=true；
+            # 绝区零音擎回响等「切换不清进度」的机制，cancel + 重新定轨等价于一次切换，不得清进度。
+            _pdef_c = pity_engine.get_pity_def(targeted_name)
+            if _pdef_c is None or getattr(_pdef_c, 'switch_resets_progress', True):
+                pity_state.set(targeted_name, "fate_points", 0)
+                pity_state.set(targeted_name, "lost_rotating", False)
+                pity_state.set(targeted_name, "losses", 0)
 
     def run_simulation(
         self,
@@ -368,7 +409,8 @@ class GachaService:
 
         # P61（§3.5 要点 6 / ISSUE-003）：banner 结束快照——banner 级 available_until（秒）
         banner_end_times_sorted = sorted(
-            [(b.id, b.available_until) for b in banners.values() if b.available_until],
+            [(b.id, b.available_until) for b in banners.values()
+             if b.available_until is not None],
             key=lambda x: x[1]
         )
         recorded_banner_ends = set()
@@ -441,6 +483,7 @@ class GachaService:
                 pool_draw_counts=dict(stats.pool_draw_counts),
                 total_draws=stats.total_draws,
                 last_draw_pity_triggered=stats.last_draw_pity_triggered,
+            last_draw_featured=stats.last_draw_featured,
                 ssr_ids=self.ssr_ids,
                 schedule_mgr=_schedule_mgr,
                 lookahead=_lookahead,
@@ -471,8 +514,13 @@ class GachaService:
                     continue
 
                 # ── 批次逐发执行（batch 循环保留在 gacha_service，ISSUE-003）──
+                # 2026-10-28（第三道 debug）：批次中途切换池后，新池的 batch_size 应重新评估——
+                # 终止本批次让外层重新决策（此前用旧池的 range 继续抽新池，1 抽池被连抽多次）。
+                _batch_pool_id = banner.active_pool_id
                 for _ in range(batch_size):
                     pool = banner.active_pool          # 每次重读活跃池（上一抽可能已 switch_to）
+                    if banner.active_pool_id != _batch_pool_id:
+                        break
                     # ── 批次中途耗尽守卫（ISSUE-302）──
                     if banner.is_exhausted:
                         break
@@ -489,7 +537,8 @@ class GachaService:
                     triggered_pity_name = out.triggered_pity_name
 
                     # ── 逐抽结算（stats/collector 键统一为全限定，ISSUE-002）──
-                    stats.on_draw(reward.id, draw_pool_key, pity_triggered)
+                    stats.on_draw(reward.id, draw_pool_key, pity_triggered,
+                                  featured_hit=out.featured_hit)
                     if pity_triggered:
                         stats.pity_triggers += 1
 
@@ -544,24 +593,90 @@ class GachaService:
 
             elif _isinstance(action, NonDrawAction):
                 self._apply_non_draw(action, banners, _pity_engine, pity_state)
+                # 2026-11-02（用户裁决 2A）：非抽卡动作也是「动作」，计入总动作数。
+                # 此前只由 on_draw / on_wait 累加，纯切换定轨流可以绕开动作型停止条件
+                # （时间不推进、动作数不涨，只能等 max_iterations 兜底）。
+                stats.total_actions += 1
 
             elif _isinstance(action, _WaitAction):
                 rt_before = real_time
-                real_time += action.duration
-                state.real_time = real_time
-
+                # 2026-10-28（O5 §8.6 附带发现）：收益区间必须按**推进前**的时刻算。
+                # `ScheduleResourceGain.compute` 用 `state.real_time` 作区间起点、再加
+                # `elapsed_time` 作终点；此前先推进 `state.real_time` 再 compute，区间整体
+                # 后移一个 duration（实测：0 点等 9.5 天、每日 100，得 0 而非 900）。
+                #
+                # 2026-11-22（P0-3）：等待最多推进到最近的状态等价段边界，
+                # 到边界即结束本次等待并返回策略。边界包括收入日、资源到期、
+                # Banner 开放/结束、time_window、停止条件时间与硬边界。
                 rg = {}
-                if _resource_gain:
-                    rg = _resource_gain.compute(action.duration, state)
-                    for k, v in rg.items():
-                        resources[k] = resources.get(k, 0) + v
-                    for k, v in rg.items():
-                        total_gained[k] = total_gained.get(k, 0) + v
-                        _pending_wait_gains[k] = _pending_wait_gains.get(k, 0) + v
+                actual_duration = 0.0
+                self._check_resource_expiries(
+                    real_time, state, total_consumed, total_gained,
+                    recorded_resource_expiries)
+                if action.duration > 0:
+                    # 等待动作最多推进到最近的“状态等价段”边界；到边界即
+                    # 结束本次等待，回到循环重新问策略。切点包括：收入日、
+                    # 资源到期、Banner 开放/结束、time_window、停止条件时间、硬边界。
+                    boundaries = [real_time + action.duration]
+                    boundaries.extend(
+                        ret for rid, ret in self.resource_expiry_times_sorted
+                        if rid not in recorded_resource_expiries and ret > real_time
+                    )
+                    for _b in banners.values():
+                        for _t in (_b.available_from, _b.available_until):
+                            if _t is not None and _t > real_time:
+                                boundaries.append(_t)
+                        for _rule in _b.lifecycle:
+                            if (_rule.condition == 'time_window'
+                                    and _rule.at_value > real_time):
+                                boundaries.append(_rule.at_value)
+                    if _resource_gain:
+                        _next_gain = _resource_gain.next_boundary(real_time)
+                        if _next_gain is not None and _next_gain > real_time:
+                            boundaries.append(_next_gain)
+                    if _hard_end_time > real_time:
+                        boundaries.append(_hard_end_time)
+                    _stop_boundary = _stop.next_boundary(state)
+                    if _stop_boundary is not None and _stop_boundary > real_time:
+                        boundaries.append(_stop_boundary)
+
+                    step = min(boundaries) - real_time
+                    if step > 0:
+                        actual_duration = step
+                        if _resource_gain:
+                            rg_step = _resource_gain.compute(step, state)
+                            for k, v in rg_step.items():
+                                resources[k] = resources.get(k, 0) + v
+                                total_gained[k] = total_gained.get(k, 0) + v
+                                _pending_wait_gains[k] = (
+                                    _pending_wait_gains.get(k, 0) + v)
+                                rg[k] = rg.get(k, 0) + v
+                        real_time += step
+                        state.real_time = real_time
+                        self._check_resource_expiries(
+                            real_time, state, total_consumed, total_gained,
+                            recorded_resource_expiries)
+
+                        # 时间窗口/生命周期按边界结算；用当前时刻重算可用 Banner，
+                        # 否则刚刚 available_from 的 Banner 不在旧 active_banners 里，
+                        # 它的 time_window 会晚一个切点才生效。
+                        for _b in banners.values():
+                            if _b.is_available(state.real_time):
+                                _b._check_transitions(real_time=state.real_time)
+                        for _bid, _bet in banner_end_times_sorted:
+                            if (_bid not in recorded_banner_ends
+                                    and real_time >= _bet):
+                                _banner_obj = banners.get(_bid)
+                                if _banner_obj is not None:
+                                    _banner_obj._exhaust()
+                                collector.on_banner_end(
+                                    _bid, dict(resources), pity_state.to_dict())
+                                recorded_banner_ends.add(_bid)
 
                 # ── 等待期纯时间条件评估（ISSUE-003）：仅 time_window 可能在此满足 ──
-                for b in active_banners:
-                    b._check_transitions(real_time=state.real_time)
+                for b in banners.values():
+                    if b.is_available(state.real_time):
+                        b._check_transitions(real_time=state.real_time)
 
                 # P77：资源到期结算先于 banner 快照（ISSUE-306：快照须含转换收尾结果）
                 self._check_resource_expiries(
@@ -575,10 +690,10 @@ class GachaService:
                         collector.on_banner_end(bid, dict(resources), pity_state.to_dict())
                         recorded_banner_ends.add(bid)
 
-                stats.on_wait(action.duration)
+                stats.on_wait(actual_duration)
 
                 collector.on_wait(
-                    duration=action.duration, resources_gained=rg,
+                    duration=actual_duration, resources_gained=rg,
                     real_time_before=rt_before, real_time_after=real_time,
                 )
 
@@ -595,6 +710,16 @@ class GachaService:
                     if banner_obj is not None:
                         banner_obj._exhaust()
                     collector.on_banner_end(bid, dict(resources), pity_state.to_dict())
+                    recorded_banner_ends.add(bid)
+
+            # 生命周期 exhaust_banner / max_draws 提前终结：在动作结束的同一时刻
+            # 补快照，不能等到名义 available_until。
+            for bid, banner_obj in banners.items():
+                if bid in recorded_banner_ends:
+                    continue
+                if banner_obj.is_exhausted:
+                    collector.on_banner_end(
+                        bid, dict(resources), pity_state.to_dict())
                     recorded_banner_ends.add(bid)
 
         state.real_time = real_time
@@ -630,9 +755,37 @@ class GachaService:
         # 紧凑分支内」，因当时另一条路径返回逐抽记录列表，向 list 赋属性即
         # AttributeError。P81（2026-09-17）删除该路径后此处已无条件，
         # 注释保留作沿革记录。──
+        # 2026-10-28（D 面 S4）：终局 PityState 落盘——此前该字段恒空，
+        # 早停时连 banner_end_pity_states 也没有，整场终局状态无处可取。
+        result.initial_counts = dict(_initial_counts)
+        try:
+            result.final_pity_state = pity_state.to_dict()
+        except Exception:  # pragma: no cover - 快照失败不影响结果
+            result.final_pity_state = {}
         result.iterations = _iterations
         if _zero_progress_msg is not None:
             result.warnings.append(_zero_progress_msg)
+        # 2026-10-28（全系统排查 B1）：零抽数的终局诊断。此前「零资源 + smart」静默返回
+        # 空结果（draws=0、warnings=[]），用户无法区分「资源不足 / 目标已达成 / 策略不匹配」。
+        # 只对「有未达成目标」的零抽告警，避免误杀「初始持有已达标所以不抽」的合法结果。
+        if stats.total_draws == 0:
+            try:
+                _unmet = self.target_cards.get_unfinished_targets(initial_state)
+            except Exception:  # pragma: no cover - 诊断失败不影响模拟结果
+                _unmet = []
+            # 只在「资源确实不足以支付任一池成本」时告警：目标未达成但策略主动不抽
+            # （如 target_hunting 的合法枯竭态）不应误报。
+            _res0 = dict(getattr(initial_state, 'resources', {}) or {})
+            _affordable = any(
+                all(_res0.get(rid, 0) >= amt for rid, amt in opt.items())
+                for _b in banners.values() for _p in _b.pools.values()
+                for opt in (getattr(_p, 'cost', None) or [])
+            )
+            if _unmet and not _affordable:
+                result.warnings.append(
+                    f"零抽数：目标未达成，但整场模拟一次都没有抽卡（初始资源 "
+                    f"{_res0}，策略 {_strategy_key}）"
+                    f"——初始资源不足以支付任一池成本，请检查 [resources].initial 与池成本")
         if _stop_reason == 'exhausted':
             # 第三类失效信号：迭代预算耗尽（含 max_iterations <= 0 的零迭代情形）。
             # 此时循环既不触发零进度判据（签名每轮都在变）、也不报错，final_time

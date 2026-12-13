@@ -163,6 +163,7 @@ def compute_transition_flags_from_gdr(
         return draw_only
 
     flags_per_sim = [[] for _ in range(n_sims)]
+    undefined_found = False
     for pool_id in pool_ids_ordered:
         for sim_idx in range(n_sims):
             if scope == 'cumulative':
@@ -184,18 +185,31 @@ def compute_transition_flags_from_gdr(
                     val = None
             else:
                 agg = aggregates[sim_idx] if aggregates and sim_idx < len(aggregates) else {}
-                if agg:
+                if not agg:
+                    val = None
+                else:
                     agg = dict(agg)
                     agg['card_counts'] = _draw_only_card_counts(
                         agg.get('card_counts', {}), sim_idx, pool_id)
-                val = compute_pool_gdr_single_pool(
-                    agg, pool_id, target_specs, gdr_key,
-                    ssr_ids=ssr_ids, **gdr_kwargs,
-                )
-            if val is None:
+                    pcc = dict(agg.get('pool_card_counts', {}) or {})
+                    pcc[pool_id] = _draw_only_card_counts(
+                        pcc.get(pool_id, {}), sim_idx, pool_id)
+                    agg['pool_card_counts'] = pcc
+                    val = compute_pool_gdr_single_pool(
+                        agg, pool_id, target_specs, gdr_key,
+                        ssr_ids=ssr_ids, **gdr_kwargs,
+                    )
+            if val is None or (isinstance(val, float) and val != val):
+                # 未定义不是失败；整批 flag 置为不可用，避免把未定义算进分母。
+                undefined_found = True
                 flags_per_sim[sim_idx].append(False)
             elif lower_is_better:
                 flags_per_sim[sim_idx].append(val <= threshold)
             else:
                 flags_per_sim[sim_idx].append(val >= threshold)
+    if undefined_found:
+        from .gdr import GDRUndefinedError
+        raise GDRUndefinedError(
+            f'transition flags: GDR {gdr_key} has undefined samples in some pools'
+        )
     return flags_per_sim

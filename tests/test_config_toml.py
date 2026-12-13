@@ -704,7 +704,7 @@ count = 500
 """, name='shape1.toml'))
     unknown = [w for w in store.load_warnings if '未声明参数键' in w]
     assert len(unknown) == 1, store.load_warnings
-    assert 'count' in unknown[0] and 'max_actions' in unknown[0]
+    assert 'count' in unknown[0] and 'max_draws' in unknown[0]
     # 不阻断：条件树照常填充、照常可构造（只是参数用了默认值）
     assert store.stop_condition is not None
 
@@ -918,7 +918,7 @@ cards = ["limited_ssr_1"]
 
 [stop_condition]
 type = "fixed_action_count"
-max_actions = 500
+max_draws = 500
 '''
 
 
@@ -996,7 +996,7 @@ _ILLEGAL_BY_SEGMENT = [
      'resource_id = "exchange_currency"\n', '',
      ConfigError),
     ('stop_condition',
-     '[stop_condition]\ntype = "fixed_action_count"\nmax_actions = 500\n',
+     '[stop_condition]\ntype = "fixed_action_count"\nmax_draws = 500\n',
      '[stop_condition]\nconditions = "not_a_list"\n',
      ConfigError),
     ('toml_syntax',

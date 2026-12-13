@@ -13,8 +13,12 @@ from .pity import (
 from .stop_condition import ConsecutivePoolTargetCondition
 from .schedule import PoolSchedule, PoolScheduleManager
 
+
 import fnmatch
 import os
+
+import logging
+logger = logging.getLogger(__name__)
 
 
 DAY = 86400
@@ -26,9 +30,13 @@ class ConditionalResourceDistribution:
                  resource='draw_resource'):
         self.success_resources: List[float] = []
         self.failure_resources: List[float] = []
+        undefined = 0
 
         for r in simulation_results:
             is_success = success_checker(r)
+            if is_success is None:
+                undefined += 1
+                continue
             final_res = r.get('final_resources', {})
             res_val = final_res.get(resource, 0.0)
 
@@ -36,6 +44,13 @@ class ConditionalResourceDistribution:
                 self.success_resources.append(res_val)
             else:
                 self.failure_resources.append(res_val)
+
+        if undefined:
+            from .gdr import GDRUndefinedError
+            raise GDRUndefinedError(
+                f'worst impact conditional distribution: {undefined} samples have '
+                'an undefined GDR; success/failure split is unavailable'
+            )
 
     def get_conditional_distribution(self, condition='all', use_evt=True):
         if condition == 'success':
@@ -165,8 +180,15 @@ class WorstImpactAnalyzer:
             expected_pools=result['expected'],
         )
 
-    def prepare_simulation_config(self, worst_resource: float) -> dict:
+    def prepare_simulation_config(self, worst_resource: float,
+                                  require_target: bool = True) -> dict:
         self._prepare_pool_info()
+        if require_target and not self._ssr_ids:
+            # 2026-10-26 修复（收口汇总 §一 1.2b）：参照池无 SSR 卡时，原实现仍登记 99 个
+            # `_wi_featured_{i}` 目标，而合成池内一张都没有，成功判据永不成立、读数静默失真。
+            # 现改为明确报错——最差影响分析的前提是「参照池存在可命中的限定目标」。
+            raise ValueError(
+                '参照池无 SSR 卡（或无法确定限定目标），最差影响分析无法构造目标集')
 
         pools = []
         schedules = []
@@ -180,14 +202,24 @@ class WorstImpactAnalyzer:
             pid = f'_worst_impact_pool_{i}'
             featured_id = f'_wi_featured_{i}'
 
+            _renamed = set()
             new_rewards = []
             for r, prob in self._rewards:
+                if r.id in self._featured_ids and r.id in _renamed:
+                    new_rewards.append((r, prob))   # 重复 card_id：只重命名首张，避免同名目标
+                    continue
                 if r.id in self._featured_ids:
+                    _renamed.add(r.id)
+                    # 2026-11-02（用户裁定 2）：虚拟池的 featured 卡是本分析自己构造的，
+                    # 必须自己保证"一定是 featured"——显式写 featured=True，不依赖参照池
+                    # 原 reward 的标记（原 reward 无标记时 compute_scope_mappings 会得到空集，
+                    # 导致保底目标集与成功判定同时失效）。
                     new_r = Reward(
                         id=featured_id,
                         name=f'限定#{i}',
                         resources_gained=dict(r.resources_gained) if r.resources_gained else {},
-                        extra_info=dict(r.extra_info) if r.extra_info else {},
+                        extra_info={**(dict(r.extra_info) if r.extra_info else {}),
+                                    'featured': True},
                     )
                     new_rewards.append((new_r, prob))
                 else:
@@ -204,6 +236,9 @@ class WorstImpactAnalyzer:
                 name=f'新池子#{i}',
                 cost=self._parsed_cost,
                 rewards=new_rewards,
+                excludes_all_pity=getattr(self, '_ref_excludes_all_pity', False),
+                batch_size=getattr(self, '_ref_batch_size', 1),
+                max_draws=getattr(self, '_ref_max_draws', None),
             )
             banner = Banner(
                 id=pid,
@@ -218,16 +253,17 @@ class WorstImpactAnalyzer:
                 available_from=start_time,
                 available_until=end_time,
             ))
-            pool_targets[pid] = featured_id
-            pool_schedules_list.append((pid, start_time, end_time))
-            all_featured_ids.add(featured_id)
-            all_ssr_ids.add(featured_id)
-            card_defs.append({
-                'card_id': featured_id,
-                'name': f'限定#{i}',
-                'rarity': 'SSR',
-                'pools': [pid],
-            })
+            if self._featured_ids:      # 无目标时不登记（仅供「无 SSR 池」的构造型用例）
+                pool_targets[pid] = featured_id
+                pool_schedules_list.append((pid, start_time, end_time))
+                all_featured_ids.add(featured_id)
+                all_ssr_ids.add(featured_id)
+                card_defs.append({
+                    'card_id': featured_id,
+                    'name': f'限定#{i}',
+                    'rarity': 'SSR',
+                    'pools': [pid],
+                })
 
         for r, prob in self._rewards:
             if r.id not in self._featured_ids:
@@ -263,6 +299,27 @@ class WorstImpactAnalyzer:
             if _ps_snapshot is not None:
                 pity_state_init = _ps_snapshot.to_dict()
 
+        # 2026-10-27：合成池把 featured 卡改名成 `_wi_featured_{i}`，原 `selected_card` 必成池外卡；
+        # 且 `PityState` 只有一个 `selected_card`、没有「每池切换目标」机制，改名无法表达 99 池各自
+        # 的定轨目标。故一律置 None：targeted 在本分析中**不生效**（少一层保底 → 需要更多抽），
+        # 与「最差影响」语义一致（保守下界），并登记缺口（P91 / P92 池分模型）。
+        if pity_state_init:
+            from .pity_primitives import TARGETED_TYPES as _T
+            _targeted_names = {
+                pd.name for pd in (getattr(getattr(self.store, 'pity', None), 'pities', None) or [])
+                if getattr(pd, 'btype', '') in _T}
+            _stripped = []
+            for _name in sorted(_targeted_names):
+                _ns = pity_state_init.get('data', {}).get(_name)
+                if _ns is None:
+                    continue
+                _ns['selected_card'] = None
+                _stripped.append(_name)
+            if _stripped:
+                logger.warning(
+                    "worst_impact：合成池无法表达「每池切换定轨目标」，已把 %s 的 selected_card "
+                    "置 None；targeted 在最差影响分析中不生效（保守下界，缺口已登记）", _stripped)
+
         return {
             'pools': pools,
             'schedule_mgr': schedule_mgr,
@@ -288,8 +345,15 @@ class WorstImpactAnalyzer:
         success_counts = defaultdict(int)
         checker = None
         if condition in ('success', 'failure'):
+            from .gdr import GDRUndefinedError
             checker = self._build_success_checker(
                 target_specs=self.target_specs, ssr_ids=self._ssr_ids)
+            batch = checker.check_batch_result(aggregate_data)
+            if not batch.defined:
+                raise GDRUndefinedError(
+                    f'worst impact analysis: {batch.n_undefined}/{batch.n_total} '
+                    'samples have an undefined GDR; success/failure split is unavailable'
+                )
 
         filtered = []
         for result in aggregate_data:
@@ -312,11 +376,14 @@ class WorstImpactAnalyzer:
                     break
             success_counts[consecutive] += 1
 
-        n = num_simulations if num_simulations > 0 else (len(filtered) or 1)
         if condition == 'all':
+            n = num_simulations if num_simulations > 0 else (len(filtered) or 1)
             n_failed = n - len(filtered)
             if n_failed > 0:
                 success_counts[0] += n_failed
+        else:
+            # 条件分布只在过滤后的子集内归一，不能拿全量分母。
+            n = len(filtered) or 1
 
         distribution = {k: count / n for k, count in sorted(success_counts.items())}
         expected = sum(k * prob for k, prob in distribution.items())
@@ -403,6 +470,45 @@ class WorstImpactAnalyzer:
         except (TypeError, ValueError):
             return None
 
+    def _log_narrow_warning(self, rewards):
+        """目标收敛的日志（多 featured 或回退取第一张 SSR 时各打一次）。"""
+        if len(self._featured_ids) > 1:
+            _first = next((r.id for r, _ in rewards if r.id in self._featured_ids), None)
+            logger.warning(
+                '参照池有 %d 张 featured 卡，每个虚拟池只取一张目标卡（保序第一张 %r）；'
+                '多 UP 的语义待收口汇总 §五 5.26 设计', len(self._featured_ids), _first)
+        elif self._ssr_ids and not self._featured_ids:
+            logger.warning(
+                '参照池的 SSR 卡均无 featured 标记，回退取保序第一张 SSR 作为目标卡；'
+                '若该池确实没有 UP 卡，最差影响读数应视为近似')
+
+    def _narrow_featured_to_single(self, rewards):
+        """把 `_featured_ids` 收敛为**恰好一张**（保序第一张）。
+
+        最差影响模型的每个虚拟池只放一张限定目标（`_wi_featured_{i}`），故合成前必须
+        保证目标恰好一张：参照池有 0 张 featured 时回退取第一张 SSR，有多张时取保序
+        第一张。源分布含重复 card_id 时（GUI 分布对话框不校验唯一性）先记日志；去重
+        **只覆盖目标卡改名**（非目标重复 id 会原样保留、card_defs 也可能重复，属源配置
+        缺陷，见收口汇总 §五 5.26 的待决问题 ⑥）。多 UP 池的「任意一张命中」语义与 99
+        个虚拟池的默认构建逻辑，见收口汇总 §五 5.26 的待讨论条目。
+        """
+        _ids = [r.id for r, _ in rewards]
+        _dups = sorted({c for c in _ids if _ids.count(c) > 1})
+        if _dups and not getattr(self, '_narrow_warned', False):
+            logger.warning('参照池分布含重复 card_id（%s），目标卡按 id 去重', _dups)
+        if not getattr(self, '_narrow_warned', False):
+            self._narrow_warned = True
+            self._log_narrow_warning(rewards)
+        if len(self._featured_ids) > 1:
+            _first = next((r.id for r, _ in rewards if r.id in self._featured_ids), None)
+            self._featured_ids = {_first} if _first else set()
+        elif not self._featured_ids and self._ssr_ids:
+            _first = next((r.id for r, _ in rewards if r.id in self._ssr_ids), None)
+            self._featured_ids = {_first} if _first else set()
+        if self._featured_ids:
+            self._featured_prob = sum(
+                prob for r, prob in rewards if r.id in self._featured_ids)
+
     def _prepare_pool_info(self):
         if self.custom_pool_config and self.custom_pool_config.get('distribution'):
             self._apply_custom_pool_config()
@@ -414,6 +520,10 @@ class WorstImpactAnalyzer:
 
         self._ref_pool_entry = pool_entries[-1]
         pe = self._ref_pool_entry
+        # 2026-10-28（第三道 debug）：参照池的保底旁路/批次/上限透传到每个合成池。
+        self._ref_excludes_all_pity = bool(getattr(pe, 'excludes_all_pity', False))
+        self._ref_batch_size = int(getattr(pe, 'batch_size', 1) or 1)
+        self._ref_max_draws = getattr(pe, 'max_draws', None)
 
         cost_str = getattr(pe, 'cost', 'draw_resource:160')
         self._parsed_cost = parse_cost_string(cost_str)
@@ -453,13 +563,7 @@ class WorstImpactAnalyzer:
                     self._featured_ids.add(r.id)
                     self._featured_prob += prob
 
-        if not self._featured_ids and self._ssr_ids:
-            self._featured_ids = set(self._ssr_ids)
-            self._featured_prob = sum(
-                prob for r, prob in rewards
-                if r.id in self._ssr_ids
-            )
-
+        self._narrow_featured_to_single(rewards)
 
         # P61（ISSUE-333）：end_day=None（永久 Banner）时展平视图回填 None——
         # 减法 TypeError；按永久池语义兜底 21 天
@@ -511,13 +615,7 @@ class WorstImpactAnalyzer:
                     self._featured_ids.add(r.id)
                     self._featured_prob += prob
 
-        if not self._featured_ids and self._ssr_ids:
-            self._featured_ids = set(self._ssr_ids)
-            self._featured_prob = sum(
-                prob for r, prob in rewards
-                if r.id in self._ssr_ids
-            )
-
+        self._narrow_featured_to_single(rewards)
         self._rewards = rewards
 
     def _build_pity_engine(self, pools):
@@ -532,7 +630,7 @@ class WorstImpactAnalyzer:
             `'ssr_featured'` → 软保底的目标槽概率为 0 → 每次早退，**保底完全空转**
           · `featured_ids` / `ssr_ids`（新名）与 `scope_cards`（旧名）描述的是同一张卡
             的两个名字，同一份 spec 内部自相矛盾
-        现改为按池调 `compute_scope_mappings()`：四个卡集合与 `card_to_slot` 同源生成，
+        现改为按池调 `compute_scope_mappings()`：两个卡集合与池内 reward id 同源生成，
         `ssr_ids == scope_cards['ssr']` 与 `featured_ids ⊆ scope_cards` 两条不变量
         由构造保证（守卫测试见 `test_pity_integration.TestRarityInferenceConsistency`）。
         """
@@ -546,12 +644,24 @@ class WorstImpactAnalyzer:
             return None
 
         from gacha_simulator.core.config_store import PityDef as _PityDef
+        import dataclasses as _dc
+        from gacha_simulator.core.pity_primitives import TARGETED_TYPES as _TARGETED
+        _wi_keys = [f'_worst_impact_pool_{k}.main' for k in range(MAX_POOLS)]
         pity_defs_list = []
         for pd in self.store.pity.pities:
             if not isinstance(pd, _PityDef):
                 continue
-            # shallow copy via dataclass fields
-            pity_defs_list.append(pd)
+            _kw = {f.name: getattr(pd, f.name) for f in _dc.fields(pd)}
+            # 2026-10-27：per-banner 的 pools 是真实 banner 键，与合成池键全部不匹配；
+            # 未绑定会让 PityEngine 抛 ConfigError。合成池语义上「每个池一个」，退化为全池。
+            _pats = _kw.get('pools') or ('*',)
+            if _pats and not any(fnmatch.fnmatch(k, p) for p in _pats for k in _wi_keys):
+                _kw['pools'] = ('*',)
+            # targeted 的定轨目标在合成池里已被改名，与状态快照同步置 None（见
+            # prepare_simulation_config）；否则构造期 featured 校验会拒。
+            if _kw.get('btype') in _TARGETED:
+                _kw['selected_card_init'] = None
+            pity_defs_list.append(_PityDef(**_kw))
 
         state = PityState()
         from gacha_simulator.core.pity import _build_pity_state_init
@@ -570,15 +680,14 @@ class WorstImpactAnalyzer:
                 if pools_ptn == ('*',) or any(fnmatch.fnmatch(qualified_key, ptn) for ptn in pools_ptn):
                     matching.append(pdef.name)
 
-            # 卡集合按池生成——四个映射与 card_to_slot 同源，id 与池内 reward 一致
+            # 卡集合按池生成——与池内 reward id 同源，覆盖性由下方 `_missing` 校验兜住
             wi_pool = pools[pool_idx].pools['main']
-            scope_cards, featured_cards, scope_slots, featured_slots, card_to_slot = (
-                compute_scope_mappings(wi_pool))
+            scope_cards, featured_cards = compute_scope_mappings(wi_pool)
 
             # 构造期不变量（强制）：卡集合必须覆盖池内每一张卡。两者一旦错开，保底不会
             # 报错，只会静默不生效（聚合把卡算进别的槽位 / 卡级稀有度推断落空），故在此
             # 拦下。见 §3.9.3 ISSUE-006 与 tests/core/test_worst_impact.py 的对齐测试。
-            _covered = set(card_to_slot)
+            _covered = {c for cards in scope_cards.values() for c in cards}
             _missing = {r.id for r, _ in wi_pool.rewards} - _covered
             if _missing:
                 raise ValueError(
@@ -591,9 +700,6 @@ class WorstImpactAnalyzer:
                 ssr_ids={c for c in scope_cards.get('ssr', ())},
                 scope_cards=scope_cards,
                 featured_cards=featured_cards,
-                scope_slots=scope_slots,
-                featured_slots=featured_slots,
-                card_to_slot=card_to_slot,
             )
 
         rr = {k.lower(): v for k, v in self.store.rarity_rank.items()} if hasattr(self, 'store') and self.store else {'ssr': 0, 'sr': 1, 'r': 2}

@@ -41,6 +41,10 @@ def run_plan_search(store, params: dict, progress_callback=None) -> dict:
             max_binary_iterations=int(params.get('max_iter', 20)),
             precision_draws=int(params.get('precision', 1)),
             strategy_name=params.get('strategy', 'smart'),
+            # 2026-10-28（排查 B5）：传策略参数——此前只传策略名，fixed_count 的 count 等
+            # 会回落默认值，搜索结论与主模拟不可比。缺省回退 store 上的配置。
+            strategy_params=(params.get('strategy_params')
+                             or (dict(store.strategy_params) if store else None)),
             upper_bound=float(params.get('upper_bound', 8000.0)),
             lower_bound=float(params.get('lower_bound', 0.0)),
             progress_callback=progress_callback,

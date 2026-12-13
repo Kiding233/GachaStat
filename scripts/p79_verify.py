@@ -60,7 +60,10 @@ def golden_sim_start_date(golden_dir: Path) -> str:
     return GOLDEN_SIM_START_DATE
 
 # 全局允许变化的字段（8.3「有意变更」白名单——阶段 3 的产物）
-GLOBAL_ALLOWED = {'iterations', 'warnings', 'result_version'}
+# 2026-10-28（第三道 debug）：新增 `initial_counts`（GDR 初始持有口径）与
+# `final_pity_state`（终局保底快照，此前恒空）两个字段——基线无此键属预期新增。
+GLOBAL_ALLOWED = {'iterations', 'warnings', 'result_version',
+                  'initial_counts', 'final_pity_state'}
 # 不参与对比（时间戳）
 SKIP_FIELDS = {'generated_at'}
 # 整组豁免的策略（1c 修复了其时间冻结失效形态，全字段按白名单变化）
@@ -117,8 +120,8 @@ def main():
         if key in EXEMPT_STRATEGIES:
             # 整组豁免，但新值必须是「有意变更」描述的那个
             ok = current['final_time'] == env.end_time
-            note = (f'final_time={current["final_time"]:.0f}（== end_time ✓）'
-                    if ok else f'final_time={current["final_time"]:.0f} != end_time ✗')
+            note = (f'final_time={current["final_time"]:.0f}（== end_time OK）'
+                    if ok else f'final_time={current["final_time"]:.0f} != end_time FAIL')
             print(f'  {"OK  " if ok else "FAIL"} {key:26s} 整组豁免（{len(diff)} 字段变化）；{note}')
             if not ok:
                 failures.append((key, ['final_time 未收敛到 env.end_time']))

@@ -58,9 +58,8 @@ TWO_UP_BASE = {'f1': 0.2, 'f2': 0.2, 's1': 0.6}
 def _draw(rarity_rank=None, scope_cards=None, featured_cards=None, base=None):
     """构造一次抽卡的 `DrawInfo`（卡级分布所需的全部映射齐备）。
 
-    **S8-7 起不再构造槽位三字段**（`scope_slots` / `featured_slots` / `card_to_slot`）：
-    它们只服务保留到发布前的旧保底类与等价性装置（ISSUE-901），本文件测的是卡级
-    管道，三个字段在 S8 之后零读者。
+    **S8-7 起不再构造槽位三字段**（GATE-5 末条后字段本身已随旧保底类删除），
+    本文件测的是卡级管道。
     """
     return DrawInfo(
         pool_id='p', pool_instance_id='p_0', reward_id='sr_std',
@@ -588,7 +587,7 @@ class TestNonFeaturedModifier:
 # ══════════════════════════════════════════════════════════════════
 
 class TestSelectedModifier:
-    """`guaranteed` 或定轨就绪时把 scope 的概率整组搬给**定轨选中卡**。"""
+    """已定轨且命定值达阈值时，把 scope 的概率整组搬给**定轨选中卡**（2026-10-27 删 guaranteed）。"""
 
     @staticmethod
     def _two_up_ctx(dist=None):
@@ -604,35 +603,31 @@ class TestSelectedModifier:
         """
         ctx = self._two_up_ctx()
         out = _applied(SelectedModifier(SCOPE, tau=1),
-                       _view(selected_card='f1', guaranteed=True), ctx=ctx)
+                       _view(selected_card='f1', fate_points=1), ctx=ctx)
         assert out['f1'] == pytest.approx(1.0), '定轨卡独得整个 scope'
         assert out['f2'] == pytest.approx(0.0), '兄弟 UP 卡不在 A 内'
         assert out['s1'] == pytest.approx(0.0)
 
-    def test_unset_selected_card_falls_back_to_all_featured(self):
-        """未定轨（`selected_card` 缺失）→ 目标集退化为**全部 featured 卡**。
+    def test_unset_selected_card_does_not_trigger(self):
+        """未定轨（`selected_card` 缺失）→ **不触发**（2026-10-27：不再退化为全部 featured）。
 
-        依据：手册明写「不填卡 ID 时可改用 `guaranteed_init = true` 等效」，该组合正是
-        「出金必是 UP、UP 内按声明权重分配」；旧 `_resolve_selected_slots(None, …)`
-        首行即返回 `featured_slots`。反向断言：若此处返回 `None`，本用例必红。
+        删 guaranteed 后条件首项即 `sel is not None`，未定轨直接返回 None；
+        手册「不填卡 ID 可用 guaranteed_init 等效」的旧口径已作废（该字段对 targeted 被硬拒）。
         """
         ctx = self._two_up_ctx()
-        out = _applied(SelectedModifier(SCOPE, tau=1), _view(guaranteed=True), ctx=ctx)
-        assert out['f1'] == pytest.approx(0.5) and out['f2'] == pytest.approx(0.5)
-        assert out['s1'] == pytest.approx(0.0)
+        out = _applied(SelectedModifier(SCOPE, tau=1), _view(fate_points=1), ctx=ctx)
+        assert out == TWO_UP_BASE, '未定轨时条件不成立，分布保持原值'
 
-    def test_selected_card_outside_featured_falls_back_to_all_featured(self):
-        """定轨卡不在 featured 集内（如写了张标准卡）→ 回退全部 featured 卡。
+    def test_selected_card_outside_scope_does_not_trigger(self):
+        """定轨卡不在该池 scope 卡集内（池外卡）→ **不触发**（2026-10-27 口径：scope 内非 featured 合法）。
 
-        判据与旧 `_resolve_selected_slots` 对齐：它只在 featured 槽里认目标，
-        故「选中一张 scope 内的非 featured 卡」得到的是全部 featured，而不是把那张
-        标准卡当目标（**不得**写成 `sel in scope`）。
+        目标合法性由 config 层校验兜住；运行期遇到非法目标按「本抽不生效」处理，
+        而不是静默退化为「出任意 UP」。
         """
         ctx = self._two_up_ctx()
         out = _applied(SelectedModifier(SCOPE, tau=1),
-                       _view(selected_card='s1', guaranteed=True), ctx=ctx)
-        assert out['f1'] == pytest.approx(0.5) and out['f2'] == pytest.approx(0.5)
-        assert out['s1'] == pytest.approx(0.0)
+                       _view(selected_card='outside', fate_points=1), ctx=ctx)
+        assert out == TWO_UP_BASE, '池外目标不生效'
 
     def test_fate_ready_triggers_without_guaranteed(self):
         """条件内联的第二析取项：已定轨 ∧ `fate_points >= tau`（`fate_ready`）。"""
@@ -651,10 +646,17 @@ class TestSelectedModifier:
                       _view(selected_card='ssr_up')) is not None, 'tau=0 定轨即必出'
         assert _delta(SelectedModifier(SCOPE, tau=0), _View()) is None, '未定轨时 tau=0 不得触发'
 
+    def test_selected_scope_card_not_featured_triggers(self):
+        """正例：scope 内非 featured 卡作目标也要生效（自选类机制，2026-10-27 口径）。"""
+        ctx = self._two_up_ctx()
+        out = _applied(SelectedModifier(SCOPE, tau=1),
+                       _view(selected_card='s1', fate_points=1), ctx=ctx)
+        assert out['s1'] == pytest.approx(1.0), '非 featured 但 scope 内的目标应生效'
+
     def test_state_keys_declare_selected_card(self):
         """`state_keys()` 须含读键 `selected_card`（§3.1.1 的 Modifier 行：读键就申报）。"""
         assert SelectedModifier(SCOPE).state_keys() == \
-            ('guaranteed', 'fate_points', 'selected_card')
+            ('fate_points', 'selected_card')
 
 
 # ══════════════════════════════════════════════════════════════════
@@ -850,7 +852,7 @@ class TestTransferFamilyInvariants:
             ('rotating', RotatingModifier(SCOPE), _view(guaranteed=True), _ctx()),
             ('non_featured', NonFeaturedModifier(SCOPE), _view(forced_loss=True), _ctx()),
             ('selected', SelectedModifier(SCOPE, tau=1),
-             _view(selected_card='ssr_up', guaranteed=True), _ctx()),
+             _view(selected_card='ssr_up', fate_points=1), _ctx()),
             ('not_owned', NotOwnedModifier(SCOPE, threshold=1), _view(counter=1),
              _ctx_with_sim(BASE)),
         ]
@@ -928,7 +930,7 @@ def _empty_target_cases():
         ('rotating', RotatingModifier(SCOPE), _view(guaranteed=True), no_featured),
         ('non_featured', NonFeaturedModifier(SCOPE), _view(forced_loss=True),
          all_featured),
-        ('selected', SelectedModifier(SCOPE, tau=1), _view(guaranteed=True),
+        ('selected', SelectedModifier(SCOPE, tau=1), _view(fate_points=1),
          no_featured),
         ('not_owned', NotOwnedModifier(SCOPE, threshold=1), _view(counter=1),
          _ctx_with_sim(BASE, owned=('ssr_up',), featured_cards={'ssr': ('ssr_up',)})),
@@ -956,3 +958,65 @@ def test_empty_target_set_returns_none(label, mod, view, ctx):
     dist = dict(ctx.current)
     assert mod.compute_delta(view, dist, ctx) is None, (
         f'{label}：目标集为空时须返回 None（恒等），不得把空集传给 transfer_linear')
+
+
+# ══════════════════════════════════════════════════════════════════
+# 2026-10-26「7B 恢复支」：SoftModifier 的 target 维度
+# ══════════════════════════════════════════════════════════════════
+# 裁决 7B（2026-10-05）曾把 soft 的 `target_featured` 类型级硬拒；恢复后
+# `target='featured'` 的 A = featured 子集、Q = 更低稀有度 ∪（scope − A），
+# `target='scope'` 与恢复前逐位一致。以下四条钉住该判别面。
+
+
+class TestSoftModifierTargetFeatured:
+    """`SoftModifier(target=...)` 的 A / Q / amount 判别面。"""
+
+    def _mod(self, target='featured'):
+        return SoftModifier(SCOPE, deltas=((0, 10.0),), target=target)
+
+    def test_featured_target_moves_mass_only_into_up_cards(self):
+        d = self._mod('featured').compute_delta(_view(counter=1), dict(BASE), _ctx())
+        assert d is not None
+        assert d['ssr_up'] == pytest.approx(0.10)          # A = featured 子集，独得转移量
+        p_q = BASE['ssr_std'] + BASE['sr_std'] + BASE['r_std']
+        for c in ('ssr_std', 'sr_std', 'r_std'):           # Q = 更低稀有度 ∪（scope − A）
+            assert d[c] == pytest.approx(-0.10 * BASE[c] / p_q)
+        assert sum(d.values()) == pytest.approx(0.0)
+
+    def test_scope_target_keeps_pre_recovery_behaviour(self):
+        d = self._mod('scope').compute_delta(_view(counter=1), dict(BASE), _ctx())
+        p_a = BASE['ssr_up'] + BASE['ssr_std']
+        assert d['ssr_up'] == pytest.approx(0.10 * BASE['ssr_up'] / p_a)   # A 内按 current 比例
+        assert d['ssr_std'] == pytest.approx(0.10 * BASE['ssr_std'] / p_a)
+        p_q = BASE['sr_std'] + BASE['r_std']
+        assert d['sr_std'] == pytest.approx(-0.10 * BASE['sr_std'] / p_q)
+        assert sum(d.values()) == pytest.approx(0.0)
+
+    def test_featured_target_uses_current_shape_inside_a(self):
+        """A 含两张 UP 时增量按**当前**比例分（不是 base 权重）——恢复支的判别点。"""
+        dist = {'f1': 0.3, 'f2': 0.1, 's1': 0.6}
+        d = SoftModifier('ssr', deltas=((0, 10.0),), target='featured').compute_delta(
+            _view(counter=1), dist,
+            _ctx(scope_cards=TWO_UP_CARDS, featured_cards=TWO_UP_FEATURED, base=TWO_UP_BASE))
+        assert d['f1'] == pytest.approx(0.10 * 0.3 / 0.4)
+        assert d['f2'] == pytest.approx(0.10 * 0.1 / 0.4)
+        assert d['s1'] == pytest.approx(-0.10)   # Q = scope − A = ('s1',)
+        assert sum(d.values()) == pytest.approx(0.0)
+
+    def test_empty_featured_falls_back_to_scope(self):
+        d = self._mod('featured').compute_delta(
+            _view(counter=1), dict(BASE), _ctx(featured_cards={'ssr': ()}))
+        d_scope = self._mod('scope').compute_delta(_view(counter=1), dict(BASE), _ctx())
+        assert d == pytest.approx(d_scope)
+
+
+def test_transfer_full_q_leaves_no_negative_residue():
+    """F2④：转移族 amount == p(Q) 时，归一化输出不得有负残值（浮点减法）。"""
+    from gacha_simulator.core.pity_primitives import transfer_linear, _apply_delta
+
+    dist = {'a': 0.1, 'b': 0.2, 'r1': 0.35, 'r2': 0.35}
+    d = transfer_linear(dist, ('a', 'b'), ('r1', 'r2'),
+                        dist['r1'] + dist['r2'])
+    out = _apply_delta(dist, d)
+    assert min(out.values()) >= 0.0, out
+    assert abs(sum(out.values()) - 1.0) <= 1e-12, out

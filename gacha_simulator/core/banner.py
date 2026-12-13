@@ -13,6 +13,8 @@ TransitionRule 描述，边缘触发（edge-triggered），由 after_draw 事件
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Set
 
+from .pool import probabilities_by_reward_id
+
 DAY = 86400
 
 
@@ -60,6 +62,9 @@ class DrawOutcome:
     pool_id: str
     pity_triggered: bool
     triggered_pity_name: Optional[str] = None
+    # 2026-10-28（F 面 B1）：本抽是否出 featured 卡的独立事实——pity_triggered 已改为
+    # 「保底触发/重置条件」语义，策略 stop_on_featured 不能再复用它。
+    featured_hit: bool = False
     pity_counter_max: int = 0  # ISSUE-108：本次抽前保底计数峰值（after_draw reset 前采集，供 pool_counter_max）
 
 
@@ -212,9 +217,10 @@ class Banner:
         pool_key = self._pool_key_of(pool)
         qualified_key = f"{self.id}.{pool_key}"
 
-        probabilities = {r.id: p for r, p in pool.rewards}
+        probabilities = probabilities_by_reward_id(pool.rewards)
         pity_triggered = False
         triggered_pity_name = None
+        featured_hit = False
         counter_peak = 0  # ISSUE-108：抽前保底计数峰值（旁路分支恒 0）
 
         if pool.excludes_all_pity or pity_engine is None:
@@ -249,11 +255,16 @@ class Banner:
                     (pity_engine.get_counter(name) for name in pity_spec.pity_names),
                     default=0,
                 )
-            pity_engine.after_draw(qualified_key, pity_state, reward.id, sim_view)
-            # 保底触发判定：本次抽到的卡满足重置条件（featured SSR）
-            if pity_spec and reward.id in pity_spec.featured_ids and pity_spec.pity_names:
+            _fired = pity_engine.after_draw(qualified_key, pity_state, reward.id, sim_view)
+            # 2026-10-28（用户裁决 A1）：保底触发判定改取引擎的真实触发名单（did_fire），
+            # 不再按「本抽的卡在 featured_ids 里」推断——后者是「出 featured」而非「触发保底」。
+            if _fired and pity_spec and pity_spec.pity_names:
                 pity_triggered = True
-                triggered_pity_name = ','.join(pity_spec.pity_names)
+                triggered_pity_name = ','.join(_fired)
+
+        # 2026-10-28（B 面 B0）：featured_hit 是抽卡事实，与是否走保底分支无关——
+        # 在 reward 产出后无条件计算（旁路 / 无引擎池同样有效，避免 stop_on_featured 静默失效）。
+        featured_hit = bool((getattr(reward, 'extra_info', None) or {}).get('featured'))
 
         # 抽数自增
         self._pool_draws[pool_key] = self._pool_draws.get(pool_key, 0) + 1
@@ -272,6 +283,7 @@ class Banner:
             pool_id=pool_key,
             pity_triggered=pity_triggered,
             triggered_pity_name=triggered_pity_name,
+            featured_hit=featured_hit,
             pity_counter_max=counter_peak,
         )
 
@@ -287,14 +299,11 @@ class Banner:
         兜底语义（ISSUE-010）：活跃池因 max_draws 耗尽且无 pool_exhausted 规则接管时，
         Banner 自动 exhaust（避免路由到已耗尽池产生未定义行为）。
         """
-        handled_pool_exhausted = False
         for rule in self.lifecycle:
             satisfied = self._eval_rule(rule, card_id, real_time)
             if satisfied and not rule._prev_satisfied:
                 rule._prev_satisfied = True
                 if rule.action == 'switch_to':
-                    if rule.condition == 'pool_exhausted':
-                        handled_pool_exhausted = True
                     self._switch_to(rule.target)
                 elif rule.action == 'exhaust_banner':
                     self._exhaust()
@@ -302,8 +311,10 @@ class Banner:
             elif not satisfied:
                 rule._prev_satisfied = False
 
-        # 兜底：活跃池已耗尽且无 pool_exhausted 规则接管 → 自动 exhaust
-        if self._active_pool_id in self._exhausted_pools and not handled_pool_exhausted:
+        # 兜底：规则执行完后活跃池仍已耗尽 → 自动 exhaust。
+        # 2026-10-28（第三道 debug）：不再由「本抽有 pool_exhausted 规则接管」抑制——
+        # 该标志不保证切换目标可用；切回已耗尽池时曾因此多抽一发、突破 max_draws。
+        if self._active_pool_id in self._exhausted_pools:
             self._exhaust()
 
     # ── 内部辅助 ──

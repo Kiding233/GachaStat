@@ -125,6 +125,9 @@ class SimulationEnv:
     card_defs: list
     initial_resources: Dict[str, float]
     target_ids: set = dc_field(default_factory=set)
+    # 2026-10-28（全系统排查 A2）：[[targets]].pool_ids 的运行时传递通道。
+    # 此前只解析/写回、运行时仅从 card_defs 反填，缺 [[card]] 时该配置完全无效。
+    target_pool_ids: Dict[str, list] = dc_field(default_factory=dict)
     ssr_ids: set = dc_field(default_factory=set)
     all_drawable_ids: list = dc_field(default_factory=list)
     pool_end_times: Dict[str, float] = dc_field(default_factory=dict)
@@ -350,10 +353,10 @@ def _build_pity_engine_from_gui(pity_config, pools, pool_featured_map=None, pool
                         if pool_featured_map else set())
             ssr = (pool_ssr_map.get(qualified_key) or pool_ssr_map.get(pool_key, set())
                    if pool_ssr_map else set())
-            scope_cards, featured_cards, scope_slots, featured_slots, card_to_slot = compute_scope_mappings(p)
+            scope_cards, featured_cards = compute_scope_mappings(p)
             # 构造期不变量（强制）：同 worst_impact._build_pity_engine——卡集合与池内 id
             # 一旦错开，保底静默失效而不报错
-            _missing = {r.id for r, _ in p.rewards} - set(card_to_slot)
+            _missing = {r.id for r, _ in p.rewards} - {c for cards in scope_cards.values() for c in cards}
             if _missing:
                 raise ValueError(
                     f'{qualified_key}: 卡集合未覆盖池内 reward {sorted(_missing)}——'
@@ -364,9 +367,6 @@ def _build_pity_engine_from_gui(pity_config, pools, pool_featured_map=None, pool
                 ssr_ids=ssr,
                 scope_cards=scope_cards,
                 featured_cards=featured_cards,
-                scope_slots=scope_slots,
-                featured_slots=featured_slots,
-                card_to_slot=card_to_slot,
             )
 
     return PityEngine(pool_specs, pity_defs_list, state=state, rarity_rank=rarity_rank)
@@ -432,7 +432,7 @@ def _make_worker_profiler(env: SimulationEnv):
         return None
 
 
-def _build_target_set(card_defs, target_specs):
+def _build_target_set(card_defs, target_specs, target_pool_ids=None):
     """构建 TargetCardSet（单/多进程共用）。
 
     P61（Ph6 / ISSUE-315 / BLOCK-1 修复）：TargetCard.pool_ids 一律取 banner 级段——
@@ -444,15 +444,18 @@ def _build_target_set(card_defs, target_specs):
     if not target_specs:
         return TargetCardSet([])
     card_def_map = {c['card_id']: c for c in card_defs} if card_defs else {}
+    configured = target_pool_ids or {}
     targets = []
     for card_id, qty in target_specs.items():
-        raw_pools = card_def_map.get(card_id, {}).get('pools', [])
+        # 2026-10-28（排查 A2）：优先 [[targets]].pool_ids；缺省回退 [[card]].pools 反填。
+        raw_pools = configured.get(card_id) or card_def_map.get(card_id, {}).get('pools', [])
         pools = [k.split('.')[0] if '.' in k else k for k in raw_pools]
         targets.append(TargetCard(card_id=card_id, pool_ids=pools, quantity_needed=qty))
     return TargetCardSet(targets)
 
 
-def _wk_init(env: SimulationEnv, target_specs: Dict[str, int] = None):
+def _wk_init(env: SimulationEnv, target_specs: Dict[str, int] = None,
+             initial_resources: Dict[str, float] = None):
     """子进程 initializer——将 SimulationEnv 注入子进程全局变量，预构建不可变数据。"""
     global _wk_env, _wk_target_set, _wk_extractor, _wk_return_compact, _wk_profiler
     global _wk_metrics_dir
@@ -494,7 +497,7 @@ def _wk_init(env: SimulationEnv, target_specs: Dict[str, int] = None):
 
     # P61（Ph6 / ISSUE-315）：TargetCard.pool_ids 一律为 banner 级键，与
     # run_batch_parallel 主进程共用 _build_target_set，避免口径漂移（BLOCK-1）
-    _wk_target_set = _build_target_set(env.card_defs, target_specs)
+    _wk_target_set = _build_target_set(env.card_defs, target_specs, getattr(env, 'target_pool_ids', None))
 
     # 预构建 WorkerLocalExtractor（每个 worker 一份，并行提取）
     from gacha_simulator.core.streaming import WorkerLocalExtractor
@@ -503,7 +506,10 @@ def _wk_init(env: SimulationEnv, target_specs: Dict[str, int] = None):
         target_ids=env.target_ids,
         ssr_ids=env.ssr_ids,
         target_specs=target_specs or {},
-        initial_resources=env.initial_resources,
+        # 2026-10-28（排查 B3）：提取器须用本次运行的初始资源，而不是 env 的——
+        # 调用方覆盖 initial_resources 时热力图分箱会与模拟状态口径不一致。
+        initial_resources=(initial_resources if initial_resources is not None
+                           else env.initial_resources),
         n_heatmap_bins=getattr(env, 'n_heatmap_bins', 50),
         max_keep=min(200, max(10, len(target_specs or {}) * 2 + 10)),
     )
@@ -833,7 +839,8 @@ def run_batch_parallel(
         env.strategy_params = strategy_params
 
     # 构建 TargetCardSet（单/多进程共用）
-    target_set = _build_target_set(env.card_defs, target_specs)
+    target_set = _build_target_set(env.card_defs, target_specs,
+                                   getattr(env, 'target_pool_ids', None))
 
     # P79（阶段 3）：三条执行路径（进程内 / MPPool / mp_failed 兜底）各自的告警
     # 统一累加到此，在各自的终点写入 BatchResult.warnings——兜底路径正是 MPPool
@@ -857,7 +864,7 @@ def run_batch_parallel(
             target_ids=env.target_ids,
             ssr_ids=env.ssr_ids,
             target_specs=target_specs or {},
-            initial_resources=env.initial_resources,
+            initial_resources=initial_resources,
             n_heatmap_bins=getattr(env, 'n_heatmap_bins', 50),
             max_keep=min(200, max(10, len(target_specs or {}) * 2 + 10)),
         )
@@ -951,7 +958,7 @@ def run_batch_parallel(
             with MPPool(
                 processes=workers,
                 initializer=_wk_init,
-                initargs=(env, target_specs),
+                initargs=(env, target_specs, initial_resources),
             ) as mp_pool:
                 if collect_perf:
                     # 进程池构造到就绪（含 initializer 执行完毕）
@@ -1063,7 +1070,8 @@ def run_batch_parallel(
             target_ids=env.target_ids,
             ssr_ids=env.ssr_ids,
             target_specs=target_specs or {},
-            initial_resources=env.initial_resources,
+            # 2026-10-28（D 面 B3）：与另两条路径一致，用本次运行的初始资源。
+            initial_resources=initial_resources,
             n_heatmap_bins=getattr(env, 'n_heatmap_bins', 50),
             max_keep=min(200, max(10, len(target_specs or {}) * 2 + 10)),
         )
@@ -1146,7 +1154,10 @@ class SimulationEnvBuilder:
 
         # P79 4a2：原局部 DAY = 86400 随内联 end_time 表达式一并移除——
         # 终点公式已提为 core 层 resolve_banner_end_time（其内自带 DAY）
-        banner_entries = config_store.banner.banners
+        # 2026-10-28（E 面 F6）：enabled=False 的 banner 不参与模拟——此前只被 GDR 的
+        # _obtainable 过滤，运行时照样抽取，出现「禁用池在跑、GDR 判不可达」的矛盾。
+        banner_entries = [b for b in config_store.banner.banners
+                          if getattr(b, 'enabled', True)]
         schedules = []
         banners = []
         pool_featured_map = {}
@@ -1292,8 +1303,11 @@ class SimulationEnvBuilder:
                             card_defs[idx]['pools'].append(qkey)
 
         target_ids = set()
+        target_pool_ids: Dict[str, list] = {}
         for tc in getattr(config_store, 'target_cards', []):
             target_ids.add(tc.card_id)
+            # 2026-10-28（D 面预警）：[[targets]].pool_ids 的运行时通道，此前未填导致恒空。
+            target_pool_ids[tc.card_id] = list(tc.pool_ids or [])
 
         ssr_ids = set()
         for cd in config_store.card_defs:
@@ -1373,6 +1387,7 @@ class SimulationEnvBuilder:
             card_defs=card_defs,
             initial_resources=initial_resources,
             target_ids=target_ids,
+            target_pool_ids=target_pool_ids,
             ssr_ids=ssr_ids,
             all_drawable_ids=all_drawable_ids,
             pool_end_times=pool_end_times,
@@ -1430,7 +1445,8 @@ class SimulationEnvBuilder:
         import datetime as _dt
 
         gain_functions = []
-        total_days = int(end_time / 86400) + 1 if end_time else 30
+        # 2026-11-02（复核 5.29-4 #7）：end_time=0 是合法时刻，不能用真值判断
+        total_days = int(end_time / 86400) + 1 if end_time is not None else 30
 
         # 解析起始日期（默认当天）
         start_date_str = getattr(config_store, 'sim_start_date', None)

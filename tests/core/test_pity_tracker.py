@@ -161,7 +161,7 @@ class TestN1Phase:
 # ══════════════════════════════════════════════════════════════════
 
 class TestCommitReset:
-    """`commit` 落重置；`skip_reset` 是 deactivate_on_early_hit 的例外通道。"""
+    """`commit` 落重置；`skip_reset` 是 retire_on_scope_draw 的例外通道。"""
 
     def test_commit_resets_on_scope_rarity(self):
         """`reset_on='ssr'`：出 SSR 归零，出 SR 不归零。"""
@@ -204,7 +204,7 @@ class TestCommitReset:
         assert st.get(NAME, 'counter', 0) == 3
 
     def test_commit_skip_reset_skips_reset(self):
-        """`skip_reset=True` 跳过重置——`deactivate_on_early_hit` 的例外通道
+        """`skip_reset=True` 跳过重置——`retire_on_scope_draw` 的例外通道
         （旧 `_on_reset()` 返回 True 时提前 return，实测第 5 抽命中后 counter
         仍为 5，而非归 0）。"""
         tr, st = _tracker(reset_on=SCOPE)
@@ -365,7 +365,7 @@ class TestFlagTrackerFlip:
         `RotatingBehavior.after_draw` 逐行同构。
 
         **S6a 审查收口**：本用例**守的行为未变**（仍断言标志照翻），只改理由。原文
-        的理由「该参数对事件驱动型不可达（`deactivate_on_early_hit` 被 H3 硬拒）」
+        的理由「该参数对事件驱动型不可达（`retire_on_scope_draw` 被 H3 硬拒）」
         已随 S6a 删除拒绝分支而作废，此处的判据改为族属划线。
         """
         tr, st = _flag_tracker()
@@ -485,28 +485,15 @@ CR_NAME = 'ssr_cr'
 
 
 def _cr_ctx(rarity='sr', is_featured=False, state=None, current=None):
-    """**双用途夹具**：既喂新零件 `StreakTracker`，也喂旧 `RotatingCRBehavior`。
+    """卡级上下文：只带 `(rarity, is_featured)` 与卡级 `current`。
 
-    槽位三字段与槽位名键的 `current` **必须保留**：`RotatingCRBehavior.before_draw`
-    经 `_featured_slots(ctx)` / `_scope_total_prob(ctx)` 读它们，空表即走
-    `if not featured_slots: return ctx.current.copy()` 早退，对照腿随即退化为
-    「新侧有调整 vs 旧侧恒等」的比较。故本夹具**不在 S8-7 的槽位剥离面内**
-    （ISSUE-901：槽位字段保留至「发布前一次性移除旧保底类」的 commit，届时本夹具
-    随旧类对照腿一并消失）。
-
-    **该保留是语义性的、不是断言承重的（S8-7 实测登记）**：本文件的断言读的是
-    **随机消费次数**与 `cr_counter` 轨迹，两者都由 `(rarity, is_featured)` 与
-    `cr_state_probs` 驱动、**不读分布**，故把本夹具的槽位字段删掉后本文件仍全绿
-    （实测 205 passed，含 `test_pity_registry_schema.py` 的同类变异）。即：删掉
-    不会让任何用例变红，只会静默削弱「逐位对照」的含义。这正是保留它的理由，
-    也是 GATE-5 末条不得顺手删它的理由。
+    P64 GATE-5（2026-10-26）：旧 `RotatingCRBehavior` 已删除，本夹具不再需要
+    槽位三字段（原双用途形态随旧类对照腿一并消失）。
     """
     st = state if state is not None else PityState()
     draw = DrawInfo(
         pool_id='p', pool_instance_id='p_0', reward_id=f'{rarity}_card',
         reward_rarity=rarity, is_featured=is_featured,
-        scope_slots={'ssr': ('ssr', 'ssr_featured')},
-        featured_slots={'ssr': ('ssr_featured',)},
     )
     return PityContext(
         draw=draw, state=st,
@@ -630,9 +617,8 @@ class TestStreakTrackerH4RandomConsumption:
         (False, True,  0, 0.018, [0.0, 0.0, 0.0, 1.0], 'readonly → 不掷'),
     ]
 
-    def test_random_consumption_matches_old_behavior(self, monkeypatch):
+    def test_random_consumption_matches_golden(self, monkeypatch):
         import random as _random
-        from gacha_simulator.core.pity import RotatingCRBehavior
 
         golden = _golden('tracker.random_consumption')
         assert [list(row) for row in self.CASES] == golden['input']['cases'], \
@@ -649,16 +635,6 @@ class TestStreakTrackerH4RandomConsumption:
 
             monkeypatch.setattr(_random, 'random', fake_random)
 
-            # 旧实现
-            old_st = PityState()
-            old = RotatingCRBehavior('cr', old_st, scope=SCOPE, cr_counter_threshold=3,
-                                     cr_base_rate=base_rate, cr_state_probs=probs)
-            if guaranteed:
-                old_st.set('cr', 'guaranteed', True)
-            old_st.set('cr', 'cr_counter', counter)
-            calls['n'] = 0
-            old.before_draw(_cr_ctx(state=old_st), readonly=readonly)
-            old_n = calls['n']
 
             # 新实现
             new_st = PityState()
@@ -672,15 +648,9 @@ class TestStreakTrackerH4RandomConsumption:
             tr.prepare(_cr_ctx(state=new_st), new_st, 'cr', readonly)
             new_n = calls['n']
 
-            assert old_n == new_n, (
-                f'{why}：旧实现掷 {old_n} 次、新实现掷 {new_n} 次'
-                f'（guaranteed={guaranteed} readonly={readonly} counter={counter} '
-                f'base_rate={base_rate} probs={probs}）'
-            )
-            assert old_n == counts[idx], f'{why}：旧实现消费次数与 golden 不等'
             assert new_n == counts[idx], f'{why}：新实现消费次数与 golden 不等'
 
-    def test_cr_counter_trajectory_matches_old_behavior(self, monkeypatch):
+    def test_cr_counter_trajectory_matches_golden(self, monkeypatch):
         """15 抽序列下 `cr_counter` 轨迹与旧实现逐位相同（含 `was_guaranteed` 读点）。
 
         **S7e 如实登记**：本条的 golden 对三个种子给出**同一条**轨迹——`cr_counter`
@@ -688,7 +658,6 @@ class TestStreakTrackerH4RandomConsumption:
         既有形态，判别力来自「1..4 阶梯」而非种子差异。
         """
         import random as _random
-        from gacha_simulator.core.pity import RotatingCRBehavior
 
         def make_rng(seed):
             rng = _random.Random(seed)
@@ -706,16 +675,6 @@ class TestStreakTrackerH4RandomConsumption:
         assert list(golden['input']['seeds']) == [1, 7, 42], '输入漂移：种子表与 golden 不同'
 
         for seed in (1, 7, 42):
-            old_st = PityState()
-            old = RotatingCRBehavior('cr', old_st, scope=SCOPE, cr_counter_threshold=3,
-                                     cr_base_rate=0.018, cr_state_probs=[0.0, 0.0, 0.75, 1.0])
-            monkeypatch.setattr(_random, 'random', make_rng(seed))
-            old_traj = []
-            for rarity, feat in seq:
-                ctx = _cr_ctx(rarity=rarity, is_featured=feat, state=old_st)
-                old.before_draw(ctx)
-                old.after_draw(ctx)
-                old_traj.append(old_st.get('cr', 'cr_counter', 0))
 
             new_st = PityState()
             streak = StreakTracker(scope=SCOPE, judge='featured', threshold=3,
@@ -734,9 +693,7 @@ class TestStreakTrackerH4RandomConsumption:
                 flag.commit(ctx, new_st, 'cr')
                 new_traj.append(new_st.get('cr', 'cr_counter', 0))
 
-            assert old_traj == new_traj, f'seed={seed}：旧 {old_traj} 新 {new_traj}'
             exp = golden['expected'][str(seed)]
-            assert old_traj == exp, f'seed={seed}：旧实现轨迹与 golden 不等'
             assert new_traj == exp, f'seed={seed}：新实现轨迹与 golden 不等'
 
 
@@ -898,9 +855,8 @@ class TestFateTrackerProtocol:
             return
         raise AssertionError('未 rebind 的 FateTracker 不应可用')
 
-    def test_fate_tracker_trajectory_matches_old_behavior(self):
+    def test_fate_tracker_trajectory_matches_golden(self):
         """12 抽序列下四个键的轨迹与旧 `TargetedBehavior.after_draw` 逐位相同。"""
-        from gacha_simulator.core.pity import TargetedBehavior
 
         seq = [('ssr', 'other'), ('sr', 'up_card'), ('ssr', 'up_card'),
                ('ssr', 'other'), ('ssr', 'other'), ('sr', 'other'),
@@ -913,13 +869,6 @@ class TestFateTrackerProtocol:
         assert list(golden['input']['keys']) == list(FATE_KEYS), \
             '输入漂移：四键与 golden 不同'
 
-        old_st = PityState()
-        old = TargetedBehavior('tg', old_st, scope=SCOPE, fate_threshold=2)
-        old_st.set('tg', 'selected_card', 'up_card')
-        old_traj = []
-        for rarity, rid in seq:
-            old.after_draw(_ctx(rarity=rarity, reward_id=rid, state=old_st))
-            old_traj.append(tuple(old_st.get('tg', k, 0) for k in FATE_KEYS))
 
         new_st = PityState()
         fate = FateTracker(**FATE_KW)
@@ -930,20 +879,13 @@ class TestFateTrackerProtocol:
             fate.commit(_ctx(rarity=rarity, reward_id=rid, state=new_st), new_st, 'tg')
             new_traj.append(tuple(new_st.get('tg', k, 0) for k in FATE_KEYS))
 
-        assert old_traj == new_traj, f'旧 {old_traj}\n新 {new_traj}'
-        assert [list(t) for t in old_traj] == golden['expected'], '旧类侧轨迹与 golden 不等'
         assert [list(t) for t in new_traj] == golden['expected'], '生产侧轨迹与 golden 不等'
 
-    def test_fate_tracker_trajectory_matches_old_when_not_selected(self):
+    def test_fate_tracker_trajectory_matches_golden_when_not_selected(self):
         """未定轨（`selected_card=None`）时两侧轨迹同为「整段不动」。"""
-        from gacha_simulator.core.pity import TargetedBehavior
 
         golden = _golden('tracker.fate_trajectory.unselected')
 
-        old_st = PityState()
-        old = TargetedBehavior('tg', old_st, scope=SCOPE, fate_threshold=2)
-        old_st.set('tg', 'selected_card', None)
-        old.after_draw(_ctx(rarity='ssr', reward_id='any', state=old_st))
 
         new_st = PityState()
         fate = FateTracker(**FATE_KW)
@@ -951,10 +893,6 @@ class TestFateTrackerProtocol:
         new_st.set('tg', 'selected_card', None)
         fate.commit(_ctx(rarity='ssr', reward_id='any', state=new_st), new_st, 'tg')
 
-        for k in FATE_KEYS:
-            assert old_st.get('tg', k, 0) == new_st.get('tg', k, 0), k
-        assert [old_st.get('tg', k, 0) for k in FATE_KEYS] == golden['expected'], \
-            '旧类侧与 golden 不等'
         assert [new_st.get('tg', k, 0) for k in FATE_KEYS] == golden['expected'], \
             '生产侧与 golden 不等'
         assert new_st.get('tg', 'fate_points', 0) == 0
@@ -1028,18 +966,18 @@ class TestBuildLifecycle:
         （ISSUE-406：`_build_activation_graph` 对每条 behavior 读 `lc.depends_on`）。"""
         for kw in ({}, {'max_triggers': 2}, {'depends_on': 'src'},
                    {'depends_on': 'src', 'max_triggers': 3}):
-            lc = build_lifecycle(_pdef(deactivate_on_early_hit=True, **kw))
-            assert lc.deactivate_on_early_hit is True
+            lc = build_lifecycle(_pdef(retire_on_scope_draw=True, **kw))
+            assert lc.retire_on_scope_draw is True
             assert lc.depends_on == kw.get('depends_on')
             assert lc.namespace is None
 
     def test_build_lifecycle_retirement_axis_is_max_triggers(self):
-        """退役维取 `max_triggers`，**不是** `deactivate_on_early_hit`。
+        """退役维取 `max_triggers`，**不是** `retire_on_scope_draw`。
 
         后者是与两维正交的第三个开关——只配它时仍产出 `AlwaysActive`，
         退役由 `should_deactivate` 单独判定。
         """
-        lc = build_lifecycle(_pdef(deactivate_on_early_hit=True))
+        lc = build_lifecycle(_pdef(retire_on_scope_draw=True))
         assert isinstance(lc, AlwaysActive)
         assert lc.state_keys() == ()
 
@@ -1086,16 +1024,22 @@ class TestLifecycleRetirement:
         lc = build_lifecycle(_pdef())
         st = PityState()
         ctx = _ctx(state=st)
-        assert lc.should_deactivate(ctx, st, LC_NAME, False) is False
-        assert lc.should_deactivate(ctx, st, LC_NAME, True) is False
+        assert lc.should_deactivate(ctx, st, LC_NAME, False, False) is False
+        assert lc.should_deactivate(ctx, st, LC_NAME, True, False) is False
 
-    def test_deactivate_on_early_hit_retires_on_fired(self):
-        """配 `deactivate_on_early_hit` 时：`fired=True` → 退役；`False` → 不退役。"""
-        lc = build_lifecycle(_pdef(deactivate_on_early_hit=True))
+    def test_retire_on_scope_draw_retires_on_dropped(self):
+        """配 `retire_on_scope_draw` 时退役看 `dropped`（出 scope 卡），不看 `fired`。
+
+        2026-10-26（2.15）：`fired` 是重置判据（随 `reset` 漂移），退役必须用独立
+        的「出 scope 卡」判据 `dropped`，否则 `on_effective` 下会被误读。
+        """
+        lc = build_lifecycle(_pdef(retire_on_scope_draw=True))
         st = PityState()
         ctx = _ctx(state=st)
-        assert lc.should_deactivate(ctx, st, LC_NAME, False) is False
-        assert lc.should_deactivate(ctx, st, LC_NAME, True) is True
+        assert lc.should_deactivate(ctx, st, LC_NAME, False, False) is False
+        assert lc.should_deactivate(ctx, st, LC_NAME, True, False) is False, \
+            'fired=True 但未出 scope 卡，不得退役（与 reset 解耦）'
+        assert lc.should_deactivate(ctx, st, LC_NAME, False, True) is True
 
     def test_finite_active_counts_only_on_fired(self):
         """`triggers` **只在 `fired` 时累加**——无条件累加会退化为「抽数」。
@@ -1106,12 +1050,12 @@ class TestLifecycleRetirement:
         st = PityState()
         ctx = _ctx(state=st)
         for _ in range(5):
-            assert lc.should_deactivate(ctx, st, LC_NAME, False) is False
+            assert lc.should_deactivate(ctx, st, LC_NAME, False, False) is False
         assert st.get(LC_NAME, 'triggers', 0) == 0, '未触发不得累加'
 
-        assert lc.should_deactivate(ctx, st, LC_NAME, True) is False
+        assert lc.should_deactivate(ctx, st, LC_NAME, True, False) is False
         assert st.get(LC_NAME, 'triggers', 0) == 1
-        assert lc.should_deactivate(ctx, st, LC_NAME, True) is True
+        assert lc.should_deactivate(ctx, st, LC_NAME, True, False) is True
         assert st.get(LC_NAME, 'triggers', 0) == 2
 
     def test_dependent_finite_counts_after_activation(self):
@@ -1120,7 +1064,7 @@ class TestLifecycleRetirement:
         lc = build_lifecycle(_pdef(depends_on='src', max_triggers=1))
         st = PityState()
         ctx = _ctx(state=st)
-        assert lc.should_deactivate(ctx, st, LC_NAME, True) is True
+        assert lc.should_deactivate(ctx, st, LC_NAME, True, False) is True
         assert st.get(LC_NAME, 'triggers', 0) == 1
 
     def test_triggers_not_stored_on_lifecycle_object(self):
@@ -1129,8 +1073,8 @@ class TestLifecycleRetirement:
         lc = build_lifecycle(_pdef(max_triggers=2))
         a, b = PityState(), PityState()
         ctx_a, ctx_b = _ctx(state=a), _ctx(state=b)
-        lc.should_deactivate(ctx_a, a, LC_NAME, True)
-        assert lc.should_deactivate(ctx_b, b, LC_NAME, True) is False, \
+        lc.should_deactivate(ctx_a, a, LC_NAME, True, False)
+        assert lc.should_deactivate(ctx_b, b, LC_NAME, True, False) is False, \
             '第二个 state 的计数须从 0 起算'
         assert a.get(LC_NAME, 'triggers', 0) == 1
         assert b.get(LC_NAME, 'triggers', 0) == 1
@@ -1191,12 +1135,12 @@ class TestLifecycleProtocol:
         ctx = _ctx(state=st)
         lc.initialize(st, LC_NAME, ())
         assert lc.is_active(st, LC_NAME) is True
-        assert lc.should_deactivate(ctx, st, LC_NAME, True) is False
+        assert lc.should_deactivate(ctx, st, LC_NAME, True, False) is False
         lc.rebind(st, LC_NAME, ())
         lc.deactivate(st, LC_NAME)
         assert lc.state_keys() == ()
         assert lc.depends_on is None
-        assert lc.deactivate_on_early_hit is False
+        assert lc.retire_on_scope_draw is False
 
     def test_lifecycle_config_default_bag(self):
         """未传 `cfg` 时构造默认参数袋（骨架的兜底默认 `AlwaysActive()` 走这条）。"""
@@ -1206,3 +1150,30 @@ class TestLifecycleProtocol:
         assert isinstance(DependentActive(LifecycleConfig(depends_on='s')), Lifecycle)
         assert isinstance(DependentFiniteActive(LifecycleConfig(depends_on='s'),
                                                 max_triggers=1), FiniteActive)
+
+
+def test_did_drop_retires_only_on_scope_rarity():
+    """2.15：经 `Pity.after_draw` 的退役只看「出 scope 卡」，不看 `reset`。"""
+    from gacha_simulator.core.pity import create_behavior
+    for rarity, retired in [('sr', False), ('ssr', True)]:
+        pity = create_behavior(
+            PityDef(name='x', btype='hard', scope='ssr', threshold=2,
+                    retire_on_scope_draw=True), PityState())
+        st = pity._state
+        ctx = PityContext(
+            draw=DrawInfo(pool_id='p', pool_instance_id='p_0', reward_id='c',
+                          reward_rarity=rarity, is_featured=(rarity == 'ssr')),
+            current={}, state=st, sim=_SIM)
+        pity.after_draw(ctx)
+        assert pity._lifecycle.is_active(st, 'x') is (not retired), (
+            f'出 {rarity}（scope=ssr）后的激活状态应为 {not retired}')
+
+
+def test_retire_ignores_reset_value():
+    """2.15：退役判据与 `reset` 取值解耦（never / featured / on_effective 同形）。"""
+    for reset in ('never', 'featured', 'on_effective'):
+        lc = build_lifecycle(_pdef(reset=reset, retire_on_scope_draw=True))
+        st = PityState()
+        ctx = _ctx(state=st)
+        assert lc.should_deactivate(ctx, st, LC_NAME, False, True) is True, reset
+        assert lc.should_deactivate(ctx, st, LC_NAME, True, False) is False, reset

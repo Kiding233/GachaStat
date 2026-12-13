@@ -1,0 +1,426 @@
+# 生成器：scripts/build_golden_configs.py（勿手改）
+
+[meta]
+version = "2.3.0"
+
+[rarities]
+ranks = [["SSR"], ["SR"], ["R"]]
+
+card = [
+    { card_id = "up_targeted", name = "up_targeted", rarity = "ssr", initial_count = 0 },
+    { card_id = "std_ssr_1", name = "std_ssr_1", rarity = "ssr", initial_count = 0 },
+    { card_id = "std_ssr_2", name = "std_ssr_2", rarity = "ssr", initial_count = 0 },
+    { card_id = "std_ssr_3", name = "std_ssr_3", rarity = "ssr", initial_count = 0 },
+    { card_id = "std_ssr_4", name = "std_ssr_4", rarity = "ssr", initial_count = 0 },
+    { card_id = "std_ssr_5", name = "std_ssr_5", rarity = "ssr", initial_count = 0 },
+    { card_id = "std_ssr_6", name = "std_ssr_6", rarity = "ssr", initial_count = 0 },
+    { card_id = "sr_1", name = "sr_1", rarity = "sr", initial_count = 0 },
+    { card_id = "sr_2", name = "sr_2", rarity = "sr", initial_count = 0 },
+    { card_id = "sr_3", name = "sr_3", rarity = "sr", initial_count = 0 },
+    { card_id = "sr_4", name = "sr_4", rarity = "sr", initial_count = 0 },
+    { card_id = "sr_5", name = "sr_5", rarity = "sr", initial_count = 0 },
+    { card_id = "sr_6", name = "sr_6", rarity = "sr", initial_count = 0 },
+    { card_id = "r_1", name = "r_1", rarity = "r", initial_count = 0 },
+    { card_id = "r_2", name = "r_2", rarity = "r", initial_count = 0 },
+    { card_id = "r_3", name = "r_3", rarity = "r", initial_count = 0 },
+    { card_id = "r_4", name = "r_4", rarity = "r", initial_count = 0 },
+    { card_id = "r_5", name = "r_5", rarity = "r", initial_count = 0 },
+    { card_id = "r_6", name = "r_6", rarity = "r", initial_count = 0 },
+]
+
+[resources.defs]
+draw_resource = "抽卡资源"
+
+[resources.initial]
+draw_resource = 30000
+
+[resources]
+gain_rules = [
+    { type = "every_n_days", param = "1", gains = { draw_resource = 60 } },
+]
+
+[[targets]]
+card_id = "up_targeted"
+quantity = 1
+pool_ids = ["b1.main", "b2.main", "b3.main"]
+
+[[banner]]
+id = "b1"
+name = "targeted 池1"
+start_day = 0
+end_day = 21
+
+[[banner.pool]]
+id = "main"
+cost = "draw_resource:160"
+
+[[banner.pool.reward]]
+card_id = "up_targeted"
+probability = 0.010000
+rarity = "ssr"
+featured = true
+
+[[banner.pool.reward]]
+card_id = "std_ssr_1"
+probability = 0.001667
+rarity = "ssr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "std_ssr_2"
+probability = 0.001667
+rarity = "ssr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "std_ssr_3"
+probability = 0.001667
+rarity = "ssr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "std_ssr_4"
+probability = 0.001667
+rarity = "ssr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "std_ssr_5"
+probability = 0.001667
+rarity = "ssr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "std_ssr_6"
+probability = 0.001667
+rarity = "ssr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "sr_1"
+probability = 0.021667
+rarity = "sr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "sr_2"
+probability = 0.021667
+rarity = "sr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "sr_3"
+probability = 0.021667
+rarity = "sr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "sr_4"
+probability = 0.021667
+rarity = "sr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "sr_5"
+probability = 0.021667
+rarity = "sr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "sr_6"
+probability = 0.021667
+rarity = "sr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "r_1"
+probability = 0.141667
+rarity = "r"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "r_2"
+probability = 0.141667
+rarity = "r"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "r_3"
+probability = 0.141667
+rarity = "r"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "r_4"
+probability = 0.141667
+rarity = "r"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "r_5"
+probability = 0.141667
+rarity = "r"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "r_6"
+probability = 0.141667
+rarity = "r"
+featured = false
+
+[[banner]]
+id = "b2"
+name = "targeted 池2"
+start_day = 21
+end_day = 42
+
+[[banner.pool]]
+id = "main"
+cost = "draw_resource:160"
+
+[[banner.pool.reward]]
+card_id = "up_targeted"
+probability = 0.010000
+rarity = "ssr"
+featured = true
+
+[[banner.pool.reward]]
+card_id = "std_ssr_1"
+probability = 0.001667
+rarity = "ssr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "std_ssr_2"
+probability = 0.001667
+rarity = "ssr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "std_ssr_3"
+probability = 0.001667
+rarity = "ssr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "std_ssr_4"
+probability = 0.001667
+rarity = "ssr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "std_ssr_5"
+probability = 0.001667
+rarity = "ssr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "std_ssr_6"
+probability = 0.001667
+rarity = "ssr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "sr_1"
+probability = 0.021667
+rarity = "sr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "sr_2"
+probability = 0.021667
+rarity = "sr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "sr_3"
+probability = 0.021667
+rarity = "sr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "sr_4"
+probability = 0.021667
+rarity = "sr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "sr_5"
+probability = 0.021667
+rarity = "sr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "sr_6"
+probability = 0.021667
+rarity = "sr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "r_1"
+probability = 0.141667
+rarity = "r"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "r_2"
+probability = 0.141667
+rarity = "r"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "r_3"
+probability = 0.141667
+rarity = "r"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "r_4"
+probability = 0.141667
+rarity = "r"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "r_5"
+probability = 0.141667
+rarity = "r"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "r_6"
+probability = 0.141667
+rarity = "r"
+featured = false
+
+[[banner]]
+id = "b3"
+name = "targeted 池3"
+start_day = 42
+end_day = 63
+
+[[banner.pool]]
+id = "main"
+cost = "draw_resource:160"
+
+[[banner.pool.reward]]
+card_id = "up_targeted"
+probability = 0.010000
+rarity = "ssr"
+featured = true
+
+[[banner.pool.reward]]
+card_id = "std_ssr_1"
+probability = 0.001667
+rarity = "ssr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "std_ssr_2"
+probability = 0.001667
+rarity = "ssr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "std_ssr_3"
+probability = 0.001667
+rarity = "ssr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "std_ssr_4"
+probability = 0.001667
+rarity = "ssr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "std_ssr_5"
+probability = 0.001667
+rarity = "ssr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "std_ssr_6"
+probability = 0.001667
+rarity = "ssr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "sr_1"
+probability = 0.021667
+rarity = "sr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "sr_2"
+probability = 0.021667
+rarity = "sr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "sr_3"
+probability = 0.021667
+rarity = "sr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "sr_4"
+probability = 0.021667
+rarity = "sr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "sr_5"
+probability = 0.021667
+rarity = "sr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "sr_6"
+probability = 0.021667
+rarity = "sr"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "r_1"
+probability = 0.141667
+rarity = "r"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "r_2"
+probability = 0.141667
+rarity = "r"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "r_3"
+probability = 0.141667
+rarity = "r"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "r_4"
+probability = 0.141667
+rarity = "r"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "r_5"
+probability = 0.141667
+rarity = "r"
+featured = false
+
+[[banner.pool.reward]]
+card_id = "r_6"
+probability = 0.141667
+rarity = "r"
+featured = false
+
+[[pity]]
+name = "p_targeted"
+type = "targeted"
+scope = "ssr"
+pools = ["b1.main"]
+fate_threshold = 1
+selected_card_init = "up_targeted"
+

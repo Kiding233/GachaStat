@@ -1,0 +1,155 @@
+{
+  "meta": {
+    "config": "c_strategy",
+    "strategy_key": "no_draw",
+    "strategy_params": {},
+    "seed": 42,
+    "sim_start_date": "2026-09-12",
+    "covers": "9 种策略（8 内置 + 1 插件）",
+    "generated_at": 1793601659.8207924
+  },
+  "compact": {
+    "draw_card_ids": [],
+    "draw_pool_ids": [],
+    "draw_times": [],
+    "draw_pity": [],
+    "draw_pity_names": [],
+    "draw_pity_counter_max": [],
+    "draw_resources_consumed": [],
+    "draw_resources_gained": [],
+    "wait_durations": [
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0,
+      86400.0
+    ],
+    "total_consumed": {},
+    "total_gained": {
+      "draw_resource": 3780.0
+    },
+    "card_counts": {},
+    "initial_counts": {},
+    "pool_draw_counts": {},
+    "pool_card_counts": {},
+    "pool_pity_counts": {},
+    "total_draws": 0,
+    "total_waits": 63,
+    "pity_triggers": 0,
+    "iterations": 63,
+    "warnings": [],
+    "final_resources": {
+      "draw_resource": 33780.0
+    },
+    "final_time": 5443200.0,
+    "final_pity_state": {
+      "data": {
+        "p_hard": {
+          "_active": true
+        }
+      }
+    },
+    "banner_end_resources": {
+      "b1": {
+        "draw_resource": 31260.0
+      },
+      "b2": {
+        "draw_resource": 32520.0
+      },
+      "b3": {
+        "draw_resource": 33780.0
+      }
+    },
+    "banner_end_pity_states": {
+      "b1": {
+        "data": {
+          "p_hard": {
+            "_active": true
+          }
+        }
+      },
+      "b2": {
+        "data": {
+          "p_hard": {
+            "_active": true
+          }
+        }
+      },
+      "b3": {
+        "data": {
+          "p_hard": {
+            "_active": true
+          }
+        }
+      }
+    },
+    "bonus_events": [],
+    "pool_types": {
+      "b1.main": "角色",
+      "b2.main": "角色",
+      "b3.main": "角色"
+    },
+    "strategy_name": "NoDrawStrategy",
+    "strategy_key": "no_draw",
+    "result_version": 3,
+    "generated_at": 1793601659.8207924
+  }
+}

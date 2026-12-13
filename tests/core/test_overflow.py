@@ -263,3 +263,14 @@ def test_bonus_initial_count_equiv():
     bands = expand_sugar_to_bands(first_time_bonus={"gem": 50})
     # 初始持有 1 张 → total_holding=2——不应触发 first_time
     assert match_overflow_bands(bands, 2) == {}
+
+
+def test_overlapping_bands_are_deterministic_narrow_first():
+    """2026-10-28：分段重叠时结果确定（更窄优先），与书写顺序无关。"""
+    from gacha_simulator.core.overflow import OverflowBand, match_overflow_bands
+
+    wide = OverflowBand(1, None, {'gem': 1})
+    narrow = OverflowBand(3, 3, {'gem': 99})
+    assert match_overflow_bands([wide, narrow], 3) == {'gem': 99}
+    assert match_overflow_bands([narrow, wide], 3) == {'gem': 99}
+    assert match_overflow_bands([wide, narrow], 5) == {'gem': 1}

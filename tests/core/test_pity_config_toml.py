@@ -2,7 +2,7 @@
 
 覆盖目标：
   1. 6 个新 type 的 TOML 解析 + round-trip
-  2. deactivate_on_early_hit=true 与 type≠hard 的 ConfigError
+  2. retire_on_scope_draw=true 与 type≠hard 的 ConfigError
   3. depends_on 引用不存在的名称 → ConfigError
 """
 
@@ -89,7 +89,7 @@ def _pity_section(btype, name, **extra):
 
 #: 生命周期子表段（S6a / H3 的接受面用例共用）。单独成常量而非三处内联，
 #: 避免改一处漏两处。
-_LIFECYCLE_DOA = '\n[pity.lifecycle]\ndeactivate_on_early_hit = true\n'
+_LIFECYCLE_DOA = '\n[pity.lifecycle]\nretire_on_scope_draw = true\n'
 
 
 
@@ -241,8 +241,8 @@ class TestP56FieldParsing:
 class TestP56ConfigRejection:
     """无效 P56 配置 → ConfigError。
 
-    **P64 S6a（H3）收窄本类**：原 `test_deactivate_on_early_hit_rejected_for_rotating`
-    与 `..._for_targeted` 两条正断言（事件驱动型 + `deactivate_on_early_hit` 必抛）
+    **P64 S6a（H3）收窄本类**：原 `test_retire_on_scope_draw_rejected_for_rotating`
+    与 `..._for_targeted` 两条正断言（事件驱动型 + `retire_on_scope_draw` 必抛）
     已随拒绝分支一并删除，改写为接受面用例并移入 `TestS6aLifecycleAcceptance`。
     保留的用例与本类名一致（确为「无效配置」）。
     """
@@ -279,16 +279,16 @@ featured = true
 
 
 # ══════════════════════════════════════════════════════════════════
-# P64 S6a（H3）：`deactivate_on_early_hit` 对全部类型开放
+# P64 S6a（H3）：`retire_on_scope_draw` 对全部类型开放
 # ══════════════════════════════════════════════════════════════════
-# P56 起 `_build_pity` 对「事件驱动型 + deactivate_on_early_hit=true」硬拒，
+# P56 起 `_build_pity` 对「事件驱动型 + retire_on_scope_draw=true」硬拒，
 # 理由是「事件驱动型没有阈值前提前命中的概念」。P64 的 Lifecycle（§3.1.3）把退役
 # 判定统一为 `should_deactivate(ctx, state, name, fired)`，第四实参 `fired` 取
 # `any(tr.did_reset(...))`（M4 统一语义，§3.1.1），对全部类型同形，故 S6a 删除
 # 该拒绝分支。**接受面只增不减**，M1 等价性口径不受影响（旧配置行为不变）。
 
 class TestS6aLifecycleAcceptance:
-    """事件驱动型 + `deactivate_on_early_hit` 的接受面与写回面（S6a / H3）。"""
+    """事件驱动型 + `retire_on_scope_draw` 的接受面与写回面（S6a / H3）。"""
 
     @pytest.mark.parametrize('btype,extra', [
         ('rotating', {}),
@@ -296,7 +296,7 @@ class TestS6aLifecycleAcceptance:
         # S6a 新增类型：本行同时证明「新 type 的 `[[pity]]` 段不被契约表硬拒」
         ('rotating_inverse', {}),
     ])
-    def test_event_driven_accepts_deactivate_on_early_hit(self, btype, extra):
+    def test_event_driven_accepts_retire_on_scope_draw(self, btype, extra):
         """不抛，且配置**真的生效**（`PityDef` 字段为 True，非静默落回默认）。
 
         只断言「不抛」不足以覆盖：拒绝分支若被改成 `p.get(...)` 取值丢弃，
@@ -306,11 +306,11 @@ class TestS6aLifecycleAcceptance:
         toml += _LIFECYCLE_DOA
         store, path = _write_and_load(toml)
         try:
-            assert store.pity.pities[0].deactivate_on_early_hit is True, btype
+            assert store.pity.pities[0].retire_on_scope_draw is True, btype
         finally:
             os.unlink(path)
 
-    def test_deactivate_on_early_hit_roundtrip_for_event_driven(self):
+    def test_retire_on_scope_draw_roundtrip_for_event_driven(self):
         """写盘 → 重载后仍为 True（写侧对事件驱动型照写、读侧照收）。
 
         `_pitydef_to_toml` 的生命周期段是**无条件逐字段书写**（不看 btype），
@@ -323,18 +323,18 @@ class TestS6aLifecycleAcceptance:
         try:
             # 复用同一路径（与本文件既有 `_roundtrip(store, path)` 调用同形）
             store2 = _roundtrip(store, path)
-            assert store2.pity.pities[0].deactivate_on_early_hit is True
+            assert store2.pity.pities[0].retire_on_scope_draw is True
         finally:
             os.unlink(path)
 
-    def test_deactivate_on_early_hit_allowed_for_soft_interval(self):
+    def test_retire_on_scope_draw_allowed_for_soft_interval(self):
         """counter 驱动型的接受面**未被 S6a 改动**（回归守卫）。"""
         toml = _BASE_TOML + _pity_section('soft_interval', 'ok_soft',
                                           start=73, end=90)
         toml += _LIFECYCLE_DOA
         store, path = _write_and_load(toml)
         try:
-            assert store.pity.pities[0].deactivate_on_early_hit is True
+            assert store.pity.pities[0].retire_on_scope_draw is True
         finally:
             os.unlink(path)
 
@@ -360,7 +360,7 @@ class TestMixedPityCompat:
         """全部 10 种 type 共存 → round-trip 保持每种 type。"""
         all_pities = (
             _pity_section('soft_interval', 'p1', start=73, end=90) +
-            _pity_section('soft_additive', 'p2', start=73) +
+            _pity_section('soft_additive', 'p2', start=73, increment=0.01) +
             _pity_section('soft_step', 'p3') +
             _pity_section('hard', 'p4', threshold=90) +
             _pity_section('rotating', 'p5') +
@@ -499,24 +499,22 @@ class TestDuplicatedConstants:
     """同名集合在 pity.py 与 config_toml.py 各存一份，此处钉住相等。
 
     P64 S1a 已把 pity 侧的 `_SOFT_TYPES` / `_HARD_TYPES` / `_EVENT_DRIVEN_TYPES`
-    升为 `pity_primitives.py` 的模块级常量，`CounterBasedBehavior` 的同名类属性
-    自此是它们的**同对象别名**；`_SOFT_SUFFIX_TYPES` 不在迁移面内，仍是类属性。
+    升为 `pity_primitives.py` 的模块级常量；P64 GATE-5（2026-10-26）删掉旧类族后，
+    `_SOFT_SUFFIX_TYPES` 亦升为 `pity.py` 的模块级常量（原挂在 `CounterBasedBehavior`）。
     被测侧两侧本步都动过（存放位置 + `config_toml` 拷贝的内容），故本组断言仍是
     防漂移守卫，**不得删、也不得改成「剔除 rotating_inverse 后相等」**——两种做法
     都会让它失去检测力（AUDIT-BREAK-10）。
     """
 
     def test_soft_suffix_types_match(self):
-        from gacha_simulator.core.pity import CounterBasedBehavior
+        from gacha_simulator.core.pity import _SOFT_SUFFIX_TYPES as _PITY_SOFT_SUFFIX
         from gacha_simulator.core import config_toml
-        assert (config_toml._SOFT_SUFFIX_TYPES
-                == CounterBasedBehavior._SOFT_SUFFIX_TYPES)
+        assert config_toml._SOFT_SUFFIX_TYPES == _PITY_SOFT_SUFFIX
 
     def test_event_driven_types_match(self):
-        from gacha_simulator.core.pity import CounterBasedBehavior
+        from gacha_simulator.core.pity_primitives import _EVENT_DRIVEN_TYPES
         from gacha_simulator.core import config_toml
-        assert (config_toml._EVENT_DRIVEN_TYPES
-                == CounterBasedBehavior._EVENT_DRIVEN_TYPES)
+        assert config_toml._EVENT_DRIVEN_TYPES == _EVENT_DRIVEN_TYPES
 # ══════════════════════════════════════════════════════════════════
 # P64 G16-1 / ISSUE-928：`[[pity]].reset` 取值白名单
 # ══════════════════════════════════════════════════════════════════
@@ -638,7 +636,7 @@ def _all_fields_non_default_pitydef():
         soft_deltas=((74, 0.0), (16, 6.25)), cr_counter_threshold=3,
         cr_base_rate=0.018, cr_state_probs=(0.0, 0.0, 0.0, 1.0), fate_threshold=1,
         switch_allowed=False, switch_resets_progress=False, pools=('test_pool.main',),
-        deactivate_on_early_hit=True, depends_on='other', max_triggers=2,
+        retire_on_scope_draw=True, depends_on='other', max_triggers=2,
         reset='featured', priority=5,
     )
 
@@ -655,7 +653,7 @@ def _all_fields_non_default_pitydef():
 
 # TOML 键 → (PityDef 字段, 非默认值)。与 `_pitydef_to_toml` 的写回分支一一对应；
 # `deltas` / `soft_deltas` 不在此表（形态互斥，由 `_pitydef_from_contract` 处理），
-# `lifecycle` 也不是字段（嵌套键各自映射到 `deactivate_on_early_hit` / `depends_on`）。
+# `lifecycle` 也不是字段（嵌套键各自映射到 `retire_on_scope_draw` / `depends_on`）。
 _PITY_KEY_TO_FIELD = {
     'priority': ('priority', 5),
     'max_triggers': ('max_triggers', 2),
@@ -666,7 +664,7 @@ _PITY_KEY_TO_FIELD = {
     'guaranteed_init': ('guaranteed_init', True),
     'fate_points_init': ('fate_points_init', 2),
     'selected_card_init': ('selected_card_init', 'up_a'),
-    'lifecycle.deactivate_on_early_hit': ('deactivate_on_early_hit', True),
+    'lifecycle.retire_on_scope_draw': ('retire_on_scope_draw', True),
     'lifecycle.depends_on': ('depends_on', 'other'),
     'start': ('soft_start', 74),
     'end': ('soft_end', 90),
@@ -718,7 +716,7 @@ def _pitydef_from_contract(btype, *, form):
     `target_featured` / `lifecycle` 等均为「非默认才写」），全默认构造时用例恒绿、
     检测力归零。
 
-    事件驱动型不置 `deactivate_on_early_hit`：读侧对「事件驱动型 + 提前命中」有专条
+    事件驱动型不置 `retire_on_scope_draw`：读侧对「事件驱动型 + 提前命中」有专条
     硬拒，那是另一处被测面。
     """
     from gacha_simulator.core.config_store import PityDef
@@ -731,7 +729,7 @@ def _pitydef_from_contract(btype, *, form):
         field, value = _PITY_KEY_TO_FIELD[key]
         kwargs[field] = value
     if btype in _EVENT_BTYPES:
-        kwargs.pop('deactivate_on_early_hit', None)
+        kwargs.pop('retire_on_scope_draw', None)
 
     if form == 'deltas':
         for f in ('soft_start', 'soft_end', 'soft_increment'):
@@ -845,7 +843,7 @@ class TestPityKeyContract:
         # 读键改走变量）时下面的子集断言会假通过，故先钉住扫描面。
         assert len(top) >= 20 and 'priority' in top and 'name' in top, (
             f'源码扫描面异常（读键不足或缺少已知键）：{sorted(top)}')
-        assert nested >= {'deactivate_on_early_hit', 'depends_on'}, sorted(nested)
+        assert nested >= {'retire_on_scope_draw', 'depends_on'}, sorted(nested)
 
         read_face = top | {f'lifecycle.{k}' for k in nested}
         contract = set(_PITY_COMMON_KEYS)
@@ -863,7 +861,7 @@ class TestPityKeyContract:
         assert pity_key_issues(legal) == []
 
         bad = [{'name': 'bad', 'type': 'hard', 'scope': 'ssr', 'max_tirggers': 2,
-                'lifecycle': {'deactivate_on_early_hit': True, 'foo': 1}}]
+                'lifecycle': {'retire_on_scope_draw': True, 'foo': 1}}]
         before = copy.deepcopy(bad)
         issues = pity_key_issues(bad)
         assert bad == before, '被测函数修改了入参'
@@ -919,7 +917,7 @@ scope = "ssr"
 threshold = 90
 
 [pity.lifecycle]
-deactivate_on_early_hit = true
+retire_on_scope_draw = true
 deactvate_on_early_hit = true
 '''
         with pytest.raises(ConfigError, match='lifecycle'):
@@ -1048,7 +1046,7 @@ class TestPriorityTomlRoundTrip:
         # 契约内的键照常写出（过滤只砍跨类型字段，不是整体丢弃）
         assert entry['priority'] == 5 and entry['reset'] == 'featured'
         assert entry['deltas'] == [[74, 0.0], [16, 6.25]]
-        assert entry['lifecycle'] == {'deactivate_on_early_hit': True,
+        assert entry['lifecycle'] == {'retire_on_scope_draw': True,
                                       'depends_on': 'other'}
 
         # 端到端：往返后跨类型字段落回默认值，条目仍可加载
@@ -1183,3 +1181,177 @@ class TestMaxTriggersTomlRoundTrip:
         assert isinstance(got['dep_finite'], DependentFiniteActive)
         assert got['dep_finite']._max_triggers == 3
         assert got['plain'].state_keys() == ()
+
+
+# ══════════════════════════════════════════════════════════════════
+# §五 5.17（2026-10-27）：`priority` 的类型与量程校验
+# ══════════════════════════════════════════════════════════════════
+# GUI 量程 -999..999 与解析侧取同一常量；此前解析侧无校验，越界值经 GUI
+# 打开加保存会被静默夹取，float 会让排序键比较抛 TypeError。
+
+
+@pytest.mark.parametrize('bad,label', [
+    ('1.5', 'float'),
+    ('5000', '超上限'),
+    ('-1000', '超下限'),
+    ('true', 'bool'),
+])
+def test_priority_rejects_non_int_or_out_of_range(bad, label):
+    """非整数或越界的 `priority` 在解析期抛 `ConfigError`（与 GUI 量程同源）。"""
+    toml = _BASE_TOML + _pity_section('soft_interval', 'p1', priority=bad)
+    with pytest.raises(ConfigError, match='priority'):
+        _write_and_load(toml)
+
+
+@pytest.mark.parametrize('good', [999, -999, 0, 5])
+def test_priority_accepts_range_bounds(good):
+    """量程端点与常见值照常解析。"""
+    store, path = _write_and_load(
+        _BASE_TOML + _pity_section('soft_interval', 'p1', priority=good))
+    os.unlink(path)
+    assert store.pity.pities[0].priority == good
+
+
+# ══════════════════════════════════════════════════════════════════
+# 2026-10-27：定轨目标合法性（selected_card_init ∈ 绑定池 scope featured）
+# ══════════════════════════════════════════════════════════════════
+
+
+def test_targeted_selected_card_init_accepts_featured_card():
+    """目标是该池该 scope 的 featured 卡 → 通过。"""
+    store, path = _write_and_load(
+        _BASE_TOML + _pity_section('targeted', 'p', selected_card_init='c1'))
+    os.unlink(path)
+    assert store.pity.pities[0].selected_card_init == 'c1'
+
+
+@pytest.mark.parametrize('bad', ['zzz', '_no_card'])
+def test_targeted_selected_card_init_rejects_illegal_target(bad):
+    """池外卡 / `_no_card` → 加载期 ConfigError；池内非 featured 卡**合法**（自选类机制）。"""
+    toml = _BASE_TOML + _pity_section('targeted', 'p', selected_card_init=bad)
+    with pytest.raises(ConfigError):
+        _write_and_load(toml)
+
+
+def test_targeted_selected_card_init_warns_when_no_pool_matches():
+    """pools 匹配不到任何池 → 只 warning，不硬拒（retreat 截断等场景）。"""
+    toml = _BASE_TOML + _pity_section('targeted', 'p', selected_card_init='c1',
+                                      pools=['nope.*'])
+    store, path = _write_and_load(toml)
+    os.unlink(path)
+    assert any('未匹配到任何池' in w for w in store.load_warnings), store.load_warnings
+
+
+#: 第二 banner（用于跨 banner 提示与严格多池校验）
+_TWO_BANNER_SUFFIX = '''
+[[banner]]
+id = "test_pool2"
+name = "第二池"
+start_day = 21
+end_day = 42
+
+[[banner.pool]]
+id = "main"
+cost = "draw_resource:160"
+
+[[banner.pool.reward]]
+card_id = "c1"
+probability = 0.5
+rarity = "SSR"
+featured = true
+
+[[banner.pool.reward]]
+card_id = "c3"
+probability = 0.5
+rarity = "SSR"
+featured = false
+'''
+
+
+def test_targeted_cross_banner_warns_per_banner_name():
+    """targeted 绑定多个 banner 时提示「每期一个独立保底名」（命定值跨期不继承）。"""
+    toml = (_BASE_TOML + _TWO_BANNER_SUFFIX
+            + _pity_section('targeted', 'p', selected_card_init='c1', pools=['*']))
+    store, path = _write_and_load(toml)
+    os.unlink(path)
+    assert any('绑定到 2 个 banner' in w for w in store.load_warnings), store.load_warnings
+
+
+def test_targeted_selected_card_init_requires_every_matched_pool():
+    """严格口径：`pools` 匹配到的**每个**池都必须含目标（只含一个池 → ConfigError）。"""
+    toml = (_BASE_TOML + _TWO_BANNER_SUFFIX.replace(
+                'card_id = "c1"', 'card_id = "c9"')
+            + _pity_section('targeted', 'p', selected_card_init='c1', pools=['*']))
+    with pytest.raises(ConfigError):
+        _write_and_load(toml)
+
+
+def test_selected_card_init_empty_string_is_treated_as_unset():
+    """空串 selected_card_init 与直构路径同口径：视为「未定轨」，不硬拒、不写入状态。"""
+    toml = _BASE_TOML + _pity_section('targeted', 'p', selected_card_init='')
+    store, path = _write_and_load(toml)
+    os.unlink(path)
+    assert store.pity.pities[0].selected_card_init in (None, '')
+
+
+def test_targeted_selected_card_init_accepts_non_featured_scope_card():
+    """正例：scope 内非 featured 卡可以作定轨目标（自选类机制，2026-10-27 口径）。"""
+    store, path = _write_and_load(
+        _BASE_TOML + _pity_section('targeted', 'p', selected_card_init='c2'))
+    os.unlink(path)
+    assert store.pity.pities[0].selected_card_init == 'c2'
+
+
+def test_uppercase_pity_type_is_normalized():
+    """2026-10-27（复核）：type = "HARD" 应被归一为 hard，不得被键白名单当成未知类型。"""
+    toml = _BASE_TOML + _pity_section('HARD', 'p', threshold=90)
+    store, path = _write_and_load(toml)
+    os.unlink(path)
+    assert store.pity.pities[0].btype == 'hard'
+
+
+def test_pity_enabled_false_roundtrip_keeps_definitions(tmp_path):
+    """2026-10-28（E 面 F1）：关闭保底保存后，保底定义不得被删除。"""
+    from gacha_simulator.core.config_toml import save_toml
+
+    store, path = _write_and_load(_BASE_TOML + _pity_section('hard', 'h', threshold=90))
+    os.unlink(path)
+    store.pity.enabled = False
+    out = tmp_path / 'off.toml'
+    save_toml(store, str(out))
+    again = load_toml(str(out))
+    assert again.pity.enabled is False
+    assert [p.name for p in again.pity.pities] == ['h']
+
+
+def test_load_rejects_targeted_selected_not_in_epitomizable():
+    """2026-11-02（复核 5.29-4 #15）：TOML 同源收窄——定轨目标在 scope 卡集内、
+    但不在该池 epitomizable_cards 时，load_toml 必须抛 ConfigError。"""
+    from gacha_simulator.core.config_toml import ConfigError
+
+    # 池声明 epitomizable_cards = [c1]，定轨目标却选 c2（在 SSR 卡集内、不在候选内）
+    toml = _BASE_TOML.replace(
+        '[[banner.pool.reward]]',
+        'epitomizable_cards = ["c1"]\n\n[[banner.pool.reward]]', 1) + \
+        _pity_section('targeted', 'p_epi', pools=['test_pool.main'],
+                      selected_card_init='c2', fate_threshold=1)
+    with pytest.raises(ConfigError, match='epitomizable_cards'):
+        _write_and_load(toml)
+
+
+def test_soft_additive_rejects_nonpositive_increment():
+    """2026-11-02（03-审计第 15 条）：`soft_additive` 的 increment<=0 必须加载期硬拒。
+
+    此前接受 0 与 -5，展开成零/负增量，`SoftModifier` 恒返 None、软保底静默失效。
+    """
+    from gacha_simulator.core.config_toml import ConfigError
+
+    for inc in (0, -5):
+        toml = _BASE_TOML + _pity_section(
+            'soft_additive', 'p_add', start=74, increment=inc)
+        with pytest.raises(ConfigError, match='increment'):
+            _write_and_load(toml)
+    # 缺省 increment 同样拒绝
+    toml = _BASE_TOML + _pity_section('soft_additive', 'p_add2', start=74)
+    with pytest.raises(ConfigError, match='increment'):
+        _write_and_load(toml)

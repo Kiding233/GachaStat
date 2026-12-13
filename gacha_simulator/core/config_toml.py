@@ -20,6 +20,7 @@ from .stop_condition import (   # P79：同轴条件的阈值参数键 + 形态�
     COAXIAL_THRESHOLD_KEYS,
     stop_condition_shape_issues,
 )
+from .pity_primitives import TARGETED_TYPES
 from .config_store import (
     BannerEntry,
     BannerPoolEntry,
@@ -130,6 +131,12 @@ def _fill_store_from_toml(path: str, store: ConfigStore) -> None:
     # 回填 card_defs.pools：从池子分布逆向推导每张卡属于哪些池子
     _backfill_card_pools(store)
 
+    # 2026-10-27：定轨目标合法性（selected_card_init 必须是绑定池 scope 内的 featured 卡）
+    _validate_selected_card_init(store)
+
+    # 2026-10-27：定轨保底跨多 banner 的配置纪律提示（命定值跨期不继承，官方 :206）
+    _warn_targeted_cross_banner(store)
+
     # P63：解析稀有度默认溢出规则（键名统一 .lower()）
     _build_rarity_defaults(data, store)
 
@@ -235,8 +242,12 @@ def save_toml(store: ConfigStore, path: str) -> None:
     _save_stop_condition(store, data)
 
     # pity（P55 扁平化格式）
-    if store.pity.enabled and store.pity.pities:
+    # 2026-10-28（E 面 F1）：enabled 用显式顶层键表达，关闭时**仍写出定义**——
+    # 此前「关闭即省略整段」，保存一次就把全部保底定义永久删掉。
+    if store.pity.pities:
         data['pity'] = [_pitydef_to_toml(p) for p in store.pity.pities]
+    if not store.pity.enabled:
+        data['pity_enabled'] = False
 
     # milestone（P58：[[milestone]] 累抽奖励段——独立于保底体系）
     if store.milestone.enabled and store.milestone.milestones:
@@ -657,6 +668,11 @@ def _build_day_overrides(data: dict, store: ConfigStore) -> None:
         ))
 
 
+# G5 排序键 `priority` 的量程（2026-10-27，§五 5.17）：GUI 与解析侧取同一常量。
+PRIORITY_MIN = -999
+PRIORITY_MAX = 999
+
+
 def legal_reset_values(rarity_rank_map: dict) -> set:
     """`[[pity]].reset` 的合法取值集合（G16-1 / ISSUE-928）。
 
@@ -688,8 +704,8 @@ def legal_reset_values(rarity_rank_map: dict) -> set:
     也仍能校验前四类，收紧一侧不致放行拼写错误（`'nevr'` 在任何配置下都被拒）。
 
     **本函数是取值面、不是类型面**：`'on_effective'` 对全部 type 都是「合法取值」，
-    「哪些 type 真正可用」由 `create_behavior` 的类型级硬拒把关（与裁决 7B 的
-    `target_featured` 同形：取值白名单与类型白名单是两道互补的防线，不合并）。
+    「哪些 type 真正可用」由 `create_behavior` 的类型级硬拒把关（与 `on_effective`
+    的 type 白名单同形：取值白名单与类型白名单是两道互补的防线，不合并）。
 
     **调用点与测试共用本函数**，避免白名单在两处各写一份（曾在
     `tests/gui/test_config_panel_pity.py` 复制过一份常量）。
@@ -742,12 +758,12 @@ _PITY_COMMON_KEYS = frozenset({
 })
 
 # 嵌套键（写侧形态为 `[pity.lifecycle]` 子表）。对**全部** btype 放行。
-# **P64 S6a（H3）订正**：原注写「`deactivate_on_early_hit=true` 配事件驱动型应由
+# **P64 S6a（H3）订正**：原注写「`retire_on_scope_draw=true` 配事件驱动型应由
 # `_build_pity` 的专条拒绝」，该专条已随 S6a 删除（Lifecycle 统一后事件驱动型
 # 同样可配），故「对全部 btype 放行」自此不再有例外分支，理由只剩「这两个键
 # 与驱动类型无关」（`build_lifecycle` 对全部类型同形消费）。
 _PITY_LIFECYCLE_KEYS = frozenset({
-    'lifecycle.deactivate_on_early_hit', 'lifecycle.depends_on',
+    'lifecycle.retire_on_scope_draw', 'lifecycle.depends_on',
 })
 
 # 每 btype 的类型专用键集（含嵌套键）——与写侧 `_pitydef_to_toml` 的各类型分支
@@ -823,7 +839,8 @@ def pity_key_issues(pity_list: list) -> List[str]:
     for entry in pity_list:
         if not isinstance(entry, dict):
             continue
-        btype = entry.get('type', 'soft_interval')
+        # 2026-10-27（复核）：归一前移——键白名单按小写登记，大写 type 不得被当成未知类型。
+        btype = str(entry.get('type', 'soft_interval')).lower()
         name = entry.get('name', '?')
         if not isinstance(btype, str):
             # S4c 审查 minor：TOML 写成 `type = ["soft_interval"]` 这类非字符串取值时，
@@ -864,11 +881,90 @@ def pity_key_issues(pity_list: list) -> List[str]:
     return issues
 
 
+_COUNTER_RESET_CONSUMERS = frozenset({
+    'soft_interval', 'soft_additive', 'soft_step',
+    'hard', 'hard_exclude_owned_skip', 'hard_exclude_owned_any',
+    'rotating_soft', 'rotating_cr_soft', 'targeted_soft',
+})
+
+
+def _validate_pity_values(p: dict, name: str) -> None:
+    """[[pity]] 的值级契约（2026-10-28，E 面 F3/F4/F5）。
+
+    `threshold` / `fate_threshold` / `cr_counter_threshold` 必须是非 bool 的整数且
+    满足下界；`counter_init` / `fate_points_init` 必须是非负整数；`cr_base_rate` 必须是
+    [0, 1] 内的数值；`name` / `scope` / `depends_on` 必须是字符串；`btype` 必须已注册；
+    `deltas` 必须是 [[正整数, 数值], ...]。
+    """
+    from .pity import BEHAVIOR_REGISTRY
+
+    _btype = p.get('type', 'soft_interval')
+    if not isinstance(_btype, str):
+        raise ConfigError(f"[[pity]] '{name}' 的 type 必须是字符串，实测 {_btype!r}")
+    if _btype.lower() not in BEHAVIOR_REGISTRY:
+        raise ConfigError(
+            f"[[pity]] '{name}' 的 type='{_btype}' 未注册；合法取值："
+            f"{sorted(BEHAVIOR_REGISTRY)}")
+
+    for _fk, _lo in (('threshold', 0), ('fate_threshold', 0), ('cr_counter_threshold', 1)):
+        if _fk not in p:
+            continue
+        _v = p[_fk]
+        if isinstance(_v, bool) or not isinstance(_v, int):
+            raise ConfigError(f"[[pity]] '{name}' 的 {_fk} 必须是整数，实测 {_v!r}")
+        if _v < _lo:
+            raise ConfigError(f"[[pity]] '{name}' 的 {_fk} 必须 >= {_lo}，实测 {_v}")
+    for _fk in ('counter_init', 'fate_points_init', 'max_triggers', 'priority'):
+        if _fk not in p:
+            continue
+        _v = p[_fk]
+        if isinstance(_v, bool) or not isinstance(_v, int):
+            raise ConfigError(f"[[pity]] '{name}' 的 {_fk} 必须是整数，实测 {_v!r}")
+        if _fk in ('counter_init', 'fate_points_init') and _v < 0:
+            raise ConfigError(f"[[pity]] '{name}' 的 {_fk} 必须 >= 0，实测 {_v}")
+    if 'cr_base_rate' in p:
+        _v = p['cr_base_rate']
+        if isinstance(_v, bool) or not isinstance(_v, (int, float)):
+            raise ConfigError(f"[[pity]] '{name}' 的 cr_base_rate 必须是数值，实测 {_v!r}")
+        if not (0.0 <= float(_v) <= 1.0):
+            raise ConfigError(
+                f"[[pity]] '{name}' 的 cr_base_rate 必须在 [0, 1] 内（分数口径），实测 {_v}")
+    for _fk in ('name', 'scope'):
+        if _fk in p and not isinstance(p[_fk], str):
+            raise ConfigError(f"[[pity]] '{name}' 的 {_fk} 必须是字符串，实测 {p[_fk]!r}")
+    if 'depends_on' in p and not isinstance(p['depends_on'], str):
+        raise ConfigError(
+            f"[[pity]] '{name}' 的 depends_on 必须是字符串，实测 {p['depends_on']!r}")
+    if 'lifecycle' in p and not isinstance(p['lifecycle'], dict):
+        raise ConfigError(
+            f"[[pity]] '{name}' 的 lifecycle 必须是表（[pity.lifecycle]），实测 {p['lifecycle']!r}")
+    if 'deltas' in p:
+        _dl = p['deltas']
+        if not isinstance(_dl, (list, tuple)) or not _dl:
+            raise ConfigError(f"[[pity]] '{name}' 的 deltas 必须是非空 [[抽数, 增量], ...] 列表")
+        for _seg in _dl:
+            if not isinstance(_seg, (list, tuple)) or len(_seg) != 2:
+                raise ConfigError(
+                    f"[[pity]] '{name}' 的 deltas 每段必须是 [抽数, 增量]，实测 {_seg!r}")
+            _n, _inc = _seg
+            if isinstance(_n, bool) or not isinstance(_n, int) or _n <= 0:
+                raise ConfigError(
+                    f"[[pity]] '{name}' 的 deltas 段长为正整数，实测 {_n!r}")
+            if isinstance(_inc, bool) or not isinstance(_inc, (int, float)):
+                raise ConfigError(
+                    f"[[pity]] '{name}' 的 deltas 增量必须数值，实测 {_inc!r}")
+
 def _build_pity(data: dict, store: ConfigStore) -> None:
     """[[pity]] → store.pity（P55 扁平化 PityDef 格式）。"""
+    # 2026-10-28（审查 F5）：
+    _enabled = data.get('pity_enabled', True)
+    if not isinstance(_enabled, bool):
+        raise ConfigError(
+            f"pity_enabled 必须是布尔值（true/false），实测 {_enabled!r}——"
+            f"字符串 \"false\" 会被当成真值，保底静默保持启用")
     pity_list = data.get('pity', [])
     if not pity_list:
-        store.pity = PityConfig(enabled=True)
+        store.pity = PityConfig(enabled=_enabled)
         # P81 §4.1-6：声明了 pity 段却零条定义时保底静默不生效，加载期报出
         if 'pity' in data:
             msg = ("配置含 pity 段但没有任何保底定义（[[pity]] 条目为空），"
@@ -906,7 +1002,7 @@ def _build_pity(data: dict, store: ConfigStore) -> None:
             )
         names_seen.add(name)
 
-        btype = p.get('type', 'soft_interval')
+        btype = str(p.get('type', 'soft_interval')).lower()
         scope = p.get('scope', 'ssr').lower()
         # scope 白名单校验（与上方 name 校验同层，硬拒）。
         # 原为 AUDIT-BREAK-1/2 修复引入的 warning 软校验，2026-09-16 升级为 ConfigError：
@@ -975,6 +1071,19 @@ def _build_pity(data: dict, store: ConfigStore) -> None:
                     f"soft_end ({soft_end})"
                 )
 
+        # 2026-11-02（03-审计第 15 条）：`soft_additive` 的增量必须为正。
+        # increment<=0 会展开成零增量/负增量，`_cumulative_boost` 只封顶 100、不封底，
+        # `SoftModifier` 于是恒返 None——软保底静默失效、无任何提示。
+        if btype == 'soft_additive':
+            if soft_increment is None:
+                raise ConfigError(
+                    f"保底 '{name}'：type='soft_additive' 必须写 increment（每抽增量，正数）；"
+                    f"缺省会让软保底静默失效")
+            if soft_increment <= 0:
+                raise ConfigError(
+                    f"保底 '{name}'：type='soft_additive' 的 increment ({soft_increment}) "
+                    f"必须为正数；零或负数会让软保底静默失效（增量封顶 100、不封底）")
+
         if 'deltas' in p:
             deltas = _parse_deltas_value(p['deltas'])
         elif btype in ('soft_interval', 'soft_additive') and soft_start is not None:
@@ -984,10 +1093,10 @@ def _build_pity(data: dict, store: ConfigStore) -> None:
 
         # 生命周期参数
         lifecycle_raw = p.get('lifecycle', {})
-        deactivate_on_early_hit = lifecycle_raw.get('deactivate_on_early_hit', False)
+        retire_on_scope_draw = lifecycle_raw.get('retire_on_scope_draw', False)
         depends_on = lifecycle_raw.get('depends_on')
 
-        # ── P64 S6a（H3）：事件驱动型的 deactivate_on_early_hit 拒绝分支已删除 ──
+        # ── P64 S6a（H3）：事件驱动型的 retire_on_scope_draw 拒绝分支已删除 ──
         # P56 时该开关只对 counter 驱动型开放，理由是「事件驱动型没有阈值前提前
         # 命中的概念」。P64 的 Lifecycle（§3.1.3）把退役判定统一为
         # `should_deactivate(ctx, state, name, fired)`，`fired` 取
@@ -998,9 +1107,47 @@ def _build_pity(data: dict, store: ConfigStore) -> None:
         # `TestDuplicatedConstants` 的「不得删」纪律保留为防漂移守卫。
 
         # 构造扁平化 PityDef
+        # G5 量程（2026-10-27，§五 5.17）：此前解析侧无类型/范围校验——TOML 写
+        # `priority = 5000` 经 GUI 打开加保存被静默夹成 999，写 `1.5` 会让排序键
+        # 比较抛 TypeError。GUI 量程与这里取同一常量。
+        _priority = p.get('priority', 0)
+        if isinstance(_priority, bool) or not isinstance(_priority, int):
+            raise ConfigError(
+                f"[[pity]] '{name}' 的 priority 必须是整数，实测 {_priority!r}")
+        if not (PRIORITY_MIN <= _priority <= PRIORITY_MAX):
+            raise ConfigError(
+                f"[[pity]] '{name}' 的 priority 超出量程 "
+                f"[{PRIORITY_MIN}, {PRIORITY_MAX}]：{_priority}")
+
+        _btype_norm = str(btype).lower() if btype is not None else ''
+        _pools_raw = p.get('pools', ('*',))
+        _pools_norm = (tuple(_pools_raw) if isinstance(_pools_raw, (list, tuple))
+                       else (_pools_raw,))
+        for _ptn in _pools_norm:
+            if not isinstance(_ptn, str):
+                raise ConfigError(
+                    f"[[pity]] '{name}' 的 pools 元素必须是字符串，实测 {_ptn!r}")
+        # 2026-10-28（E 面 F2）：布尔键必须是真的 bool——此前 "false" 被 truthiness
+        # 当成真值，且保存时固化成 true。
+        for _bk in ('target_featured', 'guaranteed_init', 'retire_on_scope_draw',
+                    'switch_allowed', 'switch_resets_progress'):
+            if _bk in p and not isinstance(p[_bk], bool):
+                raise ConfigError(
+                    f"[[pity]] '{name}' 的 {_bk} 必须是布尔值，实测 {p[_bk]!r}")
+        # 2026-10-28（E 面 F3/F4/F5）：数值/引用/形状/类型契约集中校验——此前
+        # `threshold="90"` 能加载、首抽才抛 TypeError；`deltas` 畸形静默退化成默认软保底；
+        # 未注册 btype 直到引擎构造才报错且报错方向误导。
+        _validate_pity_values(p, name)
+        # 2026-10-28（第三道 debug）：reset 只对 counter 驱动型有消费者——事件驱动型
+        # 配置它静默无效，加载期给出提示（不硬拒：通用键契约不按类型收窄）。
+        if 'reset' in p and str(p.get('type', '')).lower() not in _COUNTER_RESET_CONSUMERS:
+            _msg = (f"[[pity]] '{name}'（type='{p.get('type')}'）不消费 reset 键——"
+                    f"该类型没有 CounterTracker，reset 配置不会生效。")
+            store.load_warnings.append(_msg)
+            warnings.warn(_msg)
         pities.append(PityDef(
             name=name,
-            btype=btype,
+            btype=_btype_norm,
             scope=scope,
             target_featured=p.get('target_featured', False),
             deltas=deltas,
@@ -1019,17 +1166,17 @@ def _build_pity(data: dict, store: ConfigStore) -> None:
             fate_threshold=p.get('fate_threshold'),
             switch_allowed=p.get('switch_allowed', True),
             switch_resets_progress=p.get('switch_resets_progress', True),
-            pools=tuple(p.get('pools', ('*',))) if isinstance(p.get('pools', '*'), list) else (p.get('pools', '*'),),
-            deactivate_on_early_hit=deactivate_on_early_hit,
+            pools=_pools_norm,
+            retire_on_scope_draw=retire_on_scope_draw,
             depends_on=depends_on,
             # ISSUE-032（§3.1.3 退役维）：与 `depends_on` 正交，0 = 不限。
             max_triggers=max_triggers,
             reset=reset,
             # G5（§3.6）：管道排序键的显式覆盖入口。缺省 0 = 不覆盖 type 顺序。
-            priority=p.get('priority', 0),
+            priority=_priority,
         ))
 
-    store.pity = PityConfig(enabled=True, pities=pities)
+    store.pity = PityConfig(enabled=_enabled, pities=pities)
 
 
 def _validate_reward_dict(reward: dict, known_card_ids: set, allow_empty: bool = False) -> dict:
@@ -1988,15 +2135,15 @@ def _deltas_to_soft_interval(deltas: tuple) -> tuple:
 
 # ── 与 pity.py 重复的两组 btype 集合（各存一份，靠测试防漂移）──
 # 软保底后缀型：deltas 由 SoftPityMixin 独立展开，不经 PityDef.deltas。
-# 事件驱动型：S6a 之前 `deactivate_on_early_hit` 对其不适用（`_build_pity` 据此硬拒）；
+# 事件驱动型：S6a 之前 `retire_on_scope_draw` 对其不适用（`_build_pity` 据此硬拒）；
 # H3 删除该拒绝分支后本拷贝**已无消费点**，按 `TestDuplicatedConstants` 的
 # 「不得删、也不得改内容」纪律保留（AUDIT-BREAK-10），作用退化为防漂移守卫。
-# 对应 pity.py 的 `CounterBasedBehavior._SOFT_SUFFIX_TYPES` / `._EVENT_DRIVEN_TYPES`，
+# 对应 `pity.py` 的模块级 `_SOFT_SUFFIX_TYPES` / `pity_primitives._EVENT_DRIVEN_TYPES`，
 # 两者由 tests/core/test_pity_config_toml.py::TestDuplicatedConstants 钉住相等。
 # P64 S1a：pity 侧两个 `_*_TYPES` 已升为 `pity_primitives` 的模块级常量，
-# `_EVENT_DRIVEN_TYPES` 的内容按 ISSUE-105 追加了 `rotating_inverse`（G1 幻塔
-# 连中后必歪，事件驱动型），本拷贝**同批补齐**以维持等值断言——副作用只有一条：
-# S6a 之前「`rotating_inverse` + `deactivate_on_early_hit`」也走本文件的 H3 硬拒；
+# `_EVENT_DRIVEN_TYPES` 的内容按 ISSUE-105 追加了 `rotating_inverse`（通用机制补充，
+# 不对应任何游戏；事件驱动型），本拷贝**同批补齐**以维持等值断言——副作用只有一条：
+# S6a 之前「`rotating_inverse` + `retire_on_scope_draw`」也走本文件的 H3 硬拒；
 # S6a 起两者都放行（语义一致，该类型本就是事件驱动型），本拷贝的消费分支已在 S6a 删除。
 _SOFT_SUFFIX_TYPES = frozenset({'rotating_soft', 'rotating_cr_soft', 'targeted_soft'})
 _EVENT_DRIVEN_TYPES = frozenset({'rotating', 'rotating_soft', 'rotating_cr',
@@ -2138,8 +2285,8 @@ def _pitydef_to_toml(p) -> dict:
 
     # 生命周期
     lifecycle = {}
-    if p.deactivate_on_early_hit:
-        lifecycle['deactivate_on_early_hit'] = True
+    if p.retire_on_scope_draw:
+        lifecycle['retire_on_scope_draw'] = True
     if p.depends_on:
         lifecycle['depends_on'] = p.depends_on
     if lifecycle:
@@ -2196,10 +2343,22 @@ def _build_rarity_defaults(data: dict, store: ConfigStore) -> None:
 
 def _build_targets(data: dict, store: ConfigStore) -> None:
     """[[targets]] → store.target_cards"""
+    from .config_store import ConfigError
     for t in data.get('targets', []):
+        raw_quantity = t.get('quantity', 1)
+        if isinstance(raw_quantity, bool) or not isinstance(raw_quantity, int):
+            raise ConfigError(
+                f'target {t.get("card_id")!r} quantity must be an integer, '
+                f'got {raw_quantity!r}'
+            )
+        quantity = raw_quantity
+        if quantity <= 0:
+            raise ConfigError(
+                f'target {t.get("card_id")!r} quantity must be positive, got {quantity}'
+            )
         store.target_cards.append(TargetCardEntry(
             card_id=t['card_id'],
-            quantity=t.get('quantity', 1),
+            quantity=quantity,
             pool_ids=list(t.get('pool_ids', [])),
         ))
 
@@ -2452,6 +2611,85 @@ def _build_card_overflow_map(store: ConfigStore) -> None:
             default_bands = rd.get('overflow_bands', [])
             if default_bands:
                 store.card_overflow_map[card_def.card_id] = list(default_bands)
+
+
+def _validate_selected_card_init(store) -> None:
+    """定轨目标必须是绑定池 `scope` 内的卡（2026-10-27 口径，不要求 featured）。
+
+    `targeted` 同时承载「UP 定轨」（目标为 UP 卡）与「自选」（目标常是常驻卡，池里不标
+    featured），故只要求目标 ∈ 该池该稀有度的卡集；若该池声明 `epitomizable_cards`，则候选集
+    是权威、目标须 ∈ 该集合。池外卡在加载期硬拒。`pools` 通配匹配到的**每个**池都必须含该目标。
+    排除 `_no_card`（资源池/兑换池的占位卡）。匹配不到任何池时只记 warning；注意该配置随后仍会被
+    `PityEngine` 的「未绑定保底」守卫硬拒（retreat 截断后会裁掉这类保底）。
+    """
+    import fnmatch
+    from .config_store import ConfigError
+    banners = getattr(getattr(store, 'banner', None), 'banners', None) or []
+    for pdef in (getattr(getattr(store, 'pity', None), 'pities', None) or []):
+        if getattr(pdef, 'btype', '') not in TARGETED_TYPES:
+            continue
+        sel = getattr(pdef, 'selected_card_init', None)
+        if not sel:  # 2026-10-27：'' / 0 等 falsy 视为「未定轨」（与 _build_pity_state_init / PityEngine 同口径）
+            continue
+        if sel == '_no_card':
+            raise ConfigError(
+                f"保底 '{pdef.name}' 的 selected_card_init='_no_card' 非法：_no_card 是资源池/兑换池占位卡")
+        pats = getattr(pdef, 'pools', ('*',)) or ('*',)
+        scope = getattr(pdef, 'scope', 'ssr')
+        matched = 0
+        for b in banners:
+            for bp in getattr(b, 'pools', []) or []:
+                key = f"{b.id}.{bp.id}"
+                if not any(fnmatch.fnmatch(key, p) for p in pats):
+                    continue
+                matched += 1
+                # 2026-10-27 口径（用户裁定）：定轨目标只需 ∈ 该池该稀有度的**卡集**，
+                # 不要求 featured——targeted 同时承载「UP 定轨」与「自选」（自选目标常是常驻卡）。
+                # 若该池声明了 epitomizable_cards，则候选集是权威，目标须 ∈ 该集合。
+                scope_cards = {r.get('card_id') for r in (bp.rewards or [])
+                               if str(r.get('rarity', '')).lower() == scope}
+                if sel not in scope_cards:
+                    raise ConfigError(
+                        f"保底 '{pdef.name}' 的 selected_card_init='{sel}' 不是池 '{key}' 的 "
+                        f"scope='{scope}' 卡；定轨目标必须选该池该稀有度的卡")
+                _epi = set(getattr(bp, 'epitomizable_cards', []) or [])
+                if _epi and sel not in _epi:
+                    raise ConfigError(
+                        f"保底 '{pdef.name}' 的 selected_card_init='{sel}' 不在池 '{key}' 的 "
+                        f"epitomizable_cards 中；定轨目标必须是该池可定轨候选之一")
+
+        if matched == 0:
+            store.load_warnings.append(
+                f"保底 '{pdef.name}' 的 pools={pats!r} 未匹配到任何池；定轨目标 '{sel}' 不会生效")
+
+
+def _warn_targeted_cross_banner(store) -> None:
+    """定轨保底绑定到多个 banner 时提示「每期一个独立保底名」。
+
+    官方「神铸定轨」的命定值**不跨期继承**（手册 :206）。本引擎的保底状态按 pity 名
+    存放、默认无条件继承，故跨期隔离由**配置纪律**表达：每个 banner 配一个独立保底名。
+    一个 targeted 保底的 `pools` 匹配到多个 banner 时，命定值会跨期继承，与官方口径不符，
+    故在加载期给出可执行的提示（不硬拒——共享命定值在某些建模下可能是有意的）。
+    """
+    import fnmatch
+    banners = getattr(getattr(store, 'banner', None), 'banners', None) or []
+    if len(banners) <= 1:
+        return
+    for pdef in (getattr(getattr(store, 'pity', None), 'pities', None) or []):
+        if getattr(pdef, 'btype', '') not in TARGETED_TYPES:
+            continue
+        pats = getattr(pdef, 'pools', ('*',)) or ('*',)
+        hit = set()
+        for b in banners:
+            for bp in getattr(b, 'pools', []) or []:
+                key = f"{b.id}.{bp.id}"
+                if any(fnmatch.fnmatch(key, p) for p in pats):
+                    hit.add(b.id)
+        if len(hit) > 1:
+            store.load_warnings.append(
+                f"保底 '{pdef.name}'（{pdef.btype}）绑定到 {len(hit)} 个 banner（{sorted(hit)}）；"
+                "定轨命定值不跨期继承，建议每个 banner 配置一个独立保底名，"
+                "否则命定值会继承到下一期。")
 
 
 def _backfill_card_pools(store: ConfigStore) -> None:

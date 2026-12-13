@@ -90,6 +90,20 @@ class ScatterData:
 
 
 @dataclass
+class Scatter3DData:
+    """三维散点图数据。x/y/z 是三个真实数据轴，颜色不是第三个轴。"""
+    x: np.ndarray
+    y: np.ndarray
+    z: np.ndarray
+    mode: str = "markers"
+    marker_size: int = 3
+    opacity: float = 0.35
+    color_values: np.ndarray | None = None       # 可选的密度辅助着色
+    colorscale: str = "Viridis"
+    colorbar_title: str = ""
+
+
+@dataclass
 class BarData:
     """条形图数据。"""
     labels: list[str]
@@ -163,6 +177,7 @@ ChartData = Union[
     RidgeData,
     BoxplotData,
     ScatterData,
+    Scatter3DData,
     BarData,
     HeatmapData,
     Waterfall3DData,
@@ -173,7 +188,7 @@ ChartData = Union[
 
 ChartType = Literal[
     "histogram", "cdf", "ridge", "boxplot",
-    "scatter", "bar", "heatmap", "waterfall_3d",
+    "scatter", "scatter3d", "bar", "heatmap", "waterfall_3d",
     "subplot_grid", "table", "composite",
 ]
 
@@ -305,6 +320,43 @@ def scatter(
         annotations=annotations or [],
         shaded_regions=shaded_regions or [],
         layout_hints=layout_hints,
+    )
+
+
+def scatter3d(
+    x: np.ndarray,
+    y: np.ndarray,
+    z: np.ndarray,
+    title: str = "",
+    xlabel: str = "",
+    ylabel: str = "",
+    zlabel: str = "",
+    mode: str = "markers",
+    color_values: np.ndarray | None = None,
+    colorbar_title: str = "",
+    opacity: float = 0.35,
+    marker_size: int = 3,
+    annotations: list[ChartAnnotation] | None = None,
+    **layout_hints,
+) -> ChartSpec:
+    """真三维散点图。x/y/z 是三个数据轴，颜色只用作密度等辅助编码。
+
+    ``annotations`` 仅为与其它图表构造器保持签名一致；三维参考线/区域当前
+    没有实现，传入后可能不显示。
+    """
+    hints = dict(layout_hints)
+    if zlabel:
+        hints["zlabel"] = zlabel
+    return ChartSpec(
+        chart_type="scatter3d",
+        data=Scatter3DData(
+            x=x, y=y, z=z, mode=mode,
+            marker_size=marker_size, opacity=opacity,
+            color_values=color_values, colorbar_title=colorbar_title,
+        ),
+        title=title, xlabel=xlabel, ylabel=ylabel,
+        annotations=annotations or [],
+        layout_hints=hints,
     )
 
 

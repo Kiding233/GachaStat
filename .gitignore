@@ -75,3 +75,39 @@ output/*.pdf
 # CodeGraph 试点（2026-11-25，试点结束再决定是否入库）
 .codegraph/
 codegraph.json
+
+# 理论图资产的 LaTeX 编译中间产物（2026-12-13 整理未跟踪文件时补入）
+# 这些是 XeLaTeX 每轮编译生成的副产物，可由 tex 源重新生成，不进入版本库。
+docs/assets/*.aux
+docs/assets/*.log
+docs/assets/**/*.aux
+docs/assets/**/*.log
+docs/assets/*.pdf
+docs/assets/**/*.pdf
+
+# 主轴图的一次性临时文件（2026-12-13）
+# 含裁图（_crop_*.png）、标签试验（_test_label.*）、调试片段（_note.tex）
+# 与硬编码路径的补丁脚本（_addz.py / _fix*.py / _v13.py）。均属过程工具。
+docs/assets/_*
+
+# 主轴图的中间迭代版本（2026-12-13）
+# v19 为当前采用版（单独入库），v2 至 v18 及无版本号早期图只留在磁盘。
+# 将来若需入库某个历史版本，用 git add -f 显式放行。
+docs/assets/主轴-总图.*
+docs/assets/主轴-总图-v[2-9]*.*
+docs/assets/主轴-总图-v1[0-8]*.*
+docs/assets/主轴-两层*.*
+docs/assets/主轴-元素图.*
+docs/assets/主轴-双层图*.*
+docs/assets/主轴-完整*.*
+docs/assets/主轴-概念图*.*
+docs/assets/主轴-斜列图*.*
+docs/assets/映射空间*.*
+docs/assets/生成过程-示例-v1.*
+docs/assets/生成过程-示例-v2.*
+
+# 格示例中已作废的读集超图（临时计划 §3.6 定为作废）
+docs/assets/格示例/读集超图*.png
+
+# 理论体系讨论用的一次性渲染图（mermaid/dot 前后对比图，未被活跃文档引用）
+docs/理论体系/assets/
